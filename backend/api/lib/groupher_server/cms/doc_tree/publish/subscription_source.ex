@@ -9,12 +9,24 @@ defmodule GroupherServer.CMS.DocTree.Publish.SubscriptionSource do
   alias GroupherServer.{Accounts, CMS, Repo, Subs}
   alias Accounts.Model.User
   alias CMS.Communities.PrivateMembers
-  alias CMS.Model.{Article, BindingInstance, CommandReceipt, DocsRelease, DocsReleaseArticle}
+
+  alias CMS.Model.{
+    Article,
+    BindingInstance,
+    CommandReceipt,
+    DocsCollection,
+    DocsRelease,
+    DocsReleaseArticle,
+    DocsTreeNode
+  }
 
   @doc "原发布事务中冻结本次公开的成员和规则边界。"
   def capture(community, release, published, operation) do
     if Subs.resource_enabled?() and published != [] do
-      with {:ok, boundary} <- PrivateMembers.boundary_in_transaction(community.id),
+      with true <- release.sealed and release.community_id == community.id,
+           true <- is_binary(release.collection_id),
+           true <- release.collection_id == community.docs_collection_id,
+           {:ok, boundary} <- PrivateMembers.boundary_in_transaction(community.id),
            {:ok, domains} <- Subs.available_boundaries_in_transaction([community.ref]) do
         case domains[community.ref] do
           %{post_enabled_from_boundary: start} = domain when is_integer(start) ->
@@ -29,6 +41,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.SubscriptionSource do
           _ ->
             {:ok, :disabled}
         end
+      else
+        false -> {:error, :doc_subscription_unverified}
+        {:error, _} = error -> error
       end
     else
       {:ok, :disabled}
@@ -46,30 +61,35 @@ defmodule GroupherServer.CMS.DocTree.Publish.SubscriptionSource do
     scopes = Map.new(Repo.all(query), &{&1.article_id, &1})
     viewer = if domain.private_boundary, do: Repo.get!(User, release.published_by_id)
     visible = visible_bindings(community.id, ids, viewer)
+    placed = published_positions(release, ids)
 
-    Enum.reduce_while(published, {:ok, :registered}, fn member, result ->
-      instance = scopes[member.article_id]
-
-      case {instance, MapSet.member?(visible, instance && instance.physical_binding_id)} do
-        {%BindingInstance{} = instance, true} ->
-          case Subs.register_doc_resource_in_transaction(
-                 release,
-                 member,
-                 instance,
-                 domain,
-                 operation
-               ) do
-            {:ok, _} -> {:cont, result}
-            {:error, _} = error -> {:halt, error}
-          end
-
-        {_, false} ->
-          {:cont, result}
-
-        _ ->
-          {:halt, {:error, :doc_subscription_scope_missing}}
+    members =
+      for member <- published,
+          instance = scopes[member.article_id],
+          MapSet.member?(placed, member.article_id),
+          MapSet.member?(visible, instance.physical_binding_id) do
+        {member, instance}
       end
-    end)
+
+    with {:ok, _} <-
+           Subs.register_doc_resources_in_transaction(release, members, domain, operation) do
+      {:ok, :registered}
+    end
+  end
+
+  defp published_positions(release, ids) do
+    from(node in DocsTreeNode,
+      join: collection in DocsCollection,
+      on: collection.id == node.collection_id and collection.community_id == node.community_id,
+      where:
+        node.community_id == ^release.community_id and
+          node.collection_id == ^release.collection_id and is_nil(collection.archived_at) and
+          node.stage == :public and node.type == :page and
+          node.doc_id in ^ids,
+      select: node.doc_id
+    )
+    |> Repo.all()
+    |> MapSet.new()
   end
 
   defp visible_bindings(site_id, ids, viewer) do
@@ -130,7 +150,6 @@ defmodule GroupherServer.CMS.DocTree.Publish.SubscriptionSource do
              match.post_enabled_from_boundary == data.enabled_from,
          {:ok, state} <- verify_source(source),
          %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
-         %CMS.Model.Community{} = site <- Repo.get(CMS.Model.Community, instance.community_id),
          %User{} = viewer <- Repo.get(User, match.recipient_id),
          true <- match.private_boundary == Map.get(data, :private_boundary) do
       access =
@@ -141,29 +160,34 @@ defmodule GroupherServer.CMS.DocTree.Publish.SubscriptionSource do
           :terminated
         end
 
-      previous? =
-        Repo.exists?(
-          from(member in DocsReleaseArticle,
-            join: release in DocsRelease,
-            on: release.id == member.release_id,
-            where:
-              release.sealed and release.community_id == ^site.id and
-                release.id < ^data.release_id,
-            where: member.article_id == ^data.target_ref and member.action == :publish
-          )
-        )
+      {:ok, type} = occurrence_type(data)
 
       {:ok,
        %{
          access: access,
          actor_id: data.actor_id,
          target_ref: data.target_ref,
-         occurrence_type: if(previous?, do: :edit, else: :publication),
+         occurrence_type: type,
          versions: %{}
        }}
     else
       _ -> {:error, :doc_subscription_unverified}
     end
+  end
+
+  @doc "首次发布按全局 Article 历史判定，镜像集合共用同一公开版本。"
+  def occurrence_type(data) do
+    prior =
+      Repo.exists?(
+        from(m in DocsReleaseArticle,
+          join: r in DocsRelease,
+          on: r.id == m.release_id and r.sealed,
+          where: m.article_id == ^data.target_ref and m.action == :publish,
+          where: r.id < ^data.release_id
+        )
+      )
+
+    {:ok, if(prior, do: :edit, else: :publication)}
   end
 
   defp authorized?(_, _, %{private_boundary: nil, member_id: nil}), do: true
@@ -197,11 +221,18 @@ defmodule GroupherServer.CMS.DocTree.Publish.SubscriptionSource do
          %CommandReceipt{
            initiator_type: "user",
            initiator_key: actor,
-           confirmation: %{"data" => %{"release_id" => release_id, "community_id" => site_id}}
+           confirmation: %{
+             "data" => %{
+               "release_id" => release_id,
+               "community_id" => site_id,
+               "collection_id" => collection_id
+             }
+           }
          } <-
            Repo.get_by(CommandReceipt, operation_ref: meta.operation_ref),
          true <- actor == Integer.to_string(data.actor_id),
          true <- release_id == release.id and site_id == release.community_id,
+         true <- is_binary(collection_id) and collection_id == release.collection_id,
          %BindingInstance{} = instance <- Repo.get(BindingInstance, data.scope_ref),
          true <- meta.suboperation_ref == "#{instance.id}:first",
          true <-
@@ -215,7 +246,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.SubscriptionSource do
              (is_integer(boundary) and boundary > 0 and boundary <= current) do
       viewer = if boundary, do: Repo.get!(User, data.actor_id)
 
-      if is_nil(instance.closed_at) and visible?(instance, viewer) do
+      if is_nil(instance.closed_at) and visible?(instance, viewer) and
+           MapSet.member?(published_positions(release, [data.target_ref]), data.target_ref) do
         {:ok, :current}
       else
         {:ok, :terminated}

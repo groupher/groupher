@@ -16,8 +16,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.ReviewAccess do
     ArticleBinding,
     ArticleCoAuthorRequest,
     ArticleReviewBlock,
-    Community,
-    DocsTrashedArticle
+    Community
   }
 
   alias Passport.GateAction
@@ -116,7 +115,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.ReviewAccess do
   defp compare(_, [], change), do: change.()
 
   defp compare(users, ids, change) do
-    trashed_docs = from(doc in DocsTrashedArticle, select: doc.article_id)
+    trashed_docs = from(doc in GroupherServer.CMS.Docs.Trash.unplaced(), select: doc.article_id)
     bound_articles = from(binding in ArticleBinding, select: binding.article_id)
 
     articles =

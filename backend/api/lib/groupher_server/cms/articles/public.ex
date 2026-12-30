@@ -48,6 +48,128 @@ defmodule GroupherServer.CMS.Articles.Public do
 
   def select_snapshot(_, _, _, _), do: {:error, :snapshot_owner_mismatch}
 
+  @doc "使用发布事务已锁定的文章、公开头和预载快照正文，批量写入公开投影。"
+  def select_snapshots([], _, _), do: {:ok, []}
+
+  def select_snapshots(resources, actor, %DateTime{utc_offset: 0, std_offset: 0} = now)
+      when is_list(resources) and is_integer(actor.id) and actor.id > 0 do
+    ids = Enum.map(resources, & &1.row.article.id)
+
+    with true <- Repo.in_transaction?(),
+         true <- length(ids) == length(Enum.uniq(ids)),
+         {:ok, rows} <- projections(Enum.sort_by(resources, & &1.row.article.id), actor.id, now),
+         {:ok, heads} <- replace_many(ArticlePublic, Enum.map(rows, &elem(&1, 0))),
+         {:ok, bodies} <- replace_many(ArticlePublicBody, Enum.map(rows, &elem(&1, 1))) do
+      {:ok, Enum.map(ids, fn id -> %{Map.fetch!(heads, id) | body: Map.fetch!(bodies, id)} end)}
+    else
+      false ->
+        if Repo.in_transaction?() do
+          {:error, :snapshot_owner_mismatch}
+        else
+          {:error, :transaction_required}
+        end
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  def select_snapshots(_, _, _), do: {:error, :invalid_doc_public_selection}
+
+  defp projections(resources, actor_id, now) do
+    Enum.reduce_while(resources, {:ok, []}, fn resource, {:ok, rows} ->
+      case projection(resource, actor_id, now) do
+        {:ok, row} -> {:cont, {:ok, [row | rows]}}
+        error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, rows} -> {:ok, Enum.reverse(rows)}
+      error -> error
+    end
+  end
+
+  defp projection(
+         %{
+           row: %{article: %Article{thread: :doc, id: id}},
+           snapshot: %ArticleSnapshot{article_id: id} = snapshot,
+           candidate: %{body: document},
+           previous: previous
+         },
+         actor_id,
+         now
+       ) do
+    with {:ok, :pass} <- verify_snapshot_body(snapshot, document),
+         true <- is_nil(previous) or match?(%ArticlePublic{article_id: ^id}, previous),
+         {:ok, head} <-
+           validated(
+             ArticlePublic.changeset(
+               %ArticlePublic{},
+               head_attrs(snapshot, document, actor_id, now)
+             ),
+             now
+           ),
+         {:ok, body} <-
+           validated(
+             ArticlePublicBody.changeset(
+               %ArticlePublicBody{},
+               Map.merge(document, %{article_id: id, snapshot_id: snapshot.id})
+             ),
+             now
+           ) do
+      {:ok, {head, body}}
+    else
+      false -> {:error, :public_conflict}
+      error -> error
+    end
+  end
+
+  defp projection(_, _, _), do: {:error, :snapshot_owner_mismatch}
+
+  defp verify_snapshot_body(
+         %ArticleSnapshot{
+           article_id: id,
+           body_id: body_id,
+           body:
+             %CMS.Model.ArticleBody{
+               id: body_id,
+               article_id: id,
+               type: :snapshot
+             } = body
+         },
+         document
+       )
+       when is_binary(body_id) do
+    if ArticleBodyDocument.document(body) == document do
+      {:ok, :pass}
+    else
+      {:error, :snapshot_owner_mismatch}
+    end
+  end
+
+  defp verify_snapshot_body(_, _), do: {:error, :snapshot_owner_mismatch}
+
+  defp validated(changeset, now) do
+    with {:ok, value} <- Ecto.Changeset.apply_action(changeset, :insert) do
+      model = value.__struct__
+      fields = model.__schema__(:fields)
+      {:ok, value |> Map.take(fields) |> Map.merge(%{inserted_at: now, updated_at: now})}
+    end
+  end
+
+  defp replace_many(model, rows) do
+    fields = model.__schema__(:fields) -- [:article_id, :inserted_at]
+
+    case Repo.insert_all(model, rows,
+           conflict_target: [:article_id],
+           on_conflict: {:replace, fields},
+           returning: true
+         ) do
+      {count, saved} when count == length(rows) -> {:ok, Map.new(saved, &{&1.article_id, &1})}
+      _ -> {:error, :public_conflict}
+    end
+  end
+
   @doc "Rebuilds only the requested current Snapshot under the publication locks, preserving publication facts."
   def rebuild(%Article{id: article_id}, snapshot_id) do
     in_transaction(fn ->
@@ -109,17 +231,7 @@ defmodule GroupherServer.CMS.Articles.Public do
   defp write(previous, snapshot, actor_id, published_at) do
     document = Body.document(snapshot)
 
-    attrs = %{
-      article_id: snapshot.article_id,
-      snapshot_id: snapshot.id,
-      published_at: published_at,
-      published_by_id: actor_id,
-      title: snapshot.title,
-      digest: snapshot.digest,
-      slug: snapshot.slug,
-      plain_text: document.plain_text,
-      thumbnail: document.thumbnail
-    }
+    attrs = head_attrs(snapshot, document, actor_id, published_at)
 
     with {:ok, public} <-
            (previous || %ArticlePublic{})
@@ -134,6 +246,20 @@ defmodule GroupherServer.CMS.Articles.Public do
            |> Repo.insert_or_update() do
       {:ok, %{public | body: body}}
     end
+  end
+
+  defp head_attrs(snapshot, document, actor_id, published_at) do
+    %{
+      article_id: snapshot.article_id,
+      snapshot_id: snapshot.id,
+      published_at: published_at,
+      published_by_id: actor_id,
+      title: snapshot.title,
+      digest: snapshot.digest,
+      slug: snapshot.slug,
+      plain_text: document.plain_text,
+      thumbnail: document.thumbnail
+    }
   end
 
   defp lock_article(id), do: Repo.one(from(a in Article, where: a.id == ^id, lock: "FOR UPDATE"))

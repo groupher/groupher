@@ -43,6 +43,82 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Deleter do
 
   def delete_in_transaction(_article, _work), do: {:error, :invalid_working_copy}
 
+  @doc "在调用方持有文章和副本锁时批量删除 Doc 副本，每篇至多删除一份。"
+  def delete_docs_batch_in_transaction([]), do: {:ok, :deleted}
+
+  def delete_docs_batch_in_transaction(pairs) when is_list(pairs) do
+    valid =
+      Enum.all?(pairs, fn
+        {%Article{id: id, thread: :doc}, %ArticleWorkingCopy{article_id: id}} -> true
+        _ -> false
+      end)
+
+    if Repo.in_transaction?() and valid do
+      articles = Enum.map(pairs, fn {article, _} -> article.id end)
+      works = Enum.map(pairs, &elem(&1, 1))
+      ids = Enum.map(works, & &1.id)
+      covers = Enum.reject(Enum.map(works, & &1.cover_edit_working_copy_id), &is_nil/1)
+
+      with true <- length(articles) == length(Enum.uniq(articles)),
+           {:ok, :pass} <- protect_unpublished_batch(articles),
+           {:ok, :pass} <-
+             safe_delete_all(from(r in ArticleAssetRef, where: r.working_copy_id in ^ids)),
+           {:ok, :pass} <-
+             safe_delete_all(from(t in ArticleWorkingCopyTag, where: t.working_copy_id in ^ids)),
+           {:ok, :pass} <-
+             safe_delete_all(from(d in ArticleWorkingCopyDoc, where: d.working_copy_id in ^ids)),
+           {:ok, :pass} <- delete_parents(ids),
+           {:ok, :pass} <- delete_covers(covers) do
+        {:ok, :deleted}
+      else
+        false -> {:error, :invalid_working_copy}
+        {:error, _} = error -> error
+      end
+    else
+      {:error, :snapshot_owner_mismatch}
+    end
+  end
+
+  defp protect_unpublished_batch(ids) do
+    published =
+      Repo.all(from(p in ArticlePublic, where: p.article_id in ^ids, select: p.article_id))
+
+    missing = ids -- published
+
+    if missing != [] and
+         Repo.exists?(
+           from(w in ArticleWorkingCopy,
+             where: w.article_id in ^missing,
+             group_by: w.article_id,
+             having: count(w.id) == 1
+           )
+         ) do
+      {:error, :last_unpublished_work}
+    else
+      {:ok, :pass}
+    end
+  end
+
+  defp delete_parents(ids) do
+    case Repo.delete_all(from(w in ArticleWorkingCopy, where: w.id in ^ids)) do
+      {count, _} when count == length(ids) -> {:ok, :pass}
+      _ -> {:error, :working_copy_delete_failed}
+    end
+  rescue
+    error in [Postgrex.Error, Ecto.ConstraintError] -> Repo.rollback(parent_delete_error(error))
+  end
+
+  defp delete_covers([]), do: {:ok, :pass}
+
+  defp delete_covers(ids) do
+    case Repo.delete_all(from(c in CoverEditWorkingCopy, where: c.id in ^ids)) do
+      {count, _} when count == length(ids) -> {:ok, :pass}
+      _ -> {:error, :cover_edit_delete_failed}
+    end
+  rescue
+    _error in [Postgrex.Error, Ecto.ConstraintError] -> {:error, :cover_edit_delete_failed}
+  end
+
   @doc "Deletes a Doc's last default copy only after its owning Trash aggregate has been dismantled."
   def delete_docs_aggregate_in_transaction(
         %Article{thread: :doc} = article,

@@ -107,7 +107,11 @@ defmodule GroupherServer.FrontDesk do
     GroupherServer.CMS.front_desk_comment(comment_path, actor, opts)
   end
 
-  @doc "读取发布详情（含正文）；view: :identity 只取身份，mode 独立决定权限。"
+  @doc "读取单篇发布详情（含正文），或按输入顺序返回最多 100 个路径中公开可见的文章。"
+  def article(refs) when is_list(refs) do
+    GroupherServer.CMS.front_desk_article(refs)
+  end
+
   def article(article_path) when is_map(article_path) do
     GroupherServer.CMS.front_desk_article(article_path)
   end

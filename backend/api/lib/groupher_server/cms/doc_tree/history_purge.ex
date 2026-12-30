@@ -2,7 +2,7 @@ defmodule GroupherServer.CMS.DocTree.HistoryPurge do
   @moduledoc """
   Removes the Docs aggregate only as part of a Community destroy transaction.
 
-      locked Community destroy -> site lock -> Queue / Release / approvals
+      locked Community destroy -> collection locks -> Queue / Release / approvals
         -> navigation / Trash -> Article versions and bodies -> stable identities
 
   Individual Doc deletion never calls this workflow. Shared assets and other
@@ -14,13 +14,24 @@ defmodule GroupherServer.CMS.DocTree.HistoryPurge do
   alias GroupherServer.{Accounts, AlertWall, CMS, Repo}
   alias Accounts.Model.CollectFolderEntry
   alias CMS.Articles.{BindingInstances, MutationLock}
-  alias CMS.Model.{ArticleBinding, Community, CommunityLifecycle}
-  alias CMS.DocTree.Publish.SiteLock
+
+  alias CMS.Model.{
+    ArticleBinding,
+    Community,
+    CommunityLifecycle,
+    DocCoverCard,
+    DocCoverItem,
+    DocCoverPinnedDoc,
+    DocsCollection,
+    DocsCollectionSetting
+  }
+
+  alias Helper.ORM.AdvisoryLock
 
   @doc "Purges community-owned Docs history after the locked destroy transition."
   def run(%CommunityLifecycle{state: :destroy, community_id: id}, operation_ref) do
     if Repo.in_transaction?() do
-      with {:ok, :acquired} <- SiteLock.acquire(%Community{id: id}) do
+      with {:ok, :pass} <- lock_collections(id) do
         purge(id, operation_ref)
       end
     else
@@ -29,6 +40,26 @@ defmodule GroupherServer.CMS.DocTree.HistoryPurge do
   end
 
   def run(_, _), do: {:error, :community_destroy_required}
+
+  # Community destruction covers archived collections too.
+  defp lock_collections(id) do
+    with %Community{} <- Repo.one(from(c in Community, where: c.id == ^id, lock: "FOR UPDATE")) do
+      Repo.all(
+        from(c in DocsCollection,
+          where: c.community_id == ^id,
+          order_by: c.id,
+          select: c.id
+        )
+      )
+      |> Enum.each(fn collection_id ->
+        {:ok, :acquired} = AdvisoryLock.acquire!("docs_site:#{id}:#{collection_id}")
+      end)
+
+      {:ok, :pass}
+    else
+      nil -> {:error, :community_destroy_required}
+    end
+  end
 
   defp purge(id, operation_ref) do
     purge_unreferenced_history(id, operation_ref)
@@ -115,11 +146,16 @@ defmodule GroupherServer.CMS.DocTree.HistoryPurge do
       [id]
     )
 
+    Repo.delete_all(from(item in DocCoverItem, where: item.community_id == ^id))
+    Repo.delete_all(from(pin in DocCoverPinnedDoc, where: pin.community_id == ^id))
+    Repo.delete_all(from(card in DocCoverCard, where: card.community_id == ^id))
     delete_community("doc_tree_nodes", id)
     purge_release_history(id)
     delete_community("docs_publish_queues", id)
     delete_community("doc_tree_snapshots", id)
     purge_tree_events(id)
+    Repo.delete_all(from(setting in DocsCollectionSetting, where: setting.community_id == ^id))
+    retire_collections(id)
 
     cover_work =
       Repo.query!(
@@ -248,6 +284,33 @@ defmodule GroupherServer.CMS.DocTree.HistoryPurge do
       count > 0 -> purge_tree_events(id)
       true -> Repo.rollback(:docs_tree_history_dependency_cycle)
     end
+  end
+
+  # 导入任务和来源映射有独立留存期。仅保留仍被引用的集合归属，关闭全部入口。
+  defp retire_collections(id) do
+    jobs =
+      from(t in CMS.Import.Model.Job.Target,
+        where: t.community_id == ^id and not is_nil(t.collection_id),
+        select: t.collection_id
+      )
+
+    sources =
+      from(m in CMS.Import.Model.ImportSourceMapping,
+        where: m.community_id == ^id,
+        select: m.collection_id
+      )
+
+    owned = from(c in DocsCollection, where: c.community_id == ^id)
+
+    Repo.delete_all(
+      from(c in owned, where: c.id not in subquery(jobs) and c.id not in subquery(sources))
+    )
+
+    now = DateTime.utc_now(:second)
+
+    Repo.update_all(from(c in owned, where: is_nil(c.archived_at)),
+      set: [archived_at: now, updated_at: now]
+    )
   end
 
   defp delete_community(table, id) do

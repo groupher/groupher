@@ -20,14 +20,16 @@ defmodule GroupherServer.CMS.DocTree.Publication.Notifications do
   }
 
   @doc "Registers an approved notice to the captured queue participants."
-  def approved(queue, operation_ref) do
-    emit(queue, "approved", recipients(queue), operation_ref)
+  def approved(%{collection_id: id} = queue, operation_ref) when is_binary(id) do
+    emit(queue, "approved", recipients(queue, approval(queue)), operation_ref)
   end
 
+  def approved(_, _), do: {:error, :invalid_docs_collection}
+
   @doc "Registers invalidation only when a previously current approval stops matching."
-  def changed(old, updated, operation_ref) do
-    approval =
-      if old.latest_approval_id, do: Repo.get(DocsPublishApproval, old.latest_approval_id)
+  def changed(%{collection_id: id} = old, %{collection_id: id} = updated, operation_ref)
+      when is_binary(id) and old.id == updated.id and old.community_id == updated.community_id do
+    approval = approval(old)
 
     if approval && old.approval_required && approval.queue_revision == old.queue_revision &&
          approval.approval_policy_revision == old.approval_policy_revision &&
@@ -37,7 +39,7 @@ defmodule GroupherServer.CMS.DocTree.Publication.Notifications do
       emit(
         updated,
         if(updated.approval_required, do: "pending", else: "disabled"),
-        recipients(old),
+        recipients(old, approval),
         operation_ref
       )
     else
@@ -45,7 +47,20 @@ defmodule GroupherServer.CMS.DocTree.Publication.Notifications do
     end
   end
 
-  defp recipients(queue) do
+  def changed(_, _, _), do: {:error, :invalid_docs_collection}
+
+  defp approval(queue) do
+    if queue.latest_approval_id do
+      Repo.get_by(DocsPublishApproval,
+        id: queue.latest_approval_id,
+        queue_id: queue.id,
+        community_id: queue.community_id,
+        collection_id: queue.collection_id
+      )
+    end
+  end
+
+  defp recipients(queue, approval) do
     current =
       Repo.all(
         from(c in DocsQueueArticleContributor, where: c.queue_id == ^queue.id, select: c.user_id)
@@ -55,28 +70,23 @@ defmodule GroupherServer.CMS.DocTree.Publication.Notifications do
         )
 
     prior =
-      if queue.latest_approval_id do
-        Repo.all(
-          from(c in DocsPublishApprovalContributor,
-            where: c.approval_id == ^queue.latest_approval_id,
-            select: c.user_id
-          )
-        )
-      else
-        []
+      case approval do
+        %{id: id, approved_by_id: approver_id} ->
+          contributors =
+            Repo.all(
+              from(c in DocsPublishApprovalContributor,
+                where: c.approval_id == ^id,
+                select: c.user_id
+              )
+            )
+
+          [approver_id | contributors]
+
+        nil ->
+          []
       end
 
-    approver =
-      if queue.latest_approval_id do
-        case Repo.get(DocsPublishApproval, queue.latest_approval_id) do
-          %{approved_by_id: id} -> [id]
-          _ -> []
-        end
-      else
-        []
-      end
-
-    Enum.sort(Enum.uniq(current ++ prior ++ approver))
+    Enum.sort(Enum.uniq(current ++ prior))
   end
 
   defp emit(queue, status, recipients, operation_ref) do
@@ -84,10 +94,18 @@ defmodule GroupherServer.CMS.DocTree.Publication.Notifications do
   end
 
   @doc "Delivers a claimed event idempotently without exposing document content."
-  def deliver(%{event: "docs.approval_status", data: data} = event) do
+  def deliver(%{event: "docs.approval_status", data: %{"collection_id" => id} = data} = event)
+      when is_binary(id) do
     Repo.transact(fn ->
       now = DateTime.truncate(event.inserted_at, :second)
       site = Repo.get(CMS.Model.Community, data["community_id"])
+
+      site =
+        case CMS.Docs.Collections.target(site, id) do
+          {:ok, target} -> target
+          {:error, _} -> nil
+        end
+
       recipients = Repo.all(from(u in User, where: u.id in ^data["recipients"], order_by: u.id))
 
       rows =
@@ -100,6 +118,7 @@ defmodule GroupherServer.CMS.DocTree.Publication.Notifications do
             event_id: event.id,
             user_id: actor.id,
             community_id: data["community_id"],
+            collection_id: id,
             status: data["status"],
             queue_revision: data["queue_revision"],
             inserted_at: now
@@ -119,7 +138,9 @@ defmodule GroupherServer.CMS.DocTree.Publication.Notifications do
       rows =
         Repo.all(
           from(n in DocsPublicationNotification,
-            where: n.community_id == ^site.id and n.user_id == ^actor.id,
+            where:
+              n.community_id == ^site.id and n.collection_id == ^site.docs_collection_id and
+                n.user_id == ^actor.id,
             order_by: [desc: n.inserted_at, desc: n.event_id],
             limit: 20,
             select: map(n, [:event_id, :status, :queue_revision, :inserted_at])

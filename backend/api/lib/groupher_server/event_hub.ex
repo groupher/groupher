@@ -46,6 +46,9 @@ defmodule GroupherServer.EventHub do
   @doc "事务内确认无监听原事实已直接交给原传输。"
   defdelegate settle_source_only(registry, event_id), to: EventHub.Handoff
 
+  @doc "在同一事务内批量确认已交给原传输的无监听原事实。"
+  defdelegate settle_source_only_batch(registry, ids), to: EventHub.Handoff
+
   @doc "读取评论 Outbox 原事实的启动期装配。"
   defdelegate comment_outbox!(), to: Registry
 
@@ -78,6 +81,11 @@ defmodule GroupherServer.EventHub do
 
   @doc "在事实事务内登记事件，调用方须传播失败并回滚。"
   defdelegate persist(registry, type, version, payload, meta), to: GroupherServer.EventHub.Persist
+
+  @doc "在事实事务内批量登记同类事件，调用方须传播失败并回滚。"
+  defdelegate persist_batch(registry, type, version, rows),
+    to: GroupherServer.EventHub.Persist,
+    as: :persist_many
 
   @doc """
   按当前静态合同与路由核验已持久化的原事件，并恢复业务事件。

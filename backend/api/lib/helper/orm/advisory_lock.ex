@@ -36,6 +36,64 @@ defmodule Helper.ORM.AdvisoryLock do
   end
 
   @doc """
+  在当前事务内按调用方提供的顺序获取共享锁或独占锁。序号保留业务身份的顺序，
+  避免按散列值重新排序。空批次无需访问数据库。
+  """
+  @spec acquire_batch!([binary() | integer()], :shared | :exclusive) :: {:ok, :acquired}
+  def acquire_batch!([], mode) when mode in [:shared, :exclusive], do: {:ok, :acquired}
+
+  def acquire_batch!(lock_keys, mode) when is_list(lock_keys) and mode in [:shared, :exclusive] do
+    keys = Enum.map(lock_keys, &normalize_key/1)
+
+    function =
+      if mode == :shared, do: "pg_advisory_xact_lock_shared", else: "pg_advisory_xact_lock"
+
+    sql = """
+    SELECT #{function}(item.lock_key)::text
+    FROM unnest($1::bigint[]) WITH ORDINALITY AS item(lock_key, position)
+    ORDER BY item.position
+    """
+
+    %{num_rows: count} = Repo.query!(sql, [keys])
+    ^count = length(keys)
+    {:ok, :acquired}
+  end
+
+  @doc """
+  按输入顺序获取绑定共享锁。逐键尝试，遇到竞争时检查当前连接已持有的父独占锁。
+  父锁未独占时在当前键等待，阻止后续绑定提前加锁。父锁须已由调用方取得。
+  """
+  @spec acquire_shared_scoped_batch!([{binary() | integer(), binary() | integer()}]) ::
+          {:ok, :acquired}
+  def acquire_shared_scoped_batch!([]), do: {:ok, :acquired}
+
+  def acquire_shared_scoped_batch!(pairs) when is_list(pairs) do
+    {keys, parents} = Enum.unzip(pairs)
+    keys = Enum.map(keys, &normalize_key/1)
+    parents = Enum.map(parents, &normalize_key/1)
+
+    sql = """
+    SELECT CASE
+      WHEN pg_try_advisory_xact_lock_shared(item.lock_key) THEN TRUE
+      WHEN EXISTS (
+        SELECT 1 FROM pg_locks AS held
+        WHERE held.pid = pg_backend_pid() AND held.locktype = 'advisory'
+          AND held.granted AND held.mode = 'ExclusiveLock' AND held.objsubid = 1
+          AND held.classid::bigint = ((item.parent_key >> 32) & 4294967295::bigint)
+          AND held.objid::bigint = (item.parent_key & 4294967295::bigint)
+      ) THEN TRUE
+      ELSE pg_advisory_xact_lock_shared(item.lock_key)::text IS NOT NULL
+    END
+    FROM unnest($1::bigint[], $2::bigint[]) WITH ORDINALITY AS item(lock_key, parent_key, position)
+    ORDER BY item.position
+    """
+
+    %{rows: rows} = Repo.query!(sql, [keys, parents])
+    true = length(rows) == length(keys) and Enum.all?(rows, &(&1 == [true]))
+    {:ok, :acquired}
+  end
+
+  @doc """
   Acquires a scoped lock unless the transaction already owns its exclusive parent.
 
   A concurrent writer can hold the scoped lock while waiting on this transaction's

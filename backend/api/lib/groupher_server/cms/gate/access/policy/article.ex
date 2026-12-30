@@ -40,6 +40,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
     :publish,
     :edit,
     :edit_article,
+    :read_draft,
     :manage_coauthors,
     :discard_draft,
     :create_comment,
@@ -185,7 +186,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
   end
 
   defp doc_trash_allowed(action, %DocContext{trashed?: true})
-       when action in [:edit, :edit_article, :delete] do
+       when action in [:edit, :edit_article, :read_draft, :delete] do
     {:error, ErrorCat.article_deleted()}
   end
 
@@ -434,6 +435,10 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
     {:ok, Action.article_update()}
   end
 
+  defp passport_action(:read_draft, %{thread: :doc}, _context) do
+    {:ok, Action.article_read_draft()}
+  end
+
   defp passport_action(:edit_article, %{thread: :doc}, _context) do
     {:ok, Action.article_update()}
   end
@@ -618,7 +623,7 @@ defmodule GroupherServer.CMS.Gate.Access.Policy.Article do
   # same logical lifecycle. Keep this separate from :publish so both write
   # entry points reject a non-writable ancestor before touching Draft rows.
   defp action_allowed(action, %{state: state} = lifecycle, _article)
-       when action in [:edit, :edit_article] do
+       when action in [:edit, :edit_article, :read_draft] do
     case ArticleLifecycle.editable?(lifecycle) do
       {:ok, true} -> {:ok, :pass}
       {:ok, false} -> edit_lifecycle_error(state)

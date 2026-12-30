@@ -7,6 +7,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.RestoreWorkspaceNode do
   use GroupherServer.CommandPipeline, adapter: GroupherServer.CMS.CommandPipelineAdapter
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
+  alias CMS.DocTree.Commands.{CollectionTarget, TrashTarget}
   alias CMS.DocTree.Commands.RestoreWorkspaceNodeConfirmation, as: Confirmation
   alias CMS.DocTree.{Publish.Queue, WorkspaceRestore}
   alias CMS.Model.{Community, DocsTreeNode}
@@ -15,6 +16,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.RestoreWorkspaceNode do
             confirmation: Confirmation,
             target: :community,
             params: [
+              :collection_id,
               :tree_revision,
               :queue_revision,
               :action_id,
@@ -24,6 +26,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.RestoreWorkspaceNode do
             ]
   receipt_pipeline run_receipt(
                      community,
+                     collection_id,
                      tree_revision,
                      queue_revision,
                      action_id,
@@ -33,29 +36,32 @@ defmodule GroupherServer.CMS.DocTree.Commands.RestoreWorkspaceNode do
                      actor,
                      command_id
                    ) do
+    prepare(fn -> CollectionTarget.prepare(community, collection_id) end)
+
     gate(fn candidate -> CMS.Gate.check_in_transaction(actor, :manage_docs, candidate) end)
 
     change(fn canonical, operation_ref ->
-      with {:ok, queue} <- Queue.lock_or_create(canonical) do
-        with {:ok, :pass} <-
-               CMS.DocTree.CommunityTrashQuery.validate_revision(
-                 canonical,
-                 action_id,
-                 record_revision,
-                 queue
-               ) do
-          WorkspaceRestore.run(
-            canonical,
-            queue,
-            tree_revision,
-            queue_revision,
-            action_id,
-            target_parent,
-            target_index,
-            actor,
-            operation_ref
-          )
-        end
+      with {:ok, canonical} <- CollectionTarget.restore(community, canonical),
+           {:ok, queue} <- Queue.lock_or_create(canonical),
+           {:ok, :pass} <-
+             CMS.DocTree.CommunityTrashQuery.validate_revision(
+               canonical,
+               action_id,
+               record_revision,
+               queue
+             ),
+           {:ok, :pass} <- TrashTarget.check(canonical, action_id) do
+        WorkspaceRestore.run(
+          canonical,
+          queue,
+          tree_revision,
+          queue_revision,
+          action_id,
+          target_parent,
+          target_index,
+          actor,
+          operation_ref
+        )
       end
     end)
 
@@ -64,6 +70,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.RestoreWorkspaceNode do
        %Confirmation{
          data: %{
            "community_id" => community.id,
+           "collection_id" => collection_id,
            "node_id" => result.node_id,
            "tree_revision" => result.tree_revision,
            "queue_revision" => result.queue_revision
@@ -95,6 +102,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.RestoreWorkspaceNode do
              (target_parent != :restore_original or is_nil(target_index)) do
     run_receipt(
       community,
+      community.docs_collection_id,
       tree_revision,
       queue_revision,
       action_id,
@@ -109,13 +117,19 @@ defmodule GroupherServer.CMS.DocTree.Commands.RestoreWorkspaceNode do
   def execute(_, _, _, _, _, _, _, _, _), do: {:error, :invalid_tree_input}
 
   defp present_result(
-         %Confirmation{data: %{"community_id" => id} = data},
+         %Confirmation{data: %{"community_id" => id} = data} = confirmation,
          %Community{id: id} = community,
          actor
        ) do
-    with {:ok, _} <- CMS.Gate.access_check(actor, :manage_docs, community),
+    with {:ok, community} <- CollectionTarget.replay(community, confirmation),
+         {:ok, _} <- CMS.Gate.access_check(actor, :manage_docs, community),
          %DocsTreeNode{} <-
-           Repo.get_by(DocsTreeNode, community_id: id, stage: :draft, node_id: data["node_id"]) do
+           Repo.get_by(DocsTreeNode,
+             community_id: id,
+             collection_id: community.docs_collection_id,
+             stage: :draft,
+             node_id: data["node_id"]
+           ) do
       {:ok,
        %{
          node_id: data["node_id"],

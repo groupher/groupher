@@ -6,6 +6,12 @@ defmodule GroupherServer.EventHub.Registry do
   """
 
   @scopes %{
+    doc_import: %{
+      modules: [GroupherServer.CMS.Import.Dispatch],
+      execution: [doc_import_dispatch: :external],
+      unused: [],
+      derived: []
+    },
     follow: %{
       modules: [GroupherServer.Accounts.Fans.Fact, GroupherServer.Accounts.Fans.Delivery],
       execution: [follow_notice: :runner],
@@ -593,6 +599,8 @@ defmodule GroupherServer.EventHub.Registry do
   defp execution!(:interaction, %{mode: :source_batch}), do: :interaction
   defp execution!(_, %{mode: :source_batch}), do: raise(ArgumentError, "invalid source execution")
   defp execution!(:runner, _), do: :runner
+
+  defp execution!(:external, %{work: :work_item, mode: :each, isolated: true}), do: :external
 
   defp execution!(:handoff, %{work: :work_item, module: module}) do
     check!(function_exported?(module, :verify_handoff, 2), "missing handoff verification")

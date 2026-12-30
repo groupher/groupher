@@ -8,6 +8,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.PurgeWorkspaceTrash do
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
+  alias CMS.DocTree.Commands.{CollectionTarget, TrashTarget}
   alias CMS.DocTree.Commands.PurgeWorkspaceTrashConfirmation, as: Confirmation
   alias CMS.DocTree.{Publish.Queue, WorkspaceTrashPurge}
   alias CMS.Model.{Community, TrashAction}
@@ -15,8 +16,17 @@ defmodule GroupherServer.CMS.DocTree.Commands.PurgeWorkspaceTrash do
   @pipeline operation: :docs_purge_workspace_trash,
             confirmation: Confirmation,
             target: :community,
-            params: [:queue_revision, :action_id]
-  receipt_pipeline run_receipt(community, queue_revision, action_id, actor, command_id) do
+            params: [:collection_id, :queue_revision, :action_id]
+  receipt_pipeline run_receipt(
+                     community,
+                     collection_id,
+                     queue_revision,
+                     action_id,
+                     actor,
+                     command_id
+                   ) do
+    prepare(fn -> CollectionTarget.prepare(community, collection_id) end)
+
     gate(fn candidate ->
       with {:ok, community} <- CMS.Gate.check_in_transaction(actor, :manage_docs, candidate),
            {:ok, community} <- CMS.Gate.check_in_transaction(actor, :docs_trash_purge, community) do
@@ -25,7 +35,9 @@ defmodule GroupherServer.CMS.DocTree.Commands.PurgeWorkspaceTrash do
     end)
 
     change(fn canonical, operation_ref ->
-      with {:ok, queue} <- Queue.lock_or_create(canonical) do
+      with {:ok, canonical} <- CollectionTarget.restore(community, canonical),
+           {:ok, queue} <- Queue.lock_or_create(canonical),
+           {:ok, :pass} <- TrashTarget.check(canonical, action_id) do
         WorkspaceTrashPurge.run(
           canonical,
           queue,
@@ -41,7 +53,11 @@ defmodule GroupherServer.CMS.DocTree.Commands.PurgeWorkspaceTrash do
     confirm(fn result ->
       {:ok,
        %Confirmation{
-         data: %{"community_id" => community.id, "trash_action_id" => result.trash_action_id}
+         data: %{
+           "community_id" => community.id,
+           "collection_id" => collection_id,
+           "trash_action_id" => result.trash_action_id
+         }
        }}
     end)
 
@@ -64,7 +80,8 @@ defmodule GroupherServer.CMS.DocTree.Commands.PurgeWorkspaceTrash do
     end)
 
     change(fn community, operation_ref ->
-      with {:ok, queue} <- Queue.lock_or_create(community) do
+      with {:ok, %Community{} = community} <- TrashTarget.scheduled(community, action.id),
+           {:ok, queue} <- Queue.lock_or_create(community) do
         case Repo.one(
                from(a in TrashAction,
                  where:
@@ -106,17 +123,25 @@ defmodule GroupherServer.CMS.DocTree.Commands.PurgeWorkspaceTrash do
   def execute(%Community{} = community, queue_revision, action_id, %User{} = actor, command_id)
       when is_integer(queue_revision) and queue_revision >= 0 and is_binary(action_id) and
              is_binary(command_id) do
-    run_receipt(community, queue_revision, action_id, actor, command_id)
+    run_receipt(
+      community,
+      community.docs_collection_id,
+      queue_revision,
+      action_id,
+      actor,
+      command_id
+    )
   end
 
   def execute(_, _, _, _, _), do: {:error, :invalid_tree_input}
 
   defp present_result(
-         %Confirmation{data: %{"community_id" => id}},
+         %Confirmation{data: %{"community_id" => id}} = confirmation,
          %Community{id: id} = community,
          actor
        ) do
-    with {:ok, _} <- CMS.Gate.access_check(actor, :manage_docs, community),
+    with {:ok, community} <- CollectionTarget.replay(community, confirmation),
+         {:ok, _} <- CMS.Gate.access_check(actor, :manage_docs, community),
          {:ok, _} <- CMS.Gate.access_check(actor, :docs_trash_purge, community) do
       {:ok, %{done: true}}
     end

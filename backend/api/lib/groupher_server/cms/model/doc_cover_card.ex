@@ -31,12 +31,13 @@ defmodule GroupherServer.CMS.Model.DocCoverCard do
   @schema_prefix DBPrefix.cms()
   @timestamps_opts [type: :utc_datetime]
 
-  @required_fields ~w(community_id group_node_id index)a
+  @required_fields ~w(community_id collection_id group_node_id index)a
   @optional_fields ~w(appearance)a
 
   @type t :: %__MODULE__{}
   schema "doc_cover_cards" do
     belongs_to(:community, Community)
+    field(:collection_id, Ecto.UUID)
     belongs_to(:group_node, DocsTreeNode)
 
     field(:index, :integer, default: 0)
@@ -50,6 +51,7 @@ defmodule GroupherServer.CMS.Model.DocCoverCard do
     card
     |> cast(attrs, @required_fields ++ @optional_fields)
     |> validate_required(@required_fields)
+    |> foreign_key_constraint(:collection_id)
     |> validate_number(:index, greater_than_or_equal_to: 0)
     |> foreign_key_constraint(:community_id)
     |> foreign_key_constraint(:group_node_id)

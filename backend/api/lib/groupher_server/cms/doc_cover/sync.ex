@@ -26,7 +26,23 @@ defmodule GroupherServer.CMS.DocCover.Sync do
   """
   @spec sync_published_page(Community.t(), DocsTreeNode.t(), DocsTreeNode.t()) ::
           T.domain_res(term())
-  def sync_published_page(_community, _group, _node), do: {:ok, :skipped}
+  def sync_published_page(community, group, node) do
+    with {:ok, target} <- CMS.Docs.Collections.target(community, community.docs_collection_id),
+         {:ok, _} <- check_node(target, group),
+         {:ok, _} <- check_node(target, node) do
+      {:ok, :skipped}
+    end
+  end
+
+  defp check_node(
+         %Community{id: id, docs_collection_id: collection_id},
+         %DocsTreeNode{community_id: id, collection_id: collection_id}
+       )
+       when is_binary(collection_id) do
+    {:ok, :pass}
+  end
+
+  defp check_node(_, _), do: {:error, :invalid_docs_site}
 
   @doc """
   Ensures a published Group has one persisted Cover Card row.
@@ -36,9 +52,16 @@ defmodule GroupherServer.CMS.DocCover.Sync do
         %Community{} = community,
         %DocsTreeNode{type: :group} = group_node
       ) do
+    with {:ok, _} <- check_node(community, group_node) do
+      ensure_card(community, group_node)
+    end
+  end
+
+  defp ensure_card(community, group_node) do
     case ORM.find_by(
            DocCoverCard,
            community_id: community.id,
+           collection_id: community.docs_collection_id,
            group_node_id: group_node.id
          ) do
       {:ok, cover_card} ->
@@ -47,13 +70,18 @@ defmodule GroupherServer.CMS.DocCover.Sync do
       {:error, _} ->
         attrs = %{
           community_id: community.id,
+          collection_id: community.docs_collection_id,
           group_node_id: group_node.id,
           index: next_group_index(community)
         }
 
         create_or_find(
           attrs,
-          [community_id: community.id, group_node_id: group_node.id],
+          [
+            community_id: community.id,
+            collection_id: community.docs_collection_id,
+            group_node_id: group_node.id
+          ],
           :group_node_id
         )
     end
@@ -96,6 +124,7 @@ defmodule GroupherServer.CMS.DocCover.Sync do
   defp next_group_index(%Community{} = community) do
     DocCoverCard
     |> where([g], g.community_id == ^community.id)
+    |> where([g], g.collection_id == ^community.docs_collection_id)
     |> select([g], max(g.index))
     |> Repo.one()
     |> next_index()

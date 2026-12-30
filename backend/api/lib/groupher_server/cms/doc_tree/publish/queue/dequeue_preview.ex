@@ -13,11 +13,14 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.DequeuePreview do
 
   @doc "Returns the revision-bound discard requirements without changing Queue state."
   def read(%Community{} = community, revision, ids, %User{} = actor) do
+    collection_id = community.docs_collection_id
+
     Repo.transact(fn ->
       with {:ok, community} <-
              CMS.Gate.Access.Check.community(actor, :docs_queue_preview, community),
            {:ok, community} <-
              CMS.Gate.Access.Check.community(actor, :docs_queue_write, community),
+           community = %{community | docs_collection_id: collection_id},
            {:ok, :acquired} <- SiteLock.acquire(community),
            {:ok, %{id: queue_id} = queue} when not is_nil(queue_id) <- Queue.read(community),
            {:ok, preview} <- DequeueBatch.preview(community, queue, revision, ids, actor) do

@@ -22,9 +22,11 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRead do
   }
 
   @doc "Reads a consistent workspace without creating an empty site's Queue."
-  def read(%Community{} = community, %User{} = actor) do
+  def read(%Community{docs_collection_id: collection_id} = community, %User{} = actor)
+      when is_binary(collection_id) do
     Repo.transact(fn ->
-      with {:ok, community} <- CMS.Gate.Access.Check.community(actor, :manage_docs, community),
+      with {:ok, authorized} <- CMS.Gate.Access.Check.community(actor, :manage_docs, community),
+           {:ok, community} <- CMS.Docs.Collections.target(authorized, collection_id),
            {:ok, :acquired} <- SiteLock.acquire(community),
            {:ok, queue} <- Queue.read(community),
            {:ok, nodes} <- nodes(community, actor) do
@@ -44,7 +46,9 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRead do
     rows =
       Repo.all(
         from(n in DocsTreeNode,
-          where: n.community_id == ^community.id and n.stage == :draft,
+          where:
+            n.community_id == ^community.id and n.collection_id == ^community.docs_collection_id and
+              n.stage == :draft,
           order_by: [n.parent_node_id, n.index, n.node_id]
         )
       )
@@ -73,13 +77,25 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRead do
       Repo.all(from(p in ArticlePublic, where: p.article_id in ^ids, select: p.article_id))
       |> MapSet.new()
 
+    public_nodes = public_navigation_ids(community, rows)
+
     blocked =
       (Repo.all(
-         from(m in CMS.Model.DocsQueueArticle, where: m.article_id in ^ids, select: m.article_id)
+         from(m in CMS.Model.DocsQueueArticle,
+           join: q in CMS.Model.DocsPublishQueue,
+           on: q.id == m.queue_id,
+           where:
+             q.community_id == ^community.id and q.collection_id == ^community.docs_collection_id and
+               m.article_id in ^ids,
+           select: m.article_id
+         )
        ) ++
          Repo.all(
            from(c in CMS.Model.DocsPostPublishConflict,
-             where: c.article_id in ^ids,
+             where:
+               c.community_id == ^community.id and
+                 c.collection_id == ^community.docs_collection_id and
+                 c.article_id in ^ids,
              select: c.article_id
            )
          ))
@@ -96,8 +112,10 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRead do
       {:ok,
        Enum.map(rows, fn row ->
          row
-         |> Map.take(~w(node_id type parent_node_id index title href doc_id marker badge hidden)a)
-         |> Map.put(:published, MapSet.member?(published, row.doc_id))
+         |> Map.take(
+           ~w(node_id type parent_node_id index title href doc_id marker badge hidden unlisted)a
+         )
+         |> Map.put(:published, published?(row, published, public_nodes))
          |> Map.merge(
            Map.get(works, row.doc_id, %{working_copy_id: nil, working_copy_revision: nil})
          )
@@ -105,6 +123,29 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRead do
     else
       false -> {:error, :invalid_doc_lifecycle}
       {:error, _reason} = error -> error
+    end
+  end
+
+  defp published?(%{type: :page, doc_id: id}, articles, _nodes), do: MapSet.member?(articles, id)
+  defp published?(row, _articles, nodes), do: MapSet.member?(nodes, row.node_id)
+
+  defp public_navigation_ids(community, rows) do
+    ids = for %{type: type, node_id: id} <- rows, type != :page, do: id
+
+    case ids do
+      [] ->
+        MapSet.new()
+
+      _ ->
+        Repo.all(
+          from(n in DocsTreeNode,
+            where:
+              n.community_id == ^community.id and n.collection_id == ^community.docs_collection_id and
+                n.stage == :public and n.node_id in ^ids,
+            select: n.node_id
+          )
+        )
+        |> MapSet.new()
     end
   end
 

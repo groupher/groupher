@@ -17,7 +17,9 @@ defmodule GroupherServer.CMS.DocTree.Publication.Presentation do
         from(c in DocCoverCard,
           join: n in DocsTreeNode,
           on: n.id == c.group_node_id,
-          where: c.community_id == ^site.id,
+          where:
+            c.community_id == ^site.id and c.collection_id == ^site.docs_collection_id and
+              n.community_id == c.community_id and n.collection_id == c.collection_id,
           order_by: c.index,
           select: %{node_id: n.node_id, appearance: c.appearance}
         )
@@ -28,7 +30,9 @@ defmodule GroupherServer.CMS.DocTree.Publication.Presentation do
         from(c in DocCoverPinnedDoc,
           join: n in DocsTreeNode,
           on: n.id == c.node_id,
-          where: c.community_id == ^site.id,
+          where:
+            c.community_id == ^site.id and c.collection_id == ^site.docs_collection_id and
+              n.community_id == c.community_id and n.collection_id == c.collection_id,
           order_by: c.index,
           select: %{node_id: n.node_id, appearance: c.appearance}
         )
@@ -95,6 +99,50 @@ defmodule GroupherServer.CMS.DocTree.Publication.Presentation do
   def json(value) when is_map(value), do: Map.new(value, fn {k, v} -> {k, json(v)} end)
   def json(value) when is_list(value), do: Enum.map(value, &json/1)
   def json(value), do: value
+
+  @doc "社区级设置只写一次，按集合 ID 顺序锁定并推进全部有效集合的展示版本。"
+  def write_community(community, operation_ref, fun) do
+    ids =
+      Repo.all(
+        from(c in CMS.Model.DocsCollection,
+          where: c.community_id == ^community.id and is_nil(c.archived_at),
+          order_by: c.id,
+          select: c.id
+        )
+      )
+
+    with {:ok, locked} <- lock_queues(community, ids),
+         {:ok, result} <- fun.(),
+         {:ok, :pass} <- advance_queues(locked, operation_ref) do
+      {:ok, result}
+    end
+  end
+
+  defp lock_queues(community, ids) do
+    Enum.reduce_while(ids, {:ok, []}, fn id, {:ok, locked} ->
+      site = %{community | docs_collection_id: id}
+
+      case CMS.DocTree.Publish.Queue.lock_or_create(site) do
+        {:ok, queue} -> {:cont, {:ok, [{site, queue} | locked]}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp advance_queues(locked, operation_ref) do
+    Enum.reduce_while(locked, {:ok, :pass}, fn {site, queue}, result ->
+      case CMS.DocTree.Publish.Queue.advance(
+             site,
+             queue,
+             %{public_presentation_revision: queue.public_presentation_revision},
+             [:public_presentation_revision],
+             operation_ref
+           ) do
+        {:ok, _} -> {:cont, result}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
 
   @doc "Runs a presentation write and advances its site version in the same transaction."
   def write(site, operation_ref, fun) when is_binary(operation_ref) do

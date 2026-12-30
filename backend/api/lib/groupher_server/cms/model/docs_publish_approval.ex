@@ -13,6 +13,7 @@ defmodule GroupherServer.CMS.Model.DocsPublishApproval do
 
   schema "docs_publish_approvals" do
     field(:community_id, :integer)
+    field(:collection_id, Ecto.UUID)
     field(:queue_id, Ecto.UUID)
     field(:queue_revision, :integer)
     field(:approval_policy_revision, :integer)
@@ -30,6 +31,7 @@ defmodule GroupherServer.CMS.Model.DocsPublishApproval do
     approval
     |> cast(attrs, [
       :community_id,
+      :collection_id,
       :queue_id,
       :queue_revision,
       :approval_policy_revision,
@@ -43,6 +45,7 @@ defmodule GroupherServer.CMS.Model.DocsPublishApproval do
     ])
     |> validate_required([
       :community_id,
+      :collection_id,
       :queue_id,
       :queue_revision,
       :approval_policy_revision,
@@ -52,6 +55,7 @@ defmodule GroupherServer.CMS.Model.DocsPublishApproval do
       :approved_by_id,
       :approved_at
     ])
+    |> foreign_key_constraint(:collection_id)
     |> foreign_key_constraint(:queue_id, name: :docs_publish_approval_queue_owner_fkey)
   end
 end

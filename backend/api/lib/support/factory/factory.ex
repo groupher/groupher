@@ -219,7 +219,7 @@ defmodule GroupherServer.Support.Factory do
       mock_attrs(factory_name, attrs) |> Map.drop([:author, :community, :communities])
 
     if factory_name == :doc do
-      create_published_doc(community, public_attrs, user)
+      create_published_doc(article_fixture_target(:doc, community), public_attrs, user)
     else
       create_published_article(community, factory_name, public_attrs, user)
     end
@@ -272,7 +272,7 @@ defmodule GroupherServer.Support.Factory do
   end
 
   def create_published_article(%Community{} = community, :doc, attrs, %User{} = user, _opts) do
-    create_published_doc(community, attrs, user)
+    create_published_doc(article_fixture_target(:doc, community), attrs, user)
   end
 
   def create_published_article(_community, _thread, _attrs, _user, _opts) do
@@ -471,6 +471,7 @@ defmodule GroupherServer.Support.Factory do
     community_attrs = mock_attrs(:community) |> Map.merge(%{user: user})
     {:ok, community} = CMS.Communities.create(community_attrs, user, Ecto.UUID.generate())
 
+    community = article_fixture_target(thread, community)
     attrs = mock_attrs(thread, %{community_id: community.id, author: %{user: user}})
 
     {:ok, article} =
@@ -501,6 +502,7 @@ defmodule GroupherServer.Support.Factory do
 
   @doc "Creates a published Article fixture in an existing community for the supplied author."
   def mock_article(thread, %Community{} = community, %User{} = user) do
+    community = article_fixture_target(thread, community)
     attrs = mock_attrs(thread, %{community_id: community.id, author: %{user: user}})
 
     {:ok, article} =
@@ -512,6 +514,13 @@ defmodule GroupherServer.Support.Factory do
 
     {community, article, attrs, user}
   end
+
+  defp article_fixture_target(:doc, %{docs_collection_id: nil} = community) do
+    {:ok, target} = CMS.Docs.Collections.ensure_default(community)
+    target
+  end
+
+  defp article_fixture_target(_thread, community), do: community
 
   defp create_published_doc(community, attrs, user) do
     doc_permissions = %{"doc.queue.publish" => true, "doc.queue.write" => true}

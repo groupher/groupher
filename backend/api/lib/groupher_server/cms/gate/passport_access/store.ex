@@ -74,6 +74,31 @@ defmodule GroupherServer.CMS.Gate.PassportAccess.Store do
 
   def access_scopes(_, _, _), do: {:error, :invalid_scope}
 
+  @doc "在同一请求中按文章批量读取共同作者事实，逐项构造原有权限范围。"
+  def article_scopes(%User{id: user_id}, articles, global) when is_list(articles) do
+    ids = Enum.map(articles, & &1.id)
+
+    members =
+      Repo.all(
+        from(m in ArticleCoAuthor,
+          join: a in Author,
+          on: a.id == m.author_id,
+          where: a.user_id == ^user_id and m.article_id in ^ids
+        )
+      )
+      |> Map.new(&{&1.article_id, &1})
+
+    Enum.reduce_while(articles, {:ok, %{}}, fn article, {:ok, scopes} ->
+      with %Author{user_id: owner} when is_integer(owner) <- article.author,
+           {:ok, membership} <- normalize_membership(members[article.id]) do
+        scope = Passport.article_scope(user_id, article.id, owner, global, membership)
+        {:cont, {:ok, Map.put(scopes, article.id, scope)}}
+      else
+        _ -> {:halt, {:error, :invalid_scope}}
+      end
+    end)
+  end
+
   @doc "Reads only the current user's membership for one canonical Article."
   def article_facts(user_id, article_id) when is_integer(user_id) and is_binary(article_id) do
     from(member in ArticleCoAuthor,

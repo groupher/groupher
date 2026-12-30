@@ -18,6 +18,7 @@ defmodule GroupherServer.CMS.Model.DocsPublishQueue do
 
   schema "docs_publish_queues" do
     field(:community_id, :integer)
+    field(:collection_id, Ecto.UUID)
     field(:tree_lock_version, :integer, default: 0)
     field(:queue_revision, :integer, default: 0)
     field(:public_presentation_revision, :integer, default: 0)

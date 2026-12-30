@@ -11,6 +11,7 @@ defmodule GroupherServer.CMS.Model.DocsPublicationNotification do
     field(:event_id, Ecto.UUID, primary_key: true)
     field(:user_id, :integer, primary_key: true)
     field(:community_id, :integer)
+    field(:collection_id, Ecto.UUID)
     field(:status, :string)
     field(:queue_revision, :integer)
     field(:inserted_at, :utc_datetime)

@@ -23,6 +23,12 @@ defmodule GroupherServer.Test.CMS.DocTree.Publish.ContentStateTest do
     }
   end
 
+  test "empty batches succeed and invalid owners fail without partial results" do
+    assert {:ok, []} = ContentState.load_batch([])
+    assert {:error, :invalid_doc_content_owner} = ContentState.load_batch([nil])
+    assert {:error, :invalid_doc_content_owner} = ContentState.load_batch(:invalid)
+  end
+
   test "body attachments are rebuilt from the body and never become independent attachments" do
     {:ok, actor} = db_insert(:user)
     {:ok, community} = GroupherServer.Test.ArticleContentFixture.community(actor)
@@ -443,6 +449,23 @@ defmodule GroupherServer.Test.CMS.DocTree.Publish.ContentStateTest do
     assert CMS.Articles.Body.document(restored).rss == "rss saved"
     assert CMS.Articles.Body.document(restored).json == CMS.Articles.Body.document(snapshot).json
     assert {:ok, restored_content} = ContentState.load(restored)
+
+    assert {:ok, [^snapshot_content, ^restored_content, ^snapshot_content]} =
+             ContentState.load_batch([snapshot, restored, snapshot])
+
+    missing_cover = %{restored | cover_edit_working_copy_id: Ecto.UUID.generate()}
+    missing_fields = %{snapshot | id: Ecto.UUID.generate()}
+    missing_article = %{restored | article_id: Ecto.UUID.generate()}
+
+    assert {:error, :cover_edit_not_found} =
+             ContentState.load_batch([snapshot, missing_cover, missing_fields])
+
+    assert {:error, :thread_fields_not_found} =
+             ContentState.load_batch([restored, missing_fields, missing_cover])
+
+    assert {:error, :article_not_found} =
+             ContentState.load_batch([snapshot, missing_article, nil])
+
     assert restored_content.tags == [tag.id]
     assert restored_content.cover_edit == work_content.cover_edit
     assert restored_content.asset_refs == work_content.asset_refs
@@ -562,6 +585,9 @@ defmodule GroupherServer.Test.CMS.DocTree.Publish.ContentStateTest do
                  end
 
                [lower, higher] = Enum.sort_by(copies, & &1.id)
+
+               assert {:ok, [%{title: "second"}, %{title: "first"}]} =
+                        ContentState.load_batch(Enum.reverse(copies))
 
                assert {:ok, higher_saved} =
                         Store.save_stored_body_loaded(

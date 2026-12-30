@@ -8,73 +8,57 @@ defmodule GroupherServer.CMS.DocTree.Publish.AlignDefault do
   must roll back every error; this step owns neither admission nor a transaction.
   """
 
-  import Ecto.Query
-
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
   alias CMS.Articles.WorkingCopy.Store
-  alias CMS.DocTree.Publish.{ContentMerge, ContentState, Queue}
-  alias CMS.DocTree.Publish.Queue.Save
-
-  alias CMS.Model.{
-    ArticlePublic,
-    ArticleSnapshot,
-    Community,
-    DocsPostPublishConflict,
-    DocsPublishQueue
-  }
+  alias CMS.DocTree.Publish.{ContentMerge, ReleaseResources}
+  alias CMS.Model.{ArticlePublic, Community, DocsPostPublishConflict}
 
   @fields ~w(title digest slug subtitle link_addr template_key cover_url cover_url_dark cover_edit)a
 
-  @doc "Marks clean D for consumption, merges unpublished edits, or records conflicts for the enclosing Release."
-  def align(
-        %Community{} = community,
-        %DocsPublishQueue{} = queue,
-        queue_revision,
-        article_id,
-        work_revision,
-        snapshot_id,
-        %User{id: actor_id} = actor
-      )
-      when is_integer(queue_revision) and queue_revision >= 0 and is_binary(article_id) and
-             is_integer(work_revision) and work_revision > 0 and is_binary(snapshot_id) and
-             is_integer(actor_id) and actor_id > 0 do
-    with {:ok, article_id} <- Ecto.UUID.cast(article_id),
-         {:ok, snapshot_id} <- Ecto.UUID.cast(snapshot_id),
-         {:ok, queue} <- Queue.advance(community, queue, %{queue_revision: queue_revision}, []),
-         %User{} <- Repo.get(User, actor_id),
-         {:ok, locked} <- Save.lock_member(community, queue, article_id, work_revision),
-         %ArticleSnapshot{} = released <-
-           Repo.one(from(s in ArticleSnapshot, where: s.id == ^snapshot_id, lock: "FOR SHARE")),
-         true <-
-           released.article_id == article_id and released.source_working_copy_id == locked.work.id and
-             released.source_revision == work_revision,
-         %ArticlePublic{snapshot_id: ^snapshot_id} <-
-           Repo.one(
-             from(p in ArticlePublic, where: p.article_id == ^article_id, lock: "FOR UPDATE")
-           ),
-         {:ok, base} <- ContentState.load(locked.source),
-         {:ok, source} <- ContentState.load(released),
-         {:ok, target} <- ContentState.load(locked.default),
-         {:ok, default_changes} <- ContentMerge.exclusive_changes(base, target, base) do
-      mode = if default_changes == [], do: :fast_forward, else: :merge
-      align_content(community, locked, released, base, source, target, actor, mode)
-    else
-      :error -> {:error, :invalid_doc_alignment}
-      nil -> {:error, :doc_alignment_source_or_actor_not_found}
-      false -> {:error, :doc_alignment_source_mismatch}
-      %ArticlePublic{} -> {:error, :public_conflict}
-      {:error, _reason} = error -> error
+  @doc "按已选公开头的顺序对齐 D，任一失败由发布事务整体回滚。"
+  def align_many(community, pairs, actor) when is_list(pairs) do
+    Enum.reduce_while(pairs, {:ok, []}, fn {resource, public}, {:ok, results} ->
+      case align(community, resource, public, actor) do
+        {:ok, result} -> {:cont, {:ok, [result | results]}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, results} -> {:ok, Enum.reverse(results)}
+      error -> error
     end
   end
 
-  def align(_, _, _, _, _, _, _), do: {:error, :invalid_doc_alignment}
+  @doc "复用本次选版和锁定的来源与默认副本，合并未发布编辑或登记冲突。"
+  def align(
+        %Community{docs_collection_id: collection_id} = community,
+        %ReleaseResources{row: row, document: document, snapshot: released, candidate: source},
+        %ArticlePublic{} = public,
+        %User{} = actor
+      )
+      when is_binary(collection_id) do
+    base = document.source
+    target = document.default
+
+    with true <- public.article_id == row.article.id and public.snapshot_id == released.id,
+         {:ok, default_changes} <- ContentMerge.exclusive_changes(base, target, base) do
+      mode = if default_changes == [], do: :fast_forward, else: :merge
+      align_content(community, row, released, base, source, target, actor, mode)
+    else
+      false -> {:error, :public_conflict}
+      {:error, _} = error -> error
+    end
+  end
+
+  def align(_, _, _, _), do: {:error, :invalid_docs_collection}
 
   defp align_content(community, locked, released, base, source, target, actor, mode) do
     case ContentMerge.merge(base, source, target, mode: mode) do
       {:error, {:merge_conflict, fields}} ->
         attrs = %{
           community_id: community.id,
+          collection_id: community.docs_collection_id,
           article_id: locked.article.id,
           base_snapshot_id: locked.source.id,
           published_snapshot_id: released.id,

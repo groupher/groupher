@@ -1,6 +1,6 @@
 defmodule GroupherServer.CMS.DocTree.Publish.Queue do
   @moduledoc """
-  Internal entry to the Docs Queue's site-owned state primitives.
+  Internal entry to the Docs Queue's Collection-owned state primitives.
 
       admitted Docs command -> Queue -> caller-owned transaction and site lock
 
@@ -9,7 +9,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue do
 
   alias __MODULE__.{Consume, Dequeue, Discard, Enqueue, Members, Merge, Save, Store, Tree}
 
-  @doc "Reads the persisted Queue or an empty unpersisted site state."
+  @doc "Reads the persisted Queue or an empty unpersisted Collection state."
   defdelegate read(community), to: Store
 
   @doc "Initializes and locks the Queue in the caller-owned transaction."

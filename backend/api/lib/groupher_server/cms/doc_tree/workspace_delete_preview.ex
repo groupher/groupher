@@ -10,9 +10,17 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDeletePreview do
   alias CMS.Model.Community
 
   @doc "Returns the complete authorized deletion impact without changing the site."
-  def read(%Community{} = community, tree_revision, queue_revision, node_id, %User{} = actor) do
+  def read(
+        %Community{docs_collection_id: collection_id} = community,
+        tree_revision,
+        queue_revision,
+        node_id,
+        %User{} = actor
+      )
+      when is_binary(collection_id) do
     Repo.transact(fn ->
-      with {:ok, community} <- CMS.Gate.Access.Check.community(actor, :manage_docs, community),
+      with {:ok, authorized} <- CMS.Gate.Access.Check.community(actor, :manage_docs, community),
+           {:ok, community} <- CMS.Docs.Collections.target(authorized, collection_id),
            {:ok, :acquired} <- SiteLock.acquire(community),
            {:ok, %{id: id} = queue} when not is_nil(id) <- Queue.read(community),
            {:ok, preview} <-

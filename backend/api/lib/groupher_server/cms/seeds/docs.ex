@@ -25,7 +25,9 @@ defmodule GroupherServer.CMS.Seeds.Docs do
     attrs = content_attrs(attrs)
 
     Repo.transact(fn ->
-      with {:ok, :acquired} <- SiteLock.acquire(community),
+      with {:ok, community} <-
+             CMS.Docs.Collections.target(community, community.docs_collection_id),
+           {:ok, :acquired} <- SiteLock.acquire(community),
            {:ok, queue} <- Queue.lock_or_create(community),
            {:ok, :pass} <- empty_queue(community),
            {:ok, parent} <- parent(community, queue, actor),
@@ -60,7 +62,9 @@ defmodule GroupherServer.CMS.Seeds.Docs do
     attrs = content_attrs(attrs)
 
     Repo.transact(fn ->
-      with {:ok, :acquired} <- SiteLock.acquire(community),
+      with {:ok, community} <-
+             CMS.Docs.Collections.target(community, community.docs_collection_id),
+           {:ok, :acquired} <- SiteLock.acquire(community),
            {:ok, _queue} <- Queue.lock_or_create(community),
            {:ok, :pass} <- empty_queue(community),
            public = Repo.get!(ArticlePublic, article_id),
@@ -92,7 +96,9 @@ defmodule GroupherServer.CMS.Seeds.Docs do
   @doc "Removes a seed page from Public and Trash while retaining community history."
   def delete(community, article_id, actor) do
     Repo.transact(fn ->
-      with {:ok, :acquired} <- SiteLock.acquire(community),
+      with {:ok, community} <-
+             CMS.Docs.Collections.target(community, community.docs_collection_id),
+           {:ok, :acquired} <- SiteLock.acquire(community),
            {:ok, queue} <- Queue.lock_or_create(community),
            {:ok, :pass} <- empty_queue(community),
            node =
@@ -100,6 +106,7 @@ defmodule GroupherServer.CMS.Seeds.Docs do
                from(n in DocsTreeNode,
                  where:
                    n.community_id == ^community.id and
+                     n.collection_id == ^community.docs_collection_id and
                      n.stage == :draft and n.doc_id == ^article_id
                )
              ),
@@ -136,10 +143,18 @@ defmodule GroupherServer.CMS.Seeds.Docs do
          from(q in DocsQueueArticle,
            join: queue in CMS.Model.DocsPublishQueue,
            on: queue.id == q.queue_id,
-           where: queue.community_id == ^community.id
+           where:
+             queue.community_id == ^community.id and
+               queue.collection_id == ^community.docs_collection_id
          )
        ) or
-         Repo.exists?(from(q in DocsQueueTreeChange, where: q.community_id == ^community.id)) do
+         Repo.exists?(
+           from(q in DocsQueueTreeChange,
+             where:
+               q.community_id == ^community.id and
+                 q.collection_id == ^community.docs_collection_id
+           )
+         ) do
       {:error, :seed_requires_empty_docs_queue}
     else
       {:ok, :pass}
@@ -151,6 +166,7 @@ defmodule GroupherServer.CMS.Seeds.Docs do
            from(n in DocsTreeNode,
              where:
                n.community_id == ^community.id and
+                 n.collection_id == ^community.docs_collection_id and
                  n.stage == :draft and n.type == :group,
              order_by: n.node_id,
              limit: 1

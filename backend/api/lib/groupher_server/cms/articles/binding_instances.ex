@@ -164,7 +164,7 @@ defmodule GroupherServer.CMS.Articles.BindingInstances do
         end
 
       physical = Repo.all(query)
-      community_ids = Enum.map(physical, & &1.community_id)
+      community_ids = physical |> Enum.map(& &1.community_id) |> Enum.uniq()
       refs = Repo.all(from(c in Community, where: c.id in ^community_ids, select: {c.id, c.ref}))
       refs = Map.new(refs)
       current = Map.new(physical, fn row -> {row.id, {row, refs[row.community_id]}} end)

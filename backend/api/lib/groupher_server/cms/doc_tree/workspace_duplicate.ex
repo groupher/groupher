@@ -10,12 +10,12 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDuplicate do
   alias CMS.DocTree.{DefaultCopy, WorkspacePersist}
   alias CMS.DocTree.Publish.{ContentState, Queue, TreeOrder}
   alias CMS.Model.ArticleSnapshot
-  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden)a
+  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden unlisted)a
 
   @doc "Copies one checked source and its complete content in the caller's transaction."
   def run(site, queue, revision, node_id, actor, operation_ref) do
     with {:ok, queue} <- Queue.advance(site, queue, %{tree_lock_version: revision}, []),
-         rows <- WorkspacePersist.lock_nodes(site),
+         rows when is_list(rows) <- WorkspacePersist.lock_nodes(site),
          %{type: type} = source <- Enum.find(rows, &(&1.node_id == node_id)),
          true <- type in [:page, :link],
          title <- copy_title(source, rows),

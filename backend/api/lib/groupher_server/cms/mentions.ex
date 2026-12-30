@@ -36,6 +36,9 @@ defmodule GroupherServer.CMS.Mentions do
               ),
               to: Workflow
 
+  @doc "在公开树写入后按已选版本批量登记 Docs 提及。"
+  defdelegate capture_articles_in_transaction(entries, operation_ref, actor_id), to: Workflow
+
   @doc "在创建、回复或编辑事务内登记已选评论的关系。"
   defdelegate capture_comment_in_transaction(comment, binding, operation_ref, mode \\ :direct),
     to: Workflow

@@ -26,5 +26,10 @@ defmodule GroupherServer.CMS.Communities.CreationPersist do
       #=> {:ok, %CMS.Model.Community{}} | {:error, reason}
   """
   @spec create_core(map(), User.t()) :: T.domain_res(Community.t())
-  def create_core(args, %User{} = user), do: CMS.Communities.Persist.insert_core(args, user)
+  def create_core(args, %User{} = user) do
+    with {:ok, community} <- CMS.Communities.Persist.insert_core(args, user),
+         {:ok, _default} <- CMS.Docs.Collections.ensure_default(community) do
+      {:ok, community}
+    end
+  end
 end

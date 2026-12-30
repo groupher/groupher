@@ -31,17 +31,26 @@ defmodule GroupherServer.Jobs.EventHubWake do
       options
     else
       options
-      |> Keyword.update!(:plugins, &schedule/1)
+      |> Keyword.update!(:plugins, &schedule(&1, registry))
       |> isolated_queue(registry)
     end
   end
 
-  defp schedule(plugins) do
+  defp schedule(plugins, registry) do
+    workers =
+      if Map.has_key?(registry.listeners, :doc_import_dispatch) do
+        [__MODULE__, Jobs.DocImportReconciliation]
+      else
+        [__MODULE__]
+      end
+
+    entries = Enum.map(workers, &{"* * * * *", &1})
+
     Enum.map(plugins, fn
       {Oban.Plugins.Cron, options} ->
         {Oban.Plugins.Cron,
          Keyword.update!(options, :crontab, fn jobs ->
-           Enum.uniq([{"* * * * *", __MODULE__} | jobs])
+           Enum.uniq(entries ++ jobs)
          end)}
 
       plugin ->

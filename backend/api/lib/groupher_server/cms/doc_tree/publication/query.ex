@@ -10,7 +10,6 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
   alias CMS.Gate.Access.{Check, Load}
-  alias CMS.Gate.Scope.DocsContent
   alias CMS.DocTree.Publish.{Approval, ContentState, Queue, TreeCodec}
 
   alias CMS.Model.{
@@ -27,7 +26,7 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
     DocsReleaseTreeSnapshot
   }
 
-  alias CMS.DocTree.Publication.Presentation
+  alias CMS.DocTree.Publication.{Presentation, SnapshotScope}
 
   @doc "Reads policy for a config-only actor without granting content access."
   def policy(site, actor) do
@@ -45,7 +44,7 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
       with {:ok, queue} <- Queue.read(site),
            {:ok, :pass} <- versions_match(queue, opts[:versions]),
            {:ok, plan, copies} <- plan(site, queue),
-           allowed <- allowed_ids(actor, context, :preview),
+           allowed <- allowed_ids(site, actor, context, :preview),
            nodes <- filter_nodes(plan.target, allowed),
            {:ok, page} <- page(site, opts[:article_id], nodes, copies) do
         {:ok,
@@ -67,7 +66,9 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
 
       query =
         from(r in DocsRelease,
-          where: r.community_id == ^site.id and r.sealed,
+          where:
+            r.community_id == ^site.id and r.collection_id == ^site.docs_collection_id and
+              r.sealed,
           order_by: [desc: r.id],
           limit: ^(limit + 1)
         )
@@ -89,13 +90,15 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
   def release(site, actor, id, article_id) do
     snapshot(site, actor, :docs_history_read, fn context ->
       with %DocsRelease{community_id: owner, sealed: true} = release <- Repo.get(DocsRelease, id),
-           true <- owner == site.id,
+           true <- owner == site.id and release.collection_id == site.docs_collection_id,
            %DocsReleaseTreeSnapshot{community_id: ^owner} = tree <-
              Repo.get(DocsReleaseTreeSnapshot, release.tree_snapshot_id),
+           true <- tree.collection_id == site.docs_collection_id,
            {:ok, nodes} <- TreeCodec.decode(tree.tree_json),
-           allowed <- allowed_ids(actor, context, :history),
+           versions = Map.get(tree.tree_json, "page_snapshots", %{}),
+           allowed <- historical_ids(actor, context, nodes),
            visible <- filter_nodes(nodes, allowed),
-           {:ok, page} <- historical_page(site, id, article_id, visible) do
+           {:ok, page} <- historical_page(site, id, article_id, visible, versions) do
         {:ok,
          %{
            id: release.id,
@@ -113,13 +116,11 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
   @doc "Reads immutable Snapshots for one visible site-owned Doc, including after workspace purge."
   def snapshots(site, actor, article_id, opts) do
     snapshot(site, actor, :docs_history_read, fn context ->
-      if article_id in allowed_ids(actor, context, :history) do
-        query =
-          from(s in ArticleSnapshot,
-            where: s.article_id == ^article_id,
-            order_by: [desc: s.captured_at, desc: s.id],
-            limit: 21
-          )
+      visible = SnapshotScope.articles(site, actor, context, :history)
+
+      if Repo.exists?(from(a in visible, where: a.id == ^article_id)) do
+        scope = SnapshotScope.query(site, actor, context, article_id)
+        query = from(s in scope, order_by: [desc: s.captured_at, desc: s.id], limit: 21)
 
         cursor = opts[:cursor]
 
@@ -151,7 +152,7 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
 
         selected = opts[:snapshot_id]
 
-        with {:ok, page} <- snapshot_page(article_id, selected) do
+        with {:ok, page} <- selected_snapshot(scope, selected) do
           {:ok,
            %{
              items: items,
@@ -173,10 +174,8 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
            {:ok, :pass} <- versions_match(queue, opts[:versions]),
            {:ok, plan, copies} <- plan(site, queue),
            {:ok, baseline, before_nodes, before_members} <- baseline(site, queue, opts[:baseline]),
-           allowed <- allowed_ids(actor, context, :comparison),
-           after_members <-
-             Map.merge(public_members(site), copies)
-             |> Map.take(Enum.map(plan.target, & &1.doc_id)),
+           allowed <- allowed_ids(site, actor, context, :comparison),
+           after_members <- Map.merge(public_members(site, plan.target), copies),
            ids <- Enum.sort(Enum.uniq(Map.keys(before_members) ++ Map.keys(after_members))),
            ids <- Enum.filter(ids, &(&1 in allowed)),
            article_id <- opts[:article_id],
@@ -210,7 +209,7 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
   end
 
   @doc "Runs an authorized read in a read-only repeatable-read transaction."
-  def snapshot(site, actor, action, fun) do
+  def snapshot(%{docs_collection_id: id} = site, actor, action, fun) when is_binary(id) do
     if Repo.in_transaction?() do
       {:error, :docs_snapshot_requires_new_transaction}
     else
@@ -218,6 +217,7 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
         Repo.query!("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
 
         with {:ok, _} <- Check.community_snapshot(actor, action, site),
+             {:ok, site} <- CMS.Docs.Collections.target(site, id),
              {:ok, context} <- Load.community_snapshot(actor, site) do
           fun.(context)
         end
@@ -225,8 +225,22 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
     end
   end
 
-  defp allowed_ids(actor, context, mode) do
-    Repo.all(from(a in DocsContent.query(actor, context, mode), select: a.id))
+  def snapshot(_, _, _, _), do: {:error, :invalid_docs_collection}
+
+  # 封存树已核对集合归属，历史页面不能依赖当前树仍保留该位置。
+  defp historical_ids(actor, context, nodes) do
+    ids = for %{type: :page, doc_id: id} <- nodes, do: id
+
+    Repo.all(
+      from(a in CMS.Gate.Scope.DocsContent.query(actor, context, :history),
+        where: a.id in ^ids,
+        select: a.id
+      )
+    )
+  end
+
+  defp allowed_ids(site, actor, context, mode) do
+    Repo.all(SnapshotScope.articles(site, actor, context, mode))
   end
 
   defp plan(site, %{id: nil} = queue) do
@@ -251,7 +265,10 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
 
     changes =
       Repo.all(
-        from(c in DocsQueueTreeChange, where: c.queue_id == ^queue.id, order_by: c.node_id)
+        from(c in DocsQueueTreeChange,
+          where: c.queue_id == ^queue.id and c.collection_id == ^queue.collection_id,
+          order_by: c.node_id
+        )
       )
 
     with {:ok, plan} <- Approval.build_plan(site, queue, rows, changes, :snapshot) do
@@ -261,6 +278,7 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
 
   defp versions(queue) do
     %{
+      collection_id: queue.collection_id,
       public_release_id: queue.public_release_id,
       queue_revision: queue.queue_revision,
       public_presentation_revision: queue.public_presentation_revision,
@@ -303,9 +321,17 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
     end
   end
 
-  defp historical_page(_site, _release, nil, _nodes), do: {:ok, nil}
+  defp historical_page(_site, _release, nil, _nodes, _versions), do: {:ok, nil}
 
-  defp historical_page(site, release_id, id, nodes) do
+  defp historical_page(_site, _release, id, nodes, versions) when is_map_key(versions, id) do
+    if Enum.any?(nodes, &(&1.type == :page and &1.doc_id == id)) do
+      snapshot_page(id, Map.fetch!(versions, id))
+    else
+      {:error, :docs_publication_unavailable}
+    end
+  end
+
+  defp historical_page(site, release_id, id, nodes, _versions) do
     if Enum.any?(nodes, &(&1.doc_id == id)) do
       member =
         Repo.one(
@@ -313,8 +339,8 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
             join: r in DocsRelease,
             on: r.id == m.release_id,
             where:
-              r.community_id == ^site.id and r.sealed and r.id <= ^release_id and
-                m.article_id == ^id,
+              r.community_id == ^site.id and r.collection_id == ^site.docs_collection_id and
+                r.sealed and r.id <= ^release_id and m.article_id == ^id,
             order_by: [desc: r.id],
             limit: 1
           )
@@ -326,6 +352,17 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
       end
     else
       {:error, :docs_publication_unavailable}
+    end
+  end
+
+  defp selected_snapshot(_scope, nil), do: {:ok, nil}
+
+  defp selected_snapshot(scope, id) do
+    with {:ok, id} <- Ecto.UUID.cast(id),
+         %ArticleSnapshot{} = row <- Repo.one(from(s in scope, where: s.id == ^id)) do
+      content(row)
+    else
+      _ -> {:error, :docs_publication_unavailable}
     end
   end
 
@@ -375,7 +412,9 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
   defp baseline(site, queue, :approval)
        when queue.approval_required and not is_nil(queue.latest_approval_id) do
     case Repo.get(DocsPublishApproval, queue.latest_approval_id) do
-      %DocsPublishApproval{community_id: owner, sealed: true} = approval when owner == site.id ->
+      %DocsPublishApproval{community_id: owner, sealed: true} = approval
+      when owner == site.id and approval.collection_id == site.docs_collection_id and
+             approval.queue_id == queue.id ->
         with {:ok, public} <-
                TreeCodec.decode(%{"version" => 1, "nodes" => approval.tree_plan["public_tree"]}),
              {:ok, nodes} <- approved_tree(public, approval.tree_plan["tree_operations"]) do
@@ -398,7 +437,9 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
     nodes =
       Repo.all(
         from(n in CMS.Model.DocsTreeNode,
-          where: n.community_id == ^site.id and n.stage == :public
+          where:
+            n.community_id == ^site.id and n.collection_id == ^site.docs_collection_id and
+              n.stage == :public
         )
       )
       |> Enum.map(
@@ -412,11 +453,12 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
           :doc_id,
           :marker,
           :badge,
-          :hidden
+          :hidden,
+          :unlisted
         ])
       )
 
-    {:ok, %{type: :public, id: queue.public_release_id}, nodes, public_members(site)}
+    {:ok, %{type: :public, id: queue.public_release_id}, nodes, public_members(site, nodes)}
   end
 
   defp baseline(_, _, _), do: {:error, :docs_publication_unavailable}
@@ -433,14 +475,16 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
     |> Map.new(&{&1.article_id, &1})
   end
 
-  defp public_members(site) do
+  defp public_members(site, nodes) do
+    ids = for %{type: :page, doc_id: id} <- nodes, do: id
+
     Repo.all(
       from(p in ArticlePublic,
         join: b in CMS.Model.ArticleBinding,
         on: b.article_id == p.article_id,
         join: s in ArticleSnapshot,
         on: s.id == p.snapshot_id,
-        where: b.community_id == ^site.id and b.thread == :doc,
+        where: b.community_id == ^site.id and b.thread == :doc and b.article_id in ^ids,
         select: s
       )
     )
@@ -455,7 +499,9 @@ defmodule GroupherServer.CMS.DocTree.Publication.Query do
         from(m in DocsReleaseArticle,
           join: r in DocsRelease,
           on: r.id == m.release_id,
-          where: r.community_id == ^site.id and r.sealed and r.id <= ^release_id,
+          where:
+            r.community_id == ^site.id and r.collection_id == ^site.docs_collection_id and
+              r.sealed and r.id <= ^release_id,
           distinct: m.article_id,
           order_by: [asc: m.article_id, desc: r.id],
           select: m

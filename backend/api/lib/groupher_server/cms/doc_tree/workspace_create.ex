@@ -13,7 +13,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceCreate do
   alias CMS.DocTree.WorkspacePersist
   alias CMS.Model.{Community, DocsPublishQueue}
 
-  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden)a
+  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden unlisted)a
 
   @doc "Creates one validated draft node under the checked site tree version."
   def run(
@@ -28,7 +28,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceCreate do
     with {:ok, queue} <- Queue.advance(community, queue, %{tree_lock_version: revision}, []),
          {:ok, input} <- normalize(attrs),
          {:ok, content} <- create_content(community, input, actor, operation_ref),
-         rows <- WorkspacePersist.lock_nodes(community),
+         rows when is_list(rows) <- WorkspacePersist.lock_nodes(community),
          node <- node(input, content),
          {:ok, result} <-
            TreeOrder.insert(Enum.map(rows, &Map.take(&1, @fields)), node, input.index),
@@ -67,7 +67,8 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceCreate do
          href: Map.get(attrs, :href),
          marker: Map.get(attrs, :marker),
          badge: Map.get(attrs, :badge),
-         hidden: Map.get(attrs, :hidden, false)
+         hidden: Map.get(attrs, :hidden, false),
+         unlisted: Map.get(attrs, :unlisted, false)
        }}
     else
       {:error, :invalid_tree_input}
@@ -93,7 +94,8 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceCreate do
       doc_id: article_id(content),
       marker: input.marker,
       badge: input.badge,
-      hidden: input.hidden
+      hidden: input.hidden,
+      unlisted: input.unlisted
     }
   end
 

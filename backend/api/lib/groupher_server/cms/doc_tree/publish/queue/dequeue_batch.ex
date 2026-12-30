@@ -12,7 +12,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.DequeueBatch do
   alias CMS.DocTree.Publish.Queue.{Dequeue, Tree}
   alias CMS.Model.{Article, Community, DocsPublishQueue, DocsQueueTreeChange, DocsTreeNode}
 
-  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden)a
+  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden unlisted)a
 
   @doc "Checks the exact discard confirmation required for the supplied Queue revision."
   def preview(
@@ -172,7 +172,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.DequeueBatch do
   defp public_nodes(community) do
     Repo.all(
       from(n in DocsTreeNode,
-        where: n.community_id == ^community.id and n.stage == :public,
+        where:
+          n.community_id == ^community.id and
+            n.collection_id == ^community.docs_collection_id and n.stage == :public,
         order_by: n.node_id,
         lock: "FOR SHARE"
       )
@@ -183,7 +185,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.DequeueBatch do
   defp queue_changes(queue) do
     Repo.all(
       from(c in DocsQueueTreeChange,
-        where: c.queue_id == ^queue.id,
+        where: c.queue_id == ^queue.id and c.collection_id == ^queue.collection_id,
         order_by: c.node_id,
         lock: "FOR UPDATE"
       )

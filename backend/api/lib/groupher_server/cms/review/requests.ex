@@ -86,6 +86,38 @@ defmodule GroupherServer.CMS.Review.Requests do
     end
   end
 
+  @doc "整批失效后创建新的 Docs 审核请求，逐项验证策略和请求身份。"
+  def insert_docs_batch([]), do: {:ok, []}
+
+  def insert_docs_batch(scopes) when is_list(scopes) do
+    now = DateTime.utc_now(:second)
+
+    rows =
+      Enum.reduce_while(scopes, {:ok, []}, fn attrs, {:ok, acc} ->
+        case validate_attrs(attrs) do
+          {:ok, row} ->
+            {:cont, {:ok, [Map.merge(row, %{inserted_at: now, updated_at: now}) | acc]}}
+
+          {:error, _} = error ->
+            {:halt, error}
+        end
+      end)
+
+    with true <- Repo.in_transaction?(),
+         {:ok, rows} <- rows,
+         ordered = Enum.reverse(rows),
+         {count, requests} <- Repo.insert_all(ArtimentReview, ordered, returning: true),
+         true <- count == length(ordered),
+         by_id = Map.new(requests, &{&1.id, &1}),
+         selected = Enum.map(ordered, &Map.fetch!(by_id, &1.id)),
+         {:ok, _} <- CMS.Review.Source.register_docs_batch(selected) do
+      {:ok, selected}
+    else
+      false -> {:error, CMS.ErrorCat.invalid_review_block()}
+      {:error, _} = error -> error
+    end
+  end
+
   @doc "Loads a request only while it is current and its private payload is live."
   @spec current(Ecto.UUID.t()) :: {:ok, ArtimentReview.t()} | {:error, term()}
   def current(request_id) when is_binary(request_id) do
@@ -180,19 +212,7 @@ defmodule GroupherServer.CMS.Review.Requests do
   def mark_content_changed_in_transaction(target) when is_map(target) do
     with true <- Repo.in_transaction?(),
          query <- target_query(target) do
-      now = DateTime.utc_now(:second)
-
-      Repo.update_all(
-        from(request in query, where: is_nil(request.replaced_at)),
-        set: [replaced_at: now, payload: %{}, updated_at: now]
-      )
-
-      Repo.update_all(
-        from(request in query, where: is_nil(request.outdated_at)),
-        set: [outdated_at: now, updated_at: now]
-      )
-
-      {:ok, :pass}
+      invalidate_content(query)
     else
       false -> {:error, CMS.ErrorCat.review_transition_requires_transaction()}
       _ -> {:error, CMS.ErrorCat.invalid_review_block()}
@@ -201,6 +221,48 @@ defmodule GroupherServer.CMS.Review.Requests do
 
   def mark_content_changed_in_transaction(_target) do
     {:error, CMS.ErrorCat.invalid_review_block()}
+  end
+
+  @doc "同一发布事务内，按文章及请求身份锁定所有历史审核，再按原语义失效。"
+  def mark_docs_changed_batch_in_transaction(ids) when is_list(ids) do
+    cond do
+      not Repo.in_transaction?() ->
+        {:error, CMS.ErrorCat.review_transition_requires_transaction()}
+
+      ids == [] ->
+        {:ok, :pass}
+
+      true ->
+        query =
+          from(r in ArtimentReview, where: r.target_type == :article and r.article_id in ^ids)
+
+        Repo.all(
+          from(r in query,
+            where: is_nil(r.replaced_at) or is_nil(r.outdated_at),
+            order_by: [r.article_id, r.id],
+            lock: "FOR UPDATE",
+            select: r.id
+          )
+        )
+
+        invalidate_content(query)
+    end
+  end
+
+  defp invalidate_content(query) do
+    now = DateTime.utc_now(:second)
+
+    Repo.update_all(
+      from(request in query, where: is_nil(request.replaced_at)),
+      set: [replaced_at: now, payload: %{}, updated_at: now]
+    )
+
+    Repo.update_all(
+      from(request in query, where: is_nil(request.outdated_at)),
+      set: [outdated_at: now, updated_at: now]
+    )
+
+    {:ok, :pass}
   end
 
   @doc "Lists current CMS requests that require human attention in one authorized scope."

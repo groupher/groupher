@@ -167,8 +167,15 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityTrashCommandTest do
     assert {:error, %{reason: :binding_not_found}} =
              CMS.community_trash(site_a.slug, owner, :post, first.id)
 
+    {:ok, docs_site} = CMS.Docs.Collections.ensure_default(site_a)
+
     assert {:ok, %{entries: [], total_count: 0}} =
-             CMS.page_community_trash(site_a.slug, actor, :doc, pagi)
+             CMS.page_community_trash(
+               {site_a.slug, docs_site.docs_collection_id},
+               actor,
+               :doc,
+               pagi
+             )
 
     receipt = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command)
     assert hd(logs).operation_ref == receipt.operation_ref

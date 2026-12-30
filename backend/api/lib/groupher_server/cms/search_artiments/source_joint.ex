@@ -12,7 +12,8 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceJoint do
 
   import Ecto.Query
   alias GroupherServer.{CMS, EventHub, Repo}
-  alias CMS.Model.{Article, BindingInstance, Comment, DocsReleaseArticle}
+  alias CMS.Model.{Article, ArticleBinding, ArticlePublic, BindingInstance, Comment}
+  alias CMS.Model.DocsReleaseArticle
   alias CMS.SearchArtiments.{Revisions, RevisionHistory, SourceEvents}
 
   defp on_source(fun) do
@@ -48,18 +49,63 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceJoint do
         )
 
       if release.sealed and Enum.sort(facts) == Enum.sort(changes) do
-        Enum.reduce_while(changes, {:ok, []}, fn {id, action, _}, {:ok, ids} ->
-          next = if action == :publish, do: :publish, else: :withdraw
-
-          case article(%{id: id, thread: :doc}, operation, next) do
-            {:ok, events} -> {:cont, {:ok, events ++ ids}}
-            error -> {:halt, error}
-          end
-        end)
+        with {:ok, local} <- local_removals(release.community_id, deleted) do
+          Enum.reduce_while(changes, {:ok, []}, fn {id, action, _}, {:ok, ids} ->
+            case release_change(id, action, local, operation) do
+              {:ok, events} -> {:cont, {:ok, events ++ ids}}
+              error -> {:halt, error}
+            end
+          end)
+        end
       else
         {:error, :invalid_search_release}
       end
     end)
+  end
+
+  defp local_removals(_, []), do: {:ok, %{}}
+
+  defp local_removals(community_id, deleted) do
+    # 公开树已落库。只在其他社区仍有真实公开位置时保留文章修订。
+    # Release 已核对目录差异与全局公开头。保留公开头时只刷新本次撤下的绑定。
+    remaining =
+      Repo.all(from(p in ArticlePublic, where: p.article_id in ^deleted, select: p.article_id))
+
+    if remaining == [] do
+      {:ok, %{}}
+    else
+      instances =
+        Repo.all(
+          from(i in BindingInstance,
+            join: b in ArticleBinding,
+            on:
+              b.id == i.physical_binding_id and b.community_id == i.community_id and
+                b.article_id == i.article_id,
+            where:
+              i.article_id in ^remaining and i.community_id == ^community_id and
+                is_nil(i.closed_at) and b.thread == :doc
+          )
+        )
+
+      local = Map.new(instances, &{&1.article_id, &1})
+
+      if length(instances) == length(remaining) and map_size(local) == length(remaining) do
+        {:ok, local}
+      else
+        {:error, :invalid_search_scope}
+      end
+    end
+  end
+
+  defp release_change(id, :publish, _, operation) do
+    article(%{id: id, thread: :doc}, operation, :publish)
+  end
+
+  defp release_change(id, :delete, local, operation) do
+    case Map.fetch(local, id) do
+      {:ok, instance} -> recheck_bindings([instance], :doc, operation)
+      :error -> article(%{id: id, thread: :doc}, operation, :withdraw)
+    end
   end
 
   @doc "评论只推进自身修订，父级指标由当前统计回读。"
@@ -322,6 +368,10 @@ defmodule GroupherServer.CMS.SearchArtiments.SourceJoint do
 
   @doc "按已锁定的实际绑定批量推进资格变化。"
   def recheck_module(instances, thread, operation) when thread in @threads do
+    recheck_bindings(instances, thread, operation)
+  end
+
+  defp recheck_bindings(instances, thread, operation) do
     changes =
       Enum.map(instances, fn row ->
         %{

@@ -23,20 +23,24 @@ defmodule GroupherServer.CMS.DocTree.Publish.Plan do
     end
   end
 
-  @doc "Builds a V1 structured plan from a consistent set of queue facts."
-  def build(base_release_id, public_nodes, changes, members, public_article_ids)
+  @doc "当前集合的公开文章用于校验基线，其他集合的共享正文仅参与目标页面校验。"
+  def build(base_release_id, public_nodes, changes, members, public_article_ids, shared_ids \\ [])
+
+  def build(base_release_id, public_nodes, changes, members, public_article_ids, shared_ids)
       when (is_nil(base_release_id) or
               (is_integer(base_release_id) and base_release_id > 0 and
                  base_release_id <= 9_223_372_036_854_775_807)) and
              is_list(public_nodes) and is_list(changes) and is_list(members) and
-             is_list(public_article_ids) do
+             is_list(public_article_ids) and is_list(shared_ids) do
     with {:ok, :pass} <- validate_fields(public_nodes, changes),
          {:ok, baseline} <- TargetTree.build(public_nodes, []),
          {:ok, public_ids} <- normalize_public_ids(public_article_ids),
          {:ok, :pass} <- valid_baseline(base_release_id, baseline, public_ids),
+         {:ok, shared} <- normalize_public_ids(shared_ids),
          {:ok, articles} <- normalize_members(members),
          {:ok, tree} <- TreeOperations.plan(baseline, changes),
-         {:ok, :pass} <- validate_page_membership(baseline, tree.target, articles, public_ids),
+         available = MapSet.union(public_ids, shared),
+         {:ok, :pass} <- validate_page_membership(baseline, tree.target, articles, available),
          payload = %{
            "plan_format_version" => @format_version,
            "base_release_id" => base_release_id,
@@ -55,7 +59,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Plan do
     end
   end
 
-  def build(_, _, _, _, _), do: {:error, :invalid_plan_input}
+  def build(_, _, _, _, _, _), do: {:error, :invalid_plan_input}
 
   @doc "Converts validated planner facts to JSONB values without serializing or hashing."
   def storage(value) when is_map(value) do
@@ -76,14 +80,20 @@ defmodule GroupherServer.CMS.DocTree.Publish.Plan do
 
   defp validate_fields(nodes, changes) do
     valid? =
-      Enum.all?(nodes, &fields?(&1, @node_fields)) and
+      Enum.all?(nodes, &node_fields?(&1, @node_fields)) and
         Enum.all?(changes, fn change ->
           fields?(change, [:node_id, :change_type, :target]) and
-            (is_nil(change.target) or fields?(change.target, @node_fields -- [:node_id]))
+            (is_nil(change.target) or node_fields?(change.target, @node_fields -- [:node_id]))
         end)
 
     if valid?, do: {:ok, :pass}, else: {:error, :invalid_plan_input}
   end
+
+  defp node_fields?(value, fields) when is_map(value) do
+    fields?(Map.delete(value, :unlisted), fields)
+  end
+
+  defp node_fields?(_, _), do: false
 
   defp fields?(value, fields) when is_map(value) do
     Enum.sort(Map.keys(value)) == Enum.sort(fields)

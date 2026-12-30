@@ -69,6 +69,65 @@ defmodule GroupherServer.Test.CMS.OutboxTest do
     assert :error = WorkerRegistry.worker_for("GroupherServer.Jobs.UnknownOutboxWorker")
   end
 
+  test "批量登记按原顺序返回逐条回执，重放保留首次唤醒策略" do
+    operation = Ecto.UUID.generate()
+    first = event_attrs(operation)
+    second = Map.put(event_attrs(operation), :defer_wakeup, true)
+    rows = [second, first, second]
+    assert {:error, :transaction_required} = Outbox.send_batch(rows)
+
+    assert {:ok, [deferred, immediate, duplicate]} =
+             Repo.transact_result(fn -> Outbox.send_batch(rows) end)
+
+    assert deferred == duplicate
+    assert deferred.wakeup_pending
+    refute immediate.wakeup_pending
+    assert deferred.resource_id == second.resource_id
+    assert immediate.resource_id == first.resource_id
+
+    assert {:ok, [^deferred, ^immediate, ^deferred]} =
+             Repo.transact_result(fn -> Outbox.send_batch(rows) end)
+
+    assert length(Repo.all_by(Event, operation_ref: operation)) == 2
+  end
+
+  test "同键的立即和延迟唤醒无论顺序都在登记前拒绝" do
+    operation = Ecto.UUID.generate()
+    immediate = event_attrs(operation)
+    deferred = Map.put(immediate, :defer_wakeup, true)
+    other = event_attrs(operation)
+
+    for pair <- [[immediate, deferred], [deferred, immediate]] do
+      assert {:ok, :checked} =
+               Repo.transact_result(fn ->
+                 assert {:error, :outbox_wakeup_conflict} = Outbox.send_batch([other | pair])
+                 assert Repo.all_by(Event, operation_ref: operation) == []
+                 {:ok, :checked}
+               end)
+    end
+  end
+
+  test "批量登记中途发生冲突时回滚新事实，保留原事件" do
+    operation = Ecto.UUID.generate()
+    original = event_attrs(operation)
+    assert {:ok, stored} = send_event(original)
+    fresh = event_attrs(operation)
+    conflict = put_in(original.data.snapshot_id, Ecto.UUID.generate())
+
+    assert {:error, {:outbox_payload_conflict, id}} =
+             Repo.transact_result(fn -> Outbox.send_batch([fresh, conflict]) end)
+
+    assert id == stored.id
+    assert [^stored] = Repo.all_by(Event, operation_ref: operation)
+
+    assert {:error, {:outbox_payload_conflict, _}} =
+             Repo.transact_result(fn ->
+               Outbox.send_batch([fresh, put_in(fresh.data.snapshot_id, Ecto.UUID.generate())])
+             end)
+
+    assert [^stored] = Repo.all_by(Event, operation_ref: operation)
+  end
+
   test "rejects a conflicting payload under the same effect key" do
     attrs = event_attrs(Ecto.UUID.generate())
     assert {:ok, _} = send_event(attrs)

@@ -33,6 +33,51 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
     })
   end
 
+  @doc "同一社区按文章逐条登记首页，重放沿用原事件时间。"
+  def request_community_batch([], _, _), do: {:ok, :checked}
+
+  def request_community_batch(articles, community_id, operation) do
+    keys = Enum.map(articles, &Jason.encode!([&1, &1, operation, "first"]))
+
+    times =
+      Repo.all(
+        from(e in Model.Event,
+          where:
+            e.type == "post_comment_review_page" and e.operation_ref == ^operation and
+              e.business_key in ^keys,
+          select: {e.business_key, e.occurred_at}
+        )
+      )
+      |> Map.new()
+
+    now = DateTime.utc_now(:second)
+
+    rows =
+      Enum.zip_with(articles, keys, fn article, key ->
+        data = %{
+          article_ref: article,
+          target_ref: article,
+          change_ref: operation,
+          cursor: "first",
+          community_id: community_id
+        }
+
+        meta = %Meta{
+          operation_ref: operation,
+          occurred_at: Map.get(times, key, now),
+          suboperation_ref: to_string(article)
+        }
+
+        {data, meta}
+      end)
+
+    with {:ok, events} <-
+           EventHub.persist_batch(NoticeFact.registry!(), :post_comment_review_page, 1, rows),
+         {:ok, _} <- CMS.Comments.NoticeOutbox.handoff_batch(events) do
+      {:ok, :checked}
+    end
+  end
+
   defp request(data) do
     operation = data.change_ref
     key = Jason.encode!([data.article_ref, data.target_ref, operation, data.cursor])

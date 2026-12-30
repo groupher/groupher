@@ -35,12 +35,7 @@ defmodule GroupherServer.CMS.Articles.Commands.SaveWorkingCopy do
                      history_context
                    ) do
     gate(fn _article ->
-      action = if article.thread in [:post, :blog, :changelog], do: :edit_article, else: :edit
-
-      with {:ok, :pass} <-
-             CMS.Articles.CoAuthors.reject_member_working_copy_access(article, actor) do
-        CMS.Gate.check_working_copy_save_in_transaction(actor, action, article, community)
-      end
+      CMS.Gate.check_working_copy_save_in_transaction(actor, :edit_article, article, community)
     end)
 
     change(fn canonical_article, operation_ref ->

@@ -35,6 +35,10 @@ defmodule GroupherServer.CMS.Gate.Access.Load do
   @doc "Builds Community context from facts locked by the caller."
   defdelegate community_snapshot(actor, community), to: GroupherServer.CMS.Gate.Access.Load.Query
 
+  @doc "批量构造同一集合内的 Doc 访问事实。"
+  defdelegate doc_sites(actor, community, ids, locked),
+    to: GroupherServer.CMS.Gate.Access.Load.Query
+
   @doc "Builds stable Doc site context from already locked facts."
   defdelegate doc_site_snapshot(actor, community, article),
     to: GroupherServer.CMS.Gate.Access.Load.Query

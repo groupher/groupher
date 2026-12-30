@@ -322,6 +322,36 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
     end
   end
 
+  @doc "在当前事务中复用同一集合的事实，按文章顺序执行原有 Doc 策略。"
+  def authorize_docs_in_transaction(actor, action, site, ids, locked \\ nil)
+
+  def authorize_docs_in_transaction(_, _, _, [], _), do: {:ok, :pass}
+
+  def authorize_docs_in_transaction(actor, action, site, ids, locked)
+      when action in [:edit, :publish, :read_draft] and is_list(ids) do
+    ids = Enum.sort(Enum.uniq(ids))
+
+    with {:ok, contexts} <- Load.doc_sites(actor, site, ids, locked) do
+      Enum.reduce_while(ids, {:ok, :pass}, fn id, _ ->
+        context = Map.fetch!(contexts, id)
+        decision = Decision.from_result(Policy.article(actor, action, context), context)
+
+        if decision.allowed do
+          {:cont, {:ok, :pass}}
+        else
+          {:halt, {:error, decision}}
+        end
+      end)
+    else
+      {:error, :invalid_doc_identity} = error -> error
+      {:error, reason} -> {:error, Decision.deny(reason)}
+    end
+  end
+
+  def authorize_docs_in_transaction(_, _, _, _, _) do
+    {:error, Decision.deny(ErrorCat.unknown_action())}
+  end
+
   @doc "Authorizes an ordinary Article operation against an explicit ArticleBinding binding."
   @spec with_authorized_article_binding(term(), atom(), tuple(), (Article.t() -> term())) ::
           {:ok, term()} | {:error, term()}

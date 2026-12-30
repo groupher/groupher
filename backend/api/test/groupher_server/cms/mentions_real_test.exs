@@ -780,11 +780,11 @@ defmodule GroupherServer.Test.CMS.MentionsRealTest do
   end
 
   test "Doc 队列发布选定快照，编辑回滚保留公开头和原关系", ctx do
-    {_, doc, _, _} = mock_article(:doc, ctx.community, ctx.actor)
+    {site, doc, _, _} = mock_article(:doc, ctx.community, ctx.actor)
 
     update = fn bag ->
       CMS.Seeds.Docs.update(
-        ctx.community,
+        site,
         doc.id,
         %{title: "Doc with references", body_bag: bag},
         ctx.actor,

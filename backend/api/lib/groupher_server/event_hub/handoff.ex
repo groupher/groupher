@@ -24,6 +24,56 @@ defmodule GroupherServer.EventHub.Handoff do
     end
   end
 
+  @doc "锁定全部来源并逐条核对登记路由，已交接的来源保持原时间和尝试次数。"
+  def settle_source_only_batch(_, []), do: {:ok, :dispatched}
+
+  def settle_source_only_batch(registry, ids) when is_list(ids) do
+    with true <- Repo.in_transaction?(),
+         events <-
+           Repo.all(
+             from(e in Model.Event, where: e.id in ^ids, order_by: e.id, lock: "FOR UPDATE")
+           ),
+         true <- length(events) == length(ids),
+         true <- Enum.all?(events, &valid_unused?(registry, &1)) do
+      pending = for event <- events, event.dispatch_status == :pending, do: event.id
+      settle_pending(pending)
+    else
+      _ -> {:error, :invalid_source_only_handoff}
+    end
+  end
+
+  defp valid_unused?(registry, event) do
+    with {:ok, contract} <- Registry.event(registry, event.type, event.payload_version),
+         {:ok, %{"unused_reason" => reason} = expected} <- Registry.routes(registry, contract) do
+      is_binary(reason) and expected == event.expected_routes and
+        (event.dispatch_status == :pending or
+           match?(%{dispatch_status: :dispatched, handoff: %{"unused" => true}}, event))
+    else
+      _ -> false
+    end
+  end
+
+  defp settle_pending([]), do: {:ok, :dispatched}
+
+  defp settle_pending(ids) do
+    now = DateTime.utc_now(:second)
+    query = from(e in Model.Event, where: e.id in ^ids and e.dispatch_status == :pending)
+
+    case Repo.update_all(query,
+           set: [
+             dispatch_status: :dispatched,
+             handoff: %{"unused" => true},
+             dispatched_at: now,
+             updated_at: now,
+             last_error_code: nil
+           ],
+           inc: [attempts: 1]
+         ) do
+      {count, _} when count == length(ids) -> {:ok, :dispatched}
+      _ -> {:error, :invalid_source_only_handoff}
+    end
+  end
+
   defp settle_unused(%{dispatch_status: :dispatched, handoff: %{"unused" => true}}) do
     {:ok, :dispatched}
   end

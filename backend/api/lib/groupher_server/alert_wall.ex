@@ -78,6 +78,9 @@ defmodule GroupherServer.AlertWall do
   defdelegate mark_content_changed_in_transaction(target_type, target_id, operation_ref),
     to: Persist
 
+  @doc "在内容变更事务内按文章批量失效当前告警。"
+  defdelegate mark_articles_changed_batch_in_transaction(ids, operation_ref), to: Persist
+
   @doc "Marks open items for a permanently deleted CMS target while retaining their history."
   defdelegate mark_target_deleted_in_transaction(target_type, target_id, operation_ref),
     to: Persist

@@ -95,17 +95,111 @@ defmodule GroupherServer.CMS.DocTree.DefaultCopy do
 
   @doc "Deletes a checked clean D after Q and conflict references have been removed."
   def remove(community, %ArticleWorkingCopy{} = work) do
+    case remove_if_unused(community, work) do
+      {:ok, :retained} -> {:error, :invalid_doc_lifecycle}
+      result -> result
+    end
+  end
+
+  @doc "发布后保留其他队列或冲突仍引用的默认副本。副本身份和版本失配仍须回滚。"
+  def remove_if_unused(community, %ArticleWorkingCopy{} = work) do
     with {:ok, state} <- load(community, work.article_id),
          true <-
            not is_nil(state.work) and state.work.id == work.id and
              state.work.revision == work.revision,
          true <- not is_nil(state.lifecycle.first_published_at),
-         %ArticlePublic{} <- state.public,
-         false <- blocked?(work.article_id),
-         {:ok, :deleted} <- Deleter.delete_in_transaction(state.article, state.work) do
-      {:ok, :deleted}
+         %ArticlePublic{} <- state.public do
+      if blocked?(work.article_id) do
+        {:ok, :retained}
+      else
+        Deleter.delete_in_transaction(state.article, state.work)
+      end
     else
       {:error, _} = error -> error
+      _ -> {:error, :invalid_doc_lifecycle}
+    end
+  end
+
+  @doc "清理已核对的 D，先复核所有版本及公开状态，再排除仍有引用的文章。"
+  def remove_many_if_unused(_, []), do: {:ok, %{deleted: [], retained: []}}
+
+  def remove_many_if_unused(community, works) do
+    ids = Enum.sort(Enum.map(works, & &1.article_id))
+
+    with true <- Repo.in_transaction?() and length(ids) == length(Enum.uniq(ids)),
+         articles <-
+           Repo.all(
+             from(a in Article,
+               where: a.id in ^ids and a.thread == :doc,
+               order_by: a.id,
+               lock: "FOR UPDATE"
+             )
+           )
+           |> Map.new(&{&1.id, &1}),
+         bindings <-
+           Repo.all(
+             from(b in ArticleBinding,
+               where: b.article_id in ^ids and b.community_id == ^community.id,
+               select: b.article_id
+             )
+           ),
+         lifecycles <-
+           Repo.all(
+             from(l in ArticleLifecycle,
+               where:
+                 l.article_id in ^ids and l.state not in [:deleted, :destroy] and
+                   not is_nil(l.first_published_at),
+               order_by: l.article_id,
+               lock: "FOR UPDATE",
+               select: l.article_id
+             )
+           ),
+         defaults <-
+           Repo.all(
+             from(w in ArticleWorkingCopy,
+               where:
+                 w.article_id in ^ids and w.scope_type == :default and w.scope_id == w.article_id,
+               order_by: w.id,
+               lock: "FOR UPDATE"
+             )
+           )
+           |> Map.new(&{&1.article_id, &1}),
+         heads <-
+           Repo.all(
+             from(p in ArticlePublic,
+               where: p.article_id in ^ids,
+               order_by: p.article_id,
+               lock: "FOR UPDATE",
+               select: p.article_id
+             )
+           ),
+         true <-
+           map_size(articles) == length(ids) and length(bindings) == length(ids) and
+             length(lifecycles) == length(ids) and length(heads) == length(ids),
+         true <-
+           Enum.all?(works, fn work ->
+             match?(
+               %ArticleWorkingCopy{id: id, revision: revision}
+               when id == work.id and revision == work.revision,
+               defaults[work.article_id]
+             )
+           end) do
+      queued =
+        Repo.all(from(m in DocsQueueArticle, where: m.article_id in ^ids, select: m.article_id))
+
+      conflicts =
+        Repo.all(
+          from(c in DocsPostPublishConflict, where: c.article_id in ^ids, select: c.article_id)
+        )
+
+      blocked = MapSet.new(queued ++ conflicts)
+      {retained, deleted} = Enum.split_with(ids, &MapSet.member?(blocked, &1))
+      pairs = Enum.map(deleted, &{articles[&1], defaults[&1]})
+
+      with {:ok, :deleted} <- Deleter.delete_docs_batch_in_transaction(pairs) do
+        {:ok, %{deleted: deleted, retained: retained}}
+      end
+    else
       _ -> {:error, :invalid_doc_lifecycle}
     end
   end
@@ -113,13 +207,14 @@ defmodule GroupherServer.CMS.DocTree.DefaultCopy do
   @doc "Returns an authorized editor source without initializing a working copy."
   def read(community, article_id, actor) do
     Repo.transact(fn ->
-      with {:ok, _} <- CMS.Gate.Access.Check.community(actor, :manage_docs, community),
-           {:ok, :acquired} <- CMS.DocTree.Publish.SiteLock.acquire(community),
-           {:ok, :pass} <-
-             CMS.DocTree.Commands.QueueAccess.authorize(community, article_id, actor),
-           {:ok, state} <- load(community, article_id),
-           {:ok, :pass} <-
-             CMS.Articles.CoAuthors.reject_member_working_copy_access(state.article, actor),
+      with {:ok, :acquired} <- CMS.DocTree.Publish.SiteLock.acquire(community),
+           {:ok, article} <-
+             CMS.Gate.check_working_copy_read_in_transaction(
+               actor,
+               %Article{id: article_id, thread: :doc},
+               community
+             ),
+           {:ok, state} <- load(community, article.id),
            true <- state.lifecycle.state in [:draft, :published] do
         snapshot = if state.public, do: Repo.get(ArticleSnapshot, state.public.snapshot_id)
         {:ok, %{working_copy: state.work, public_snapshot: snapshot}}

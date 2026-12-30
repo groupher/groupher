@@ -355,7 +355,7 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
     {:error, ErrorCat.unsupported_resource()}
   end
 
-  @doc "Rechecks edit access when returning the saved draft to its editor."
+  @doc "Rechecks access to a saved draft. Docs require the Article draft-read grant."
   def check_working_copy_read_in_transaction(
         actor,
         %Article{thread: thread} = article,
@@ -363,7 +363,8 @@ defmodule GroupherServer.CMS.Gate.Access.Query do
       )
       when thread in [:post, :blog, :changelog, :doc] do
     with {:ok, :pass} <- require_caller_transaction() do
-      admit_article(actor, :edit, article, community, :shared)
+      action = if thread == :doc, do: :read_draft, else: :edit
+      admit_article(actor, action, article, community, :shared)
     end
   end
 

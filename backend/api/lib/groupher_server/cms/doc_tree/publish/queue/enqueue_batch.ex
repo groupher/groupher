@@ -13,9 +13,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.EnqueueBatch do
   alias Accounts.Model.User
   alias CMS.DocTree.Publish.{Queue, TargetTree, TreeCodec}
   alias CMS.DocTree.Publish.Queue.{Dependencies, Tree}
-  alias CMS.Model.{Article, Community, DocsPublishQueue, DocsQueueTreeChange, DocsTreeNode}
+  alias CMS.Model.{Community, DocsPublishQueue, DocsQueueTreeChange, DocsTreeNode}
 
-  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden)a
+  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden unlisted)a
 
   @doc "Enqueues a checked batch and advances the Queue revision once."
   def run(
@@ -31,7 +31,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.EnqueueBatch do
     with {:ok, ids} <- ids(entries),
          {:ok, queue} <- Queue.advance(community, queue, %{queue_revision: revision}, []),
          {:ok, :pass} <- CMS.Articles.MutationLock.admit(ids, [community.id], :shared),
-         {:ok, :pass} <- authorize(community, ids, actor),
+         {:ok, :pass} <-
+           CMS.Gate.Access.Check.authorize_docs_in_transaction(actor, :edit, community, ids),
          public <- nodes(community, :public),
          draft <- nodes(community, :draft),
          changes <- changes(queue),
@@ -76,32 +77,12 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.EnqueueBatch do
     end
   end
 
-  defp authorize(community, ids, actor) do
-    articles =
-      Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id))
-
-    if length(articles) != length(ids) do
-      {:error, :invalid_doc_identity}
-    else
-      Enum.reduce_while(articles, {:ok, :pass}, fn article, _ ->
-        case CMS.Gate.Access.Check.with_authorized_article_binding(
-               actor,
-               :edit,
-               {community, article},
-               fn _ -> {:ok, :pass} end,
-               :snapshot
-             ) do
-          {:ok, :pass} -> {:cont, {:ok, :pass}}
-          {:error, _reason} = error -> {:halt, error}
-        end
-      end)
-    end
-  end
-
   defp nodes(community, stage) do
     Repo.all(
       from(n in DocsTreeNode,
-        where: n.community_id == ^community.id and n.stage == ^stage,
+        where:
+          n.community_id == ^community.id and
+            n.collection_id == ^community.docs_collection_id and n.stage == ^stage,
         order_by: n.node_id,
         lock: "FOR SHARE"
       )
@@ -112,7 +93,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.EnqueueBatch do
   defp changes(queue) do
     Repo.all(
       from(c in DocsQueueTreeChange,
-        where: c.queue_id == ^queue.id,
+        where: c.queue_id == ^queue.id and c.collection_id == ^queue.collection_id,
         order_by: c.node_id,
         lock: "FOR UPDATE"
       )

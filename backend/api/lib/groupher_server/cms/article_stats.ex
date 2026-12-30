@@ -112,23 +112,41 @@ defmodule GroupherServer.CMS.ArticleStats do
   @doc "Creates the zero-valued public row on first publish without overwriting an existing row."
   @spec initialize(struct()) :: {:ok, :pass} | {:error, term()}
   def initialize(article) when is_struct(article) do
-    with {:ok, thread} <- article_thread(article) do
-      Repo.insert_all(
-        ArticleStats,
-        [
-          %{
-            thread: thread,
-            article_id: article.id,
-            comments_revision: 1,
-            comments_participants: []
-          }
-        ],
+    initialize_batch([article])
+  end
+
+  @doc "按文章身份批量初始化首次发布统计，保留已有计数和修订。"
+  @spec initialize_batch([Article.t()]) :: {:ok, :pass} | {:error, term()}
+  def initialize_batch([]), do: {:ok, :pass}
+
+  def initialize_batch(articles) when is_list(articles) do
+    with {:ok, rows} <- initial_rows(articles) do
+      Repo.insert_all(ArticleStats, Enum.sort_by(rows, &{&1.thread, &1.article_id}),
         on_conflict: :nothing,
         conflict_target: @conflict_target
       )
 
       {:ok, :pass}
     end
+  end
+
+  defp initial_rows(articles) do
+    Enum.reduce_while(articles, {:ok, []}, fn article, {:ok, rows} ->
+      case article_thread(article) do
+        {:ok, thread} ->
+          row = %{
+            thread: thread,
+            article_id: article.id,
+            comments_revision: 1,
+            comments_participants: []
+          }
+
+          {:cont, {:ok, [row | rows]}}
+
+        {:error, _} = error ->
+          {:halt, error}
+      end
+    end)
   end
 
   @doc "Atomically increments the ViewTracker-owned counter and returns the complete row."

@@ -354,6 +354,14 @@ defmodule GroupherServer.CMS.Assets.Deletion do
       {:error, ErrorCat.provider_delete_failure_unclassified()}
   end
 
+  defp do_enqueue(%CommunityAsset{storage: "docs-private", status: :deleted} = asset) do
+    CMS.Assets.DocImages.delete(%{
+      object_key: asset.storage_key,
+      mime_type: asset.mime_type,
+      digest: asset.content_hash
+    })
+  end
+
   defp do_enqueue(%CommunityAsset{storage: "r2", storage_key: storage_key} = asset)
        when is_binary(storage_key) do
     with {:ok, endpoint} <- endpoint(),

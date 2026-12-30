@@ -98,6 +98,14 @@ defmodule GroupherServer.Test.CMS.FrontDeskTest do
 
     assert loaded_community.id == community.id
 
+    assert {:ok, [%CMS.Model.Article{id: ^first_id}]} =
+             FrontDesk.article([second_path, first_path])
+
+    assert {:ok, []} = FrontDesk.article([])
+
+    assert {:error, %ErrorCat.Error{reason: :batch_limit_exceeded}} =
+             FrontDesk.article(List.duplicate(first_path, 101))
+
     assert {:error, %ErrorCat.Error{reason: :batch_limit_exceeded}} =
              CMS.FrontDesk.article(List.duplicate(first_path, 101))
 

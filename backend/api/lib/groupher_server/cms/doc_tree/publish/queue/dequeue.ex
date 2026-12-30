@@ -82,9 +82,17 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Dequeue do
   end
 
   @doc "Locks the requested Articles, bindings, Queue members, copies, and source Snapshots for removal."
-  def load_locked(community, queue, ids) do
-    articles =
-      Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id, lock: "FOR KEY SHARE"))
+  def load_locked(community, queue, ids), do: load_locked(community, queue, ids, nil)
+
+  @doc "发布时复用 Affected 已按文章 ID 加锁的行，保留绑定和候选的独立锁。"
+  def load_locked(
+        %{id: id, docs_collection_id: collection_id} = community,
+        %{community_id: id, collection_id: collection_id} = queue,
+        ids,
+        affected
+      )
+      when is_binary(collection_id) do
+    articles = locked_articles(ids, affected)
 
     bindings =
       Repo.all(
@@ -126,27 +134,53 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Dequeue do
       )
 
     cond do
-      length(articles) != length(ids) or Enum.any?(articles, &(&1.thread != :doc)) ->
+      length(articles) != length(ids) or
+          Enum.any?(articles, &(not match?(%Article{thread: :doc}, &1))) ->
         {:error, :invalid_doc_identity}
 
       length(bindings) != length(ids) or Enum.any?(bindings, &(&1.thread != :doc)) ->
+        {:error, :invalid_doc_binding}
+
+      not matching_bindings?(bindings, affected) ->
         {:error, :invalid_doc_binding}
 
       length(members) != length(ids) ->
         {:error, :queue_member_not_found}
 
       true ->
-        build_documents(queue, articles, members, works, snapshots)
+        build_documents(queue, articles, bindings, members, works, snapshots)
     end
   end
 
-  defp build_documents(queue, articles, members, works, snapshots) do
+  def load_locked(_, _, _, _), do: {:error, :queue_not_found}
+
+  defp locked_articles(ids, nil) do
+    Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id, lock: "FOR KEY SHARE"))
+  end
+
+  defp locked_articles(ids, %{articles: articles}) do
+    Enum.map(ids, fn id ->
+      case articles[id] do
+        %Article{id: ^id} = article -> article
+        _ -> nil
+      end
+    end)
+  end
+
+  defp matching_bindings?(_, nil), do: true
+
+  defp matching_bindings?(bindings, %{bindings: expected}) do
+    Enum.all?(bindings, &(&1 == expected[&1.article_id]))
+  end
+
+  defp build_documents(queue, articles, bindings, members, works, snapshots) do
+    bindings = Map.new(bindings, &{&1.article_id, &1})
     defaults = Map.new(Enum.filter(works, &(&1.scope_type == :default)), &{&1.article_id, &1})
     copies = Map.new(works, &{&1.id, &1})
     snapshots = Map.new(snapshots, &{&1.id, &1})
     articles = Map.new(articles, &{&1.id, &1})
 
-    Enum.reduce_while(members, {:ok, [], []}, fn member, {:ok, documents, rows} ->
+    Enum.reduce_while(members, {:ok, []}, fn member, {:ok, rows} ->
       with %ArticleWorkingCopy{} = default <- defaults[member.article_id],
            true <- default.scope_id == member.article_id,
            %ArticleWorkingCopy{} = copy <- copies[member.working_copy_id],
@@ -156,43 +190,73 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Dequeue do
            %ArticleSnapshot{} = source <- snapshots[member.source_snapshot_id],
            true <-
              source.article_id == member.article_id and
-               source.source_working_copy_id == default.id,
-           {:ok, default_content} <- ContentState.load(default),
-           {:ok, queue_content} <- ContentState.load(copy),
-           {:ok, source_content} <- ContentState.load(source) do
-        document = %{
-          article_id: member.article_id,
-          default_revision: default.revision,
-          source: source_content,
-          queue: queue_content,
-          default: default_content
+               source.source_working_copy_id == default.id do
+        row = %{
+          article: Map.fetch!(articles, member.article_id),
+          binding: Map.fetch!(bindings, member.article_id),
+          member: member,
+          copy: copy,
+          default: default,
+          source: source
         }
 
-        row = %{article: Map.fetch!(articles, member.article_id), member: member, copy: copy}
-        {:cont, {:ok, [document | documents], [row | rows]}}
+        {:cont, {:ok, [row | rows]}}
       else
-        {:error, _reason} = error -> {:halt, error}
         _ -> {:halt, {:error, :invalid_queue_member_owner}}
       end
     end)
     |> case do
-      {:ok, documents, rows} ->
-        {:ok, %{documents: Enum.reverse(documents), rows: Enum.reverse(rows)}}
+      {:ok, rows} -> load_documents(Enum.reverse(rows))
+      error -> error
+    end
+  end
 
-      error ->
-        error
+  defp load_documents(rows) do
+    owners = Enum.flat_map(rows, &[&1.default, &1.copy, &1.source])
+
+    with {:ok, states} <- ContentState.load_batch(owners) do
+      documents =
+        Enum.zip_with(rows, Enum.chunk_every(states, 3), fn row, [default, copy, source] ->
+          %{
+            article_id: row.article.id,
+            default_revision: row.default.revision,
+            source: source,
+            queue: copy,
+            default: default
+          }
+        end)
+
+      {:ok, %{documents: documents, rows: rows}}
     end
   end
 
   @doc "Deletes the locked Queue members and their working copies within the caller's transaction."
-  def remove_members(locked) do
-    Enum.reduce_while(locked.rows, {:ok, :pass}, fn row, _ ->
-      with {:ok, _} <- Repo.delete(row.member),
-           {:ok, :deleted} <- Deleter.delete_in_transaction(row.article, row.copy) do
-        {:cont, {:ok, :pass}}
-      else
-        {:error, _reason} = error -> {:halt, error}
-      end
-    end)
+  def remove_members(%{rows: []}), do: {:ok, :pass}
+
+  def remove_members(%{rows: [first | _] = rows}) do
+    queue_id = first.member.queue_id
+    ids = Enum.map(rows, & &1.article.id)
+    copies = Enum.map(rows, & &1.copy.id)
+
+    with true <- Repo.in_transaction?(),
+         true <-
+           Enum.all?(rows, fn row ->
+             row.member.queue_id == queue_id and row.member.article_id == row.article.id and
+               row.member.working_copy_id == row.copy.id and row.copy.scope_id == queue_id
+           end),
+         {count, _} when count == length(rows) <-
+           Repo.delete_all(
+             from(m in DocsQueueArticle,
+               where:
+                 m.queue_id == ^queue_id and m.article_id in ^ids and m.working_copy_id in ^copies
+             )
+           ),
+         {:ok, :deleted} <-
+           Deleter.delete_docs_batch_in_transaction(Enum.map(rows, &{&1.article, &1.copy})) do
+      {:ok, :pass}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :invalid_queue_members}
+    end
   end
 end

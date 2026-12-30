@@ -16,7 +16,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Tree do
   alias CMS.DocTree.Publish.{Queue, TargetTree, TreeCodec, TreeContributions, TreeOperations}
   alias CMS.Model.{Community, DocsPublishQueue, DocsQueueTreeChange, DocsQueueTreeContributor}
 
-  @fields ~w(existence parent_node_id index title href doc_id marker badge hidden)a
+  @fields ~w(existence parent_node_id index title href doc_id marker badge hidden unlisted)a
   @field_names Map.new(@fields, &{Atom.to_string(&1), &1})
 
   @doc "Persists a complete admitted target and advances the Queue only when its plan changes."
@@ -85,7 +85,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Tree do
          %User{} <- Repo.get(User, actor.id),
          {:ok, public} <- TargetTree.build(public_nodes, []),
          {:ok, target} <- TargetTree.build(target_nodes, []),
-         rows <- load_changes(queue.id),
+         rows <- load_changes(queue),
          {:ok, decoded} <- TreeCodec.decode_changes(rows),
          {:ok, previous} <- TargetTree.build(public, decoded),
          {:ok, desired} <- desired_changes(public, target),
@@ -101,10 +101,10 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Tree do
     end
   end
 
-  defp load_changes(queue_id) do
+  defp load_changes(queue) do
     Repo.all(
       from(row in DocsQueueTreeChange,
-        where: row.queue_id == ^queue_id,
+        where: row.queue_id == ^queue.id and row.collection_id == ^queue.collection_id,
         order_by: row.node_id,
         lock: "FOR UPDATE"
       )
@@ -201,59 +201,131 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Tree do
     with {:ok, encoded} <- TreeCodec.encode(target) do
       encoded_by_id = Map.new(encoded["nodes"], &{&1["node_id"], Map.delete(&1, "node_id")})
 
-      Enum.reduce_while(writes, {:ok, :pass}, fn item, _ ->
-        case persist_one(community, queue, item, encoded_by_id[item.id]) do
-          {:ok, :pass} -> {:cont, {:ok, :pass}}
-          {:error, _reason} = error -> {:halt, error}
-        end
-      end)
+      {removed, changed} = Enum.split_with(writes, &(&1.public == &1.target))
+
+      with {:ok, :pass} <- remove_changes(queue, removed),
+           {:ok, :pass} <- write_changes(community, queue, changed, encoded_by_id),
+           {:ok, :pass} <- replace_authors(queue, changed) do
+        {:ok, :pass}
+      end
     end
   end
 
-  defp persist_one(_community, _queue, %{public: value, target: value, row: nil}, _encoded) do
-    {:ok, :pass}
-  end
+  defp remove_changes(queue, removed) do
+    ids = for item <- removed, not is_nil(item.row), do: item.id
 
-  defp persist_one(_community, _queue, %{public: value, target: value, row: row}, _encoded) do
-    case Repo.delete(row) do
-      {:ok, _} -> {:ok, :pass}
-      {:error, _reason} = error -> error
-    end
-  end
-
-  defp persist_one(community, queue, item, encoded) do
-    attrs = %{
-      queue_id: queue.id,
-      community_id: community.id,
-      node_id: item.id,
-      change_type: if(is_nil(item.target), do: :delete, else: :upsert),
-      target: encoded,
-      source_event_id: nil
-    }
-
-    with {:ok, _} <-
-           (item.row || %DocsQueueTreeChange{})
-           |> DocsQueueTreeChange.changeset(attrs)
-           |> Repo.insert_or_update() do
-      Repo.delete_all(
-        from(c in DocsQueueTreeContributor,
-          where: c.queue_id == ^queue.id and c.node_id == ^item.id
+    if ids == [] do
+      {:ok, :pass}
+    else
+      query =
+        from(row in DocsQueueTreeChange,
+          where:
+            row.queue_id == ^queue.id and row.collection_id == ^queue.collection_id and
+              row.node_id in ^ids
         )
+
+      case Repo.delete_all(query) do
+        {count, _} when count == length(ids) -> {:ok, :pass}
+        _ -> {:error, :invalid_tree_input}
+      end
+    end
+  end
+
+  defp write_changes(community, queue, changed, encoded) do
+    now = DateTime.utc_now(:second)
+
+    changed
+    |> Enum.chunk_every(1_000)
+    |> Enum.reduce_while({:ok, :pass}, fn batch, _ ->
+      with {:ok, rows} <- change_rows(community, queue, batch, encoded, now),
+           {:ok, :pass} <- upsert_changes(rows) do
+        {:cont, {:ok, :pass}}
+      else
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp change_rows(community, queue, batch, encoded, now) do
+    Enum.reduce_while(batch, {:ok, []}, fn item, {:ok, rows} ->
+      attrs = %{
+        queue_id: queue.id,
+        community_id: community.id,
+        collection_id: community.docs_collection_id,
+        node_id: item.id,
+        change_type: if(is_nil(item.target), do: :delete, else: :upsert),
+        target: encoded[item.id],
+        source_event_id: nil
+      }
+
+      changeset = DocsQueueTreeChange.changeset(item.row || %DocsQueueTreeChange{}, attrs)
+
+      case Ecto.Changeset.apply_action(changeset, :insert) do
+        {:ok, change} ->
+          row =
+            change
+            |> Map.take(DocsQueueTreeChange.__schema__(:fields))
+            |> Map.merge(%{inserted_at: change.inserted_at || now, updated_at: now})
+
+          {:cont, {:ok, [row | rows]}}
+
+        {:error, _} = error ->
+          {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, rows} -> {:ok, Enum.reverse(rows)}
+      error -> error
+    end
+  end
+
+  defp upsert_changes(rows) do
+    {count, inserted} =
+      Repo.insert_all(DocsQueueTreeChange, rows,
+        conflict_target: [:queue_id, :node_id],
+        on_conflict: {:replace, [:change_type, :target, :source_event_id, :updated_at]},
+        returning: [:node_id, :community_id, :collection_id]
       )
 
-      values =
-        Enum.map(item.authors, fn {field, user_id} ->
-          %{
-            queue_id: queue.id,
-            node_id: item.id,
-            field_name: Atom.to_string(field),
-            user_id: user_id
-          }
-        end)
+    expected = MapSet.new(rows, &{&1.node_id, &1.community_id, &1.collection_id})
+    actual = MapSet.new(inserted, &{&1.node_id, &1.community_id, &1.collection_id})
 
-      Repo.insert_all(DocsQueueTreeContributor, values)
+    if count == length(rows) and actual == expected do
       {:ok, :pass}
+    else
+      {:error, :invalid_tree_input}
     end
+  end
+
+  defp replace_authors(_, []), do: {:ok, :pass}
+
+  defp replace_authors(queue, changed) do
+    ids = Enum.map(changed, & &1.id)
+
+    Repo.delete_all(
+      from(c in DocsQueueTreeContributor,
+        where: c.queue_id == ^queue.id and c.node_id in ^ids
+      )
+    )
+
+    authors =
+      for item <- changed, {field, user_id} <- item.authors do
+        %{
+          queue_id: queue.id,
+          node_id: item.id,
+          field_name: Atom.to_string(field),
+          user_id: user_id
+        }
+      end
+
+    authors
+    |> Enum.chunk_every(1_000)
+    |> Enum.reduce_while({:ok, :pass}, fn batch, _ ->
+      case Repo.insert_all(DocsQueueTreeContributor, batch) do
+        {count, _} when count == length(batch) -> {:cont, {:ok, :pass}}
+        _ -> {:halt, {:error, :invalid_tree_contributions}}
+      end
+    end)
   end
 
   defp advance(_community, queue, _revision, _writes, false, _operation_ref), do: {:ok, queue}

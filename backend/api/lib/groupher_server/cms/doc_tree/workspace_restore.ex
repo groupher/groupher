@@ -14,7 +14,6 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
-  alias CMS.Articles.BindingInstances
   alias CMS.DocTree.Publish.{Queue, TargetTree, TreeCodec, TreeOrder}
   alias CMS.DocTree.{Publish.Queue.Dependencies, WorkspacePersist}
   alias CMS.Model.{Article, ArticleLifecycle, ArticlePublic, Community, DocsPublishQueue}
@@ -27,7 +26,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
     TrashAction
   }
 
-  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden)a
+  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden unlisted)a
 
   @doc "Restores all nodes and Doc members of one Trash action, or rolls back completely."
   def run(
@@ -67,7 +66,9 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
          entries <-
            Repo.all(
              from(n in DocsTrashedTreeNode,
-               where: n.trash_action_id == ^action.id and n.community_id == ^community.id,
+               where:
+                 n.trash_action_id == ^action.id and n.community_id == ^community.id and
+                   n.collection_id == ^community.docs_collection_id,
                order_by: n.node_id,
                lock: "FOR UPDATE"
              )
@@ -75,13 +76,15 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
          docs <-
            Repo.all(
              from(d in DocsTrashedArticle,
-               where: d.trash_action_id == ^action.id and d.community_id == ^community.id,
+               where:
+                 d.trash_action_id == ^action.id and d.community_id == ^community.id and
+                   d.collection_id == ^community.docs_collection_id,
                order_by: d.article_id,
                lock: "FOR UPDATE"
              )
            ),
          true <- entries != [],
-         rows <- WorkspacePersist.lock_nodes(community),
+         rows when is_list(rows) <- WorkspacePersist.lock_nodes(community),
          draft <- Enum.map(rows, &Map.take(&1, @fields)),
          {:ok, saved_draft} <- decode(entries, :draft_snapshot),
          {:ok, saved_queue} <- decode(entries, :queue_snapshot),
@@ -113,9 +116,8 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
            |> Enum.sort(),
          {:ok, :pass} <-
            CMS.Articles.MutationLock.admit(restored_ids ++ affected, [community.id], :exclusive),
+         {:ok, :verified} <- CMS.Docs.Trash.verify_instances(community, docs),
          {:ok, :pass} <- authorize(community, docs, actor),
-         {:ok, :verified} <-
-           BindingInstances.verify_community_bindings_in_transaction(community.id, restored_ids),
          {:ok, :pass} <- authorize_survivors(community, affected, actor),
          {:ok, :pass} <- restore_lifecycles(community, docs),
          {:ok, _} <-
@@ -133,7 +135,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
            ),
          {:ok, queue} <-
            reconcile(community, queue, public, current, target_queue, actor, operation_ref),
-         {:ok, :pass} <- remove_trash(action, entries, docs),
+         {:ok, :pass} <- remove_trash(community, action, entries, docs),
          {:ok, _} <-
            CMS.DocTree.Effects.recheck_comment_notices(community, restored_ids, operation_ref) do
       {:ok,
@@ -405,6 +407,8 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
     end
   end
 
+  # 只恢复当前集合的位置。其他位置仍公开时保留全局状态，最后一个位置
+  # 已撤下时才将已删除的文章恢复为草稿，公开版本仍须通过发布命令选择。
   defp restore_lifecycles(_community, docs) do
     Enum.reduce_while(docs, {:ok, :pass}, fn doc, _ ->
       lifecycle =
@@ -461,12 +465,24 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
     end
   end
 
-  defp remove_trash(action, entries, docs) do
+  defp remove_trash(community, action, entries, docs) do
     {nodes_count, _} =
-      Repo.delete_all(from(n in DocsTrashedTreeNode, where: n.trash_action_id == ^action.id))
+      Repo.delete_all(
+        from(n in DocsTrashedTreeNode,
+          where:
+            n.trash_action_id == ^action.id and n.community_id == ^community.id and
+              n.collection_id == ^community.docs_collection_id
+        )
+      )
 
     {docs_count, _} =
-      Repo.delete_all(from(d in DocsTrashedArticle, where: d.trash_action_id == ^action.id))
+      Repo.delete_all(
+        from(d in DocsTrashedArticle,
+          where:
+            d.trash_action_id == ^action.id and d.community_id == ^community.id and
+              d.collection_id == ^community.docs_collection_id
+        )
+      )
 
     if nodes_count == length(entries) and docs_count == length(docs) do
       with {:ok, _} <- Repo.delete(action), do: {:ok, :pass}
@@ -478,7 +494,9 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
   defp nodes(community, stage) do
     Repo.all(
       from(n in DocsTreeNode,
-        where: n.community_id == ^community.id and n.stage == ^stage,
+        where:
+          n.community_id == ^community.id and n.collection_id == ^community.docs_collection_id and
+            n.stage == ^stage,
         order_by: n.node_id,
         lock: "FOR SHARE"
       )
@@ -489,7 +507,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceRestore do
   defp changes(queue) do
     Repo.all(
       from(c in DocsQueueTreeChange,
-        where: c.queue_id == ^queue.id,
+        where: c.queue_id == ^queue.id and c.collection_id == ^queue.collection_id,
         order_by: c.node_id,
         lock: "FOR UPDATE"
       )

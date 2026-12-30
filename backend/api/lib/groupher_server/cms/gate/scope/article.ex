@@ -36,6 +36,7 @@ defmodule GroupherServer.CMS.Gate.Scope.Article do
     ArticleWorkingCopy,
     Author,
     ArticleReviewBlock,
+    DocsCollection,
     DocsTreeNode
   }
 
@@ -237,18 +238,19 @@ defmodule GroupherServer.CMS.Gate.Scope.Article do
   # Read admission only: Public/Body alignment does not guarantee Snapshot metadata
   # or its typed extension can be loaded. FrontDesk.Article owns
   # those failures; PublicReadReport diagnoses them independently of Scope.
-  # Depends on the publish tree retaining community_id/stage/type/doc_id semantics
-  # and the unique public page (community_id, stage, doc_id) index. Queue cutovers
-  # must preserve this contract; EXISTS keeps membership out of consumer joins.
+  # 同一社区可有多个公开位置。用 EXISTS 避免重复计数，归档集合不提供公开入口。
   defp doc_public_read_scope(query, :public, %DocContext{}) do
     from([_article, ...] in query,
       where:
         exists(
           from(node in DocsTreeNode,
+            join: collection in DocsCollection,
+            on:
+              collection.id == node.collection_id and collection.community_id == node.community_id,
             where:
               node.community_id == parent_as(:gate_community).id and
                 node.doc_id == parent_as(:gate_article_lifecycle).article_id and
-                node.stage == :public and node.type == :page,
+                node.stage == :public and node.type == :page and is_nil(collection.archived_at),
             select: 1
           )
         ),

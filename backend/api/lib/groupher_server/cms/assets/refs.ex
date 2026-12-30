@@ -21,9 +21,11 @@ defmodule GroupherServer.CMS.Assets.Refs do
   alias CMS.Assets.{BodyRefs, Completeness, Persist}
   alias CMS.Assets.ErrorCat, as: AssetErrorCat
   alias CMS.Gate.ErrorCat, as: GateErrorCat
+  alias CMS.Import.DocAssets
 
   alias CMS.Model.{
     Article,
+    ArticleSnapshot,
     ArticleAssetRef,
     ArticleWorkingCopy,
     Community,
@@ -93,7 +95,7 @@ defmodule GroupherServer.CMS.Assets.Refs do
 
       Enum.with_index(refs)
       |> Enum.reduce_while({:ok, []}, fn {input, index}, {:ok, acc} ->
-        case create_working_copy_ref(community_id, working_copy_id, input, user, index) do
+        case create_working_copy_ref(community_id, work, input, user, index) do
           {:ok, ref} -> {:cont, {:ok, [ref | acc]}}
           {:error, reason} -> {:halt, {:error, reason}}
         end
@@ -112,6 +114,90 @@ defmodule GroupherServer.CMS.Assets.Refs do
   def copy_working_copy_refs_to_snapshot(working_copy_id, snapshot_id)
       when is_binary(working_copy_id) and is_binary(snapshot_id) do
     copy_owner_refs(:working_copy_id, working_copy_id, :snapshot_id, snapshot_id)
+  end
+
+  @doc "批量复制新冻结版本的资源，来源由快照外键确定，保留引用顺序和完整元数据。"
+  def copy_working_copy_refs_to_snapshots(snapshot_ids) when is_list(snapshot_ids) do
+    cond do
+      not Repo.in_transaction?() ->
+        {:error, :transaction_required}
+
+      snapshot_ids == [] ->
+        {:ok, 0}
+
+      true ->
+        now = DateTime.utc_now(:second)
+
+        query =
+          from(ref in ArticleAssetRef,
+            join: snapshot in ArticleSnapshot,
+            on: snapshot.source_working_copy_id == ref.working_copy_id,
+            where: snapshot.id in ^snapshot_ids,
+            order_by: [snapshot.article_id, ref.position, ref.inserted_at, ref.id],
+            select: %{
+              snapshot_id: snapshot.id,
+              community_id: ref.community_id,
+              asset_id: ref.asset_id,
+              usage: ref.usage,
+              block_id: ref.block_id,
+              block_type: ref.block_type,
+              position: ref.position,
+              title: ref.title,
+              alt: ref.alt,
+              source: ref.source,
+              meta: ref.meta,
+              inserted_at: type(^now, :utc_datetime),
+              updated_at: type(^now, :utc_datetime)
+            }
+          )
+
+        {count, _} = Repo.insert_all(ArticleAssetRef, query)
+        {:ok, count}
+    end
+  end
+
+  @doc "从已锁快照向新建副本批量复制引用，逐条执行原引用校验。"
+  def copy_snapshot_refs_to_working_copies(targets) when is_map(targets) do
+    if Repo.in_transaction?() do
+      ids = Map.keys(targets)
+      columns = ArticleAssetRef.__schema__(:fields) -- ArticleAssetRef.__schema__(:primary_key)
+      now = DateTime.utc_now(:second)
+
+      refs =
+        Repo.all(
+          from(ref in ArticleAssetRef,
+            where: ref.snapshot_id in ^ids,
+            order_by: [ref.snapshot_id, ref.position, ref.inserted_at, ref.id]
+          )
+        )
+
+      Enum.reduce_while(refs, {:ok, []}, fn ref, {:ok, acc} ->
+        changeset =
+          copy_ref_changeset(ref, :working_copy_id, Map.fetch!(targets, ref.snapshot_id))
+
+        case Ecto.Changeset.apply_action(changeset, :insert) do
+          {:ok, row} ->
+            fields = Map.take(row, columns)
+            {:cont, {:ok, [%{fields | inserted_at: now, updated_at: now} | acc]}}
+
+          {:error, _} = error ->
+            {:halt, error}
+        end
+      end)
+      |> case do
+        {:ok, []} ->
+          {:ok, 0}
+
+        {:ok, rows} ->
+          {count, _} = Repo.insert_all(ArticleAssetRef, Enum.reverse(rows))
+          {:ok, count}
+
+        error ->
+          error
+      end
+    else
+      {:error, :transaction_required}
+    end
   end
 
   @doc "Copies Snapshot asset membership into independent mutable WorkingCopy rows."
@@ -136,15 +222,15 @@ defmodule GroupherServer.CMS.Assets.Refs do
     |> Repo.all()
   end
 
-  defp create_working_copy_ref(community_id, working_copy_id, input, user, index)
+  defp create_working_copy_ref(community_id, work, input, user, index)
        when is_map(input) do
     with {:ok, usage} <- normalize_usage(get_attr(input, :usage)),
          {:ok, asset} <- resolve_asset(community_id, input, user),
-         {:ok, :pass} <- generic_ref_allowed(asset) do
+         {:ok, :pass} <- ref_allowed(asset, work, input) do
       attrs = %{
         community_id: community_id,
         asset_id: asset.id,
-        working_copy_id: working_copy_id,
+        working_copy_id: work.id,
         usage: usage,
         block_id: get_attr(input, :block_id),
         block_type: get_attr(input, :block_type),
@@ -166,15 +252,25 @@ defmodule GroupherServer.CMS.Assets.Refs do
   defp protected_assets(community_id) do
     from(a in CommunityAsset,
       where: a.community_id == ^community_id and a.requires_reader_access,
+      where: is_nil(a.storage) or a.storage != "docs-private",
       select: a.id
     )
   end
 
-  defp generic_ref_allowed(%CommunityAsset{requires_reader_access: true}) do
+  defp ref_allowed(
+         %CommunityAsset{requires_reader_access: true, storage: "docs-private"} = asset,
+         work,
+         %{source: "plate", usage: :inline, block_type: "img", asset_public_ref: ref}
+       )
+       when ref == asset.public_ref do
+    DocAssets.authorize_ref(asset, work)
+  end
+
+  defp ref_allowed(%CommunityAsset{requires_reader_access: true}, _, _) do
     {:error, GateErrorCat.permission_denied()}
   end
 
-  defp generic_ref_allowed(_asset), do: {:ok, :pass}
+  defp ref_allowed(_asset, _, _), do: {:ok, :pass}
 
   defp lock_working_copy(working_copy_id) do
     ArticleWorkingCopy
@@ -447,6 +543,17 @@ defmodule GroupherServer.CMS.Assets.Refs do
     {:error, AssetErrorCat.custom("managed Article asset has no public ref")}
   end
 
+  defp copy_ref_changeset(ref, target_field, target_id) do
+    attrs =
+      ref
+      |> Map.take(
+        ~w(community_id asset_id usage block_id block_type position title alt source meta)a
+      )
+      |> Map.put(target_field, target_id)
+
+    ArticleAssetRef.changeset(%ArticleAssetRef{}, attrs)
+  end
+
   defp copy_owner_refs(source_field, source_id, target_field, target_id) do
     if Repo.in_transaction?() do
       refs =
@@ -456,15 +563,7 @@ defmodule GroupherServer.CMS.Assets.Refs do
         |> Repo.all()
 
       Enum.reduce_while(refs, {:ok, []}, fn ref, {:ok, copied} ->
-        attrs =
-          ref
-          |> Map.from_struct()
-          |> Map.take(
-            ~w(community_id asset_id usage block_id block_type position title alt source meta)a
-          )
-          |> Map.put(target_field, target_id)
-
-        case %ArticleAssetRef{} |> ArticleAssetRef.changeset(attrs) |> Repo.insert() do
+        case ref |> copy_ref_changeset(target_field, target_id) |> Repo.insert() do
           {:ok, copied_ref} -> {:cont, {:ok, [copied_ref | copied]}}
           {:error, reason} -> {:halt, {:error, reason}}
         end

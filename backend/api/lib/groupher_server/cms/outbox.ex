@@ -77,6 +77,139 @@ defmodule GroupherServer.CMS.Outbox do
   @doc "Persists an event and its scheduling intent in the caller's transaction."
   @spec send(event_attrs()) :: {:ok, Event.t()} | {:error, term()}
   def send(attrs) when is_map(attrs) do
+    with {:ok, {event_attrs, worker, payload_projection}} <- prepare_event(attrs) do
+      case Repo.insert_all(Event, [event_attrs],
+             on_conflict: :nothing,
+             conflict_target: [:event, :resource_type, :resource_id, :dedupe_key],
+             returning: true
+           ) do
+        {1, [%Event{wakeup_pending: true} = event_record]} ->
+          {:ok, event_record}
+
+        {1, [event_record]} ->
+          with {:ok, _job} <- enqueue(worker, event_record.id), do: {:ok, event_record}
+
+        {0, []} ->
+          existing_event(event_attrs, payload_projection)
+      end
+    end
+  end
+
+  @doc "同事务批量登记，按输入顺序返回每条原回执，仅首次登记唤醒对应 worker。"
+  def send_batch(rows) when is_list(rows) do
+    if Repo.in_transaction?() do
+      rows
+      |> Enum.reduce_while({:ok, []}, fn attrs, {:ok, acc} ->
+        case prepare_event(attrs) do
+          {:ok, entry} -> {:cont, {:ok, [entry | acc]}}
+          error -> {:halt, error}
+        end
+      end)
+      |> case do
+        {:ok, entries} ->
+          ordered = Enum.reverse(entries)
+
+          with {:ok, unique} <- unique_intents(ordered) do
+            insert_batch(ordered, unique)
+          end
+
+        error ->
+          error
+      end
+    else
+      {:error, :transaction_required}
+    end
+  end
+
+  def send_batch(_), do: {:error, :outbox_event_attributes_required}
+
+  # 同一批中不能让输入顺序决定同一事件的唤醒方式。
+  defp unique_intents(entries) do
+    entries
+    |> Enum.reduce_while({:ok, %{}}, fn {attrs, _, _}, {:ok, acc} ->
+      key = identity(attrs)
+
+      case Map.get(acc, key) do
+        nil -> {:cont, {:ok, Map.put(acc, key, attrs)}}
+        %{wakeup_pending: pending} when pending == attrs.wakeup_pending -> {:cont, {:ok, acc}}
+        _ -> {:halt, {:error, :outbox_wakeup_conflict}}
+      end
+    end)
+    |> case do
+      {:ok, rows} -> {:ok, rows |> Map.values() |> Enum.sort_by(&identity/1)}
+      error -> error
+    end
+  end
+
+  defp insert_batch([], []), do: {:ok, []}
+
+  defp insert_batch(entries, unique) do
+    inserted =
+      unique
+      |> Enum.chunk_every(500)
+      |> Enum.flat_map(fn chunk ->
+        {_, records} =
+          Repo.insert_all(Event, chunk,
+            on_conflict: :nothing,
+            conflict_target: [:event, :resource_type, :resource_id, :dedupe_key],
+            returning: true
+          )
+
+        records
+      end)
+
+    events = Map.new(inserted, &{identity(&1), &1})
+    missing = Enum.reject(unique, &Map.has_key?(events, identity(&1)))
+    events = load_conflicts(missing, events)
+
+    entries
+    |> Enum.reduce_while({:ok, []}, fn {attrs, worker, projection}, {:ok, acc} ->
+      event = events[identity(attrs)]
+
+      with {:ok, event} <- validate_existing(event, attrs, projection),
+           {:ok, _} <- wake_new(event, attrs, worker) do
+        {:cont, {:ok, [event | acc]}}
+      else
+        error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, result} -> {:ok, Enum.reverse(result)}
+      error -> error
+    end
+  end
+
+  defp identity(row), do: {row.event, row.resource_type, row.resource_id, row.dedupe_key}
+
+  defp load_conflicts(rows, events) do
+    rows
+    |> Enum.chunk_every(100)
+    |> Enum.reduce(events, fn chunk, acc ->
+      keys =
+        Enum.reduce(chunk, dynamic(false), fn row, query ->
+          dynamic(
+            [e],
+            ^query or
+              (e.event == ^row.event and e.resource_type == ^row.resource_type and
+                 e.resource_id == ^row.resource_id and e.dedupe_key == ^row.dedupe_key)
+          )
+        end)
+
+      Repo.all(
+        from(e in Event,
+          where: ^keys,
+          order_by: [e.event, e.resource_type, e.resource_id, e.dedupe_key],
+          lock: "FOR UPDATE"
+        )
+      )
+      |> Enum.reduce(acc, &Map.put(&2, identity(&1), &1))
+    end)
+  end
+
+  defp wake_new(%Event{id: id, wakeup_pending: false}, %{id: id}, worker), do: enqueue(worker, id)
+  defp wake_new(_, _, _), do: {:ok, :unchanged}
+
+  defp prepare_event(attrs) when is_map(attrs) do
     contract_version = Map.get(attrs, :contract_version, 1)
 
     with true <- Repo.in_transaction?(),
@@ -121,20 +254,7 @@ defmodule GroupherServer.CMS.Outbox do
       changeset = Event.changeset(%Event{}, event_attrs)
 
       if changeset.valid? do
-        case Repo.insert_all(Event, [event_attrs],
-               on_conflict: :nothing,
-               conflict_target: [:event, :resource_type, :resource_id, :dedupe_key],
-               returning: true
-             ) do
-          {1, [%Event{wakeup_pending: true} = event_record]} ->
-            {:ok, event_record}
-
-          {1, [event_record]} ->
-            with {:ok, _job} <- enqueue(worker, event_record.id), do: {:ok, event_record}
-
-          {0, []} ->
-            existing_event(event_attrs, payload_projection)
-        end
+        {:ok, {event_attrs, worker, payload_projection}}
       else
         {:error, changeset}
       end
@@ -144,6 +264,8 @@ defmodule GroupherServer.CMS.Outbox do
       {:error, _reason} = error -> error
     end
   end
+
+  defp prepare_event(_), do: {:error, :outbox_event_attributes_required}
 
   @doc "Claims, executes and completes one event under a lease, leaving action failures retryable."
   @spec execute(Ecto.UUID.t(), (Event.t() ->
@@ -528,30 +650,30 @@ defmodule GroupherServer.CMS.Outbox do
         lock: "FOR UPDATE"
       )
 
-    case Repo.one(query) do
-      %Event{} = event ->
-        cond do
-          event.contract_version != 1 or event.contract_version != attrs.contract_version ->
-            {:error, {:outbox_contract_version_conflict, event.id}}
+    validate_existing(Repo.one(query), attrs, expected_projection)
+  end
 
-          event.worker != attrs.worker ->
-            {:error, {:outbox_worker_conflict, event.id}}
+  defp validate_existing(nil, _, _), do: {:error, :outbox_conflict_row_missing}
 
-          payload_projection(event.event, event.data) != {:ok, expected_projection} ->
-            {:error, {:outbox_payload_conflict, event.id}}
+  defp validate_existing(%Event{} = event, attrs, expected_projection) do
+    cond do
+      event.contract_version != 1 or event.contract_version != attrs.contract_version ->
+        {:error, {:outbox_contract_version_conflict, event.id}}
 
-          event.status == :failed ->
-            {:error, {:outbox_effect_dead, event.id}}
+      event.worker != attrs.worker ->
+        {:error, {:outbox_worker_conflict, event.id}}
 
-          event.status in [:waiting, :running, :retrying, :done] ->
-            {:ok, event}
+      payload_projection(event.event, event.data) != {:ok, expected_projection} ->
+        {:error, {:outbox_payload_conflict, event.id}}
 
-          true ->
-            {:error, {:outbox_status_unknown, event.id}}
-        end
+      event.status == :failed ->
+        {:error, {:outbox_effect_dead, event.id}}
 
-      nil ->
-        {:error, :outbox_conflict_row_missing}
+      event.status in [:waiting, :running, :retrying, :done] ->
+        {:ok, event}
+
+      true ->
+        {:error, {:outbox_status_unknown, event.id}}
     end
   end
 

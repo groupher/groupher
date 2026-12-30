@@ -102,10 +102,16 @@ defmodule GroupherServer.CMS.Assets.Persist do
   end
 
   defp upsert_active_asset(attrs) do
-    if storage_identity?(attrs) do
-      register_storage_identity(attrs)
-    else
-      insert_active_asset(attrs)
+    cond do
+      get_attr(attrs, :storage) == "docs-private" or
+          match?("/api/docs/assets/" <> _, get_attr(attrs, :url)) ->
+        {:error, AssetErrorCat.storage_identity_conflict()}
+
+      storage_identity?(attrs) ->
+        register_storage_identity(attrs)
+
+      true ->
+        insert_active_asset(attrs)
     end
   end
 

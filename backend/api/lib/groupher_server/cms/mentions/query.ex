@@ -274,6 +274,54 @@ defmodule GroupherServer.CMS.Mentions.Query do
   end
 
   @doc "只接受当前处于活动期的原绑定实例。"
+  def lock_docs([]), do: {:ok, %{}, %{}}
+
+  def lock_docs(selections) do
+    ids = Enum.map(selections, fn {selection, _} -> selection.source.article_id end)
+    bindings = Enum.map(selections, fn {selection, _} -> selection.binding_id end)
+
+    sources =
+      Repo.all(
+        from(a in Article,
+          join: p in ArticlePublic,
+          on: p.article_id == a.id,
+          join: b in ArticleBinding,
+          on: b.article_id == a.id,
+          join: author in Author,
+          on: author.id == a.author_id,
+          where: a.thread == :doc and a.id in ^ids and b.id in ^bindings,
+          order_by: a.id,
+          lock: "FOR UPDATE OF a0",
+          select:
+            {a.id,
+             %{
+               author_id: author.user_id,
+               community_id: b.community_id,
+               binding_id: b.id,
+               snapshot_id: p.snapshot_id
+             }}
+        )
+      )
+      |> Map.new()
+
+    if Enum.all?(selections, fn {selection, _} ->
+         {_, id, scope, snapshot} = selection.selection_key
+
+         match?(
+           %{binding_id: binding, snapshot_id: ^snapshot} when binding == scope.binding_id,
+           sources[id]
+         )
+       end) do
+      prior =
+        Repo.all(from(r in Relation, where: r.source_article_id in ^ids))
+        |> Enum.group_by(& &1.source_article_id)
+
+      {:ok, sources, prior}
+    else
+      {:error, :stale_mention_selection}
+    end
+  end
+
   def active_scope(%ArticleBinding{} = binding) do
     with {:ok, [instance]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]) do
       {:ok, %{binding: binding, instance_id: instance.id}}

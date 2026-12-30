@@ -9,7 +9,6 @@ defmodule GroupherServer.Test.CMS.Articles.DocTrashAcceptanceTest do
 
   alias CMS.Model.{
     CommunityAdmin,
-    DocsPublishQueue,
     DocsQueueTreeChange,
     DocsTrashedArticle,
     DocsTrashedTreeNode,
@@ -47,6 +46,7 @@ defmodule GroupherServer.Test.CMS.Articles.DocTrashAcceptanceTest do
     assert cursor_ids == expected
 
     {:ok, other} = mock_community(owner)
+    {:ok, other} = CMS.Docs.Collections.ensure_default(other)
     group(other, owner, timestamp, "Other site")
     {:ok, pagi} = Pagi.from_input(%{offset: %{page: 1, size: 20}})
     assert {:ok, page} = CommunityTrashQuery.page(community, actor, pagi)
@@ -74,6 +74,7 @@ defmodule GroupherServer.Test.CMS.Articles.DocTrashAcceptanceTest do
           DocsTrashedTreeNode.changeset(%DocsTrashedTreeNode{}, %{
             trash_action_id: action.id,
             community_id: community.id,
+            collection_id: community.docs_collection_id,
             node_id: node_id,
             doc_id: doc.id,
             type: :page,
@@ -88,6 +89,7 @@ defmodule GroupherServer.Test.CMS.Articles.DocTrashAcceptanceTest do
             DocsTrashedArticle.changeset(%DocsTrashedArticle{}, %{
               trash_action_id: action.id,
               community_id: community.id,
+              collection_id: community.docs_collection_id,
               article_id: doc.id,
               restore_state: :published,
               deleted_at: timestamp
@@ -98,13 +100,16 @@ defmodule GroupherServer.Test.CMS.Articles.DocTrashAcceptanceTest do
           unless Repo.exists?(
                    from(n in DocsTreeNode,
                      where:
-                       n.community_id == ^community.id and n.stage == :public and
+                       n.community_id == ^community.id and
+                         n.collection_id == ^community.docs_collection_id and
+                         n.stage == :public and
                          n.doc_id == ^doc.id
                    )
                  ) do
             Repo.insert!(
               DocsTreeNode.changeset(%DocsTreeNode{}, %{
                 community_id: community.id,
+                collection_id: community.docs_collection_id,
                 node_id: node_id,
                 stage: :public,
                 doc_id: doc.id,
@@ -119,6 +124,7 @@ defmodule GroupherServer.Test.CMS.Articles.DocTrashAcceptanceTest do
             DocsQueueTreeChange.changeset(%DocsQueueTreeChange{}, %{
               queue_id: queue.id,
               community_id: community.id,
+              collection_id: community.docs_collection_id,
               node_id: node_id,
               change_type: :delete
             })
@@ -127,7 +133,9 @@ defmodule GroupherServer.Test.CMS.Articles.DocTrashAcceptanceTest do
           Repo.delete_all(
             from(n in DocsTreeNode,
               where:
-                n.community_id == ^community.id and n.stage == :public and n.doc_id == ^doc.id
+                n.community_id == ^community.id and
+                  n.collection_id == ^community.docs_collection_id and
+                  n.stage == :public and n.doc_id == ^doc.id
             )
           )
         end
@@ -141,8 +149,8 @@ defmodule GroupherServer.Test.CMS.Articles.DocTrashAcceptanceTest do
     assert item.status == :effective
 
     query = """
-    query DocTrashAcceptance($community: String!) {
-      communityArticleTrashItems(communityRef: $community, thread: DOC,
+    query DocTrashAcceptance($community: String!, $collectionId: ID!) {
+      communityArticleTrashItems(communityRef: $community, collectionId: $collectionId, thread: DOC,
         pagi: {offset: {page: 1, size: 2}}) {
         entries {
           id
@@ -159,7 +167,10 @@ defmodule GroupherServer.Test.CMS.Articles.DocTrashAcceptanceTest do
 
     assert {:ok, %{data: %{"communityArticleTrashItems" => %{"entries" => [projected]}}}} =
              Absinthe.run(query, GroupherServerWeb.Schema,
-               variables: %{"community" => community.slug},
+               variables: %{
+                 "community" => community.slug,
+                 "collectionId" => community.docs_collection_id
+               },
                context: %{cur_user: actor}
              )
 
@@ -207,6 +218,7 @@ defmodule GroupherServer.Test.CMS.Articles.DocTrashAcceptanceTest do
   defp context do
     {:ok, owner} = db_insert(:user)
     {:ok, community} = mock_community(owner)
+    {:ok, community} = CMS.Docs.Collections.ensure_default(community)
     {:ok, actor} = db_insert(:user)
 
     Repo.insert!(
@@ -217,7 +229,7 @@ defmodule GroupherServer.Test.CMS.Articles.DocTrashAcceptanceTest do
       })
     )
 
-    queue = Repo.insert!(Ecto.Changeset.change(%DocsPublishQueue{}, community_id: community.id))
+    {:ok, queue} = Repo.transact(fn -> CMS.DocTree.Publish.Queue.lock_or_create(community) end)
     {community, actor, owner, queue}
   end
 
@@ -240,6 +252,7 @@ defmodule GroupherServer.Test.CMS.Articles.DocTrashAcceptanceTest do
       DocsTrashedTreeNode.changeset(%DocsTrashedTreeNode{}, %{
         trash_action_id: action.id,
         community_id: community.id,
+        collection_id: community.docs_collection_id,
         node_id: node_id,
         type: :group,
         draft_snapshot: %{"title" => title, "parent_node_id" => nil, "index" => 0},

@@ -16,6 +16,7 @@ defmodule GroupherServer.Performance.DocReleaseTest do
   test "releases an isolated queued draft through GraphQL and replays the same command" do
     {:ok, owner} = db_insert(:user)
     {:ok, community} = ArticleContentFixture.community(owner)
+    {:ok, community} = CMS.Docs.Collections.ensure_default(community)
     tab = create_node(community, owner, %{type: :tab, title: "Docs"})
 
     group =
@@ -61,6 +62,7 @@ defmodule GroupherServer.Performance.DocReleaseTest do
 
     variables = %{
       community: community.slug,
+      collectionId: community.docs_collection_id,
       queueRevision: queued.queue_revision,
       commandId: Ecto.UUID.generate()
     }
@@ -92,8 +94,8 @@ defmodule GroupherServer.Performance.DocReleaseTest do
   end
 
   defp public_page_titles(community) do
-    result =
-      gq_query(simu_conn(:guest), SqlCase.document("DocPublicTree"), %{community: community.slug})
+    variables = %{community: community.slug, collectionId: community.docs_collection_id}
+    result = gq_query(simu_conn(:guest), SqlCase.document("DocPublicTree"), variables)
 
     for tab <- result["tabs"], group <- tab["groups"], page <- group["pages"] do
       page["title"]

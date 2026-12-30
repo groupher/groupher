@@ -30,6 +30,7 @@ defmodule GroupherServer.Test.CMS.DocTree.LegacyQueueDeleteCommandsTest do
     node =
       Repo.get_by!(DocsTreeNode,
         community_id: fixture.community.id,
+        collection_id: fixture.community.docs_collection_id,
         stage: :draft,
         doc_id: fixture.article_id
       )
@@ -58,6 +59,7 @@ defmodule GroupherServer.Test.CMS.DocTree.LegacyQueueDeleteCommandsTest do
 
     refute Repo.get_by(DocsTreeNode,
              community_id: fixture.community.id,
+             collection_id: fixture.community.docs_collection_id,
              node_id: node.node_id,
              stage: :draft
            )
@@ -88,24 +90,26 @@ defmodule GroupherServer.Test.CMS.DocTree.LegacyQueueDeleteCommandsTest do
       |> Repo.insert!()
 
     Repo.insert!(
-      DocsTrashedArticle.changeset(%DocsTrashedArticle{}, %{
+      DocsTrashedTreeNode.changeset(%DocsTrashedTreeNode{}, %{
         trash_action_id: action.id,
         community_id: fixture.community.id,
-        article_id: fixture.article_id,
-        restore_state: :published,
+        collection_id: fixture.community.docs_collection_id,
+        node_id: "legacy-q-trash-root",
+        doc_id: fixture.article_id,
+        type: :page,
+        draft_snapshot: %{"title" => "Legacy queue page", "index" => 0},
         deleted_by_id: fixture.actor.id,
         deleted_at: now
       })
     )
 
     Repo.insert!(
-      DocsTrashedTreeNode.changeset(%DocsTrashedTreeNode{}, %{
+      DocsTrashedArticle.changeset(%DocsTrashedArticle{}, %{
         trash_action_id: action.id,
         community_id: fixture.community.id,
-        node_id: "legacy-q-trash-root",
-        doc_id: fixture.article_id,
-        type: :page,
-        draft_snapshot: %{"title" => "Legacy queue page", "index" => 0},
+        collection_id: fixture.community.docs_collection_id,
+        article_id: fixture.article_id,
+        restore_state: :published,
         deleted_by_id: fixture.actor.id,
         deleted_at: now
       })
@@ -211,6 +215,7 @@ defmodule GroupherServer.Test.CMS.DocTree.LegacyQueueDeleteCommandsTest do
     node =
       Repo.get_by!(DocsTreeNode,
         community_id: community.id,
+        collection_id: community.docs_collection_id,
         stage: :draft,
         doc_id: public.id
       )
@@ -221,7 +226,10 @@ defmodule GroupherServer.Test.CMS.DocTree.LegacyQueueDeleteCommandsTest do
 
     Repo.delete_all(
       from(tree_node in DocsTreeNode,
-        where: tree_node.community_id == ^community.id and tree_node.doc_id == ^public.id
+        where:
+          tree_node.community_id == ^community.id and
+            tree_node.collection_id == ^community.docs_collection_id and
+            tree_node.doc_id == ^public.id
       )
     )
 
@@ -238,24 +246,26 @@ defmodule GroupherServer.Test.CMS.DocTree.LegacyQueueDeleteCommandsTest do
       |> Repo.insert!()
 
     Repo.insert!(
-      DocsTrashedArticle.changeset(%DocsTrashedArticle{}, %{
+      DocsTrashedTreeNode.changeset(%DocsTrashedTreeNode{}, %{
         trash_action_id: action.id,
         community_id: community.id,
-        article_id: public.id,
-        restore_state: :draft,
+        collection_id: community.docs_collection_id,
+        node_id: node.node_id,
+        doc_id: public.id,
+        type: :page,
+        draft_snapshot: %{"title" => "Trashed doc", "index" => 0},
         deleted_by_id: actor.id,
         deleted_at: now
       })
     )
 
     Repo.insert!(
-      DocsTrashedTreeNode.changeset(%DocsTrashedTreeNode{}, %{
+      DocsTrashedArticle.changeset(%DocsTrashedArticle{}, %{
         trash_action_id: action.id,
         community_id: community.id,
-        node_id: node.node_id,
-        doc_id: public.id,
-        type: :page,
-        draft_snapshot: %{"title" => "Trashed doc", "index" => 0},
+        collection_id: community.docs_collection_id,
+        article_id: public.id,
+        restore_state: :draft,
         deleted_by_id: actor.id,
         deleted_at: now
       })

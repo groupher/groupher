@@ -17,7 +17,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.SubscriptionInbox do
   def reconcile(%{type: :subs_doc_release_scan, payload: data, meta: meta} = event, recipient) do
     with true <- Repo.in_transaction?() and recipient != data.actor_id,
          {:ok, status} <- SubscriptionSource.verify(event),
-         {:ok, type} <- occurrence_type(data) do
+         {:ok, type} <- SubscriptionSource.occurrence_type(data) do
       fact = %{
         recipient_id: recipient,
         actor_id: data.actor_id,
@@ -57,20 +57,6 @@ defmodule GroupherServer.CMS.DocTree.Publish.SubscriptionInbox do
       false -> {:error, :doc_subscription_unverified}
       {:error, _} = error -> error
     end
-  end
-
-  defp occurrence_type(data) do
-    prior =
-      Repo.exists?(
-        from(m in DocsReleaseArticle,
-          join: r in DocsRelease,
-          on: r.id == m.release_id and r.sealed,
-          where: m.article_id == ^data.target_ref and m.action == :publish,
-          where: r.id < ^data.release_id
-        )
-      )
-
-    {:ok, if(prior, do: :edit, else: :publication)}
   end
 
   @doc "按原快照和连续范围识别 Doc 候选，分类本身不授予阅读资格。"

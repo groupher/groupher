@@ -25,6 +25,7 @@ defmodule GroupherServer.Test.CMS.DocTree.WorkspaceRestoreTargetTest do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, actor} = db_insert(:user)
       {:ok, community} = mock_community(actor)
+      {:ok, community} = CMS.Docs.Collections.ensure_default(community)
       admin = Repo.get_by!(CommunityAdmin, user_id: actor.id, community_id: community.id)
 
       Repo.update!(
@@ -78,6 +79,7 @@ defmodule GroupherServer.Test.CMS.DocTree.WorkspaceRestoreTargetTest do
         DocsQueueTreeChange.changeset(%DocsQueueTreeChange{}, %{
           queue_id: queue.id,
           community_id: community.id,
+          collection_id: community.docs_collection_id,
           node_id: parent.node_id,
           change_type: :delete
         })
@@ -120,6 +122,7 @@ defmodule GroupherServer.Test.CMS.DocTree.WorkspaceRestoreTargetTest do
 
         refute Repo.get_by(DocsTreeNode,
                  community_id: community.id,
+                 collection_id: community.docs_collection_id,
                  stage: :draft,
                  node_id: page.node_id
                )
@@ -162,6 +165,7 @@ defmodule GroupherServer.Test.CMS.DocTree.WorkspaceRestoreTargetTest do
 
       refute Repo.get_by(DocsTreeNode,
                community_id: community.id,
+               collection_id: community.docs_collection_id,
                stage: :draft,
                node_id: page.node_id
              )
@@ -210,6 +214,7 @@ defmodule GroupherServer.Test.CMS.DocTree.WorkspaceRestoreTargetTest do
 
       refute Repo.get_by(DocsTreeNode,
                community_id: community.id,
+               collection_id: community.docs_collection_id,
                stage: :draft,
                node_id: page.node_id
              )
@@ -230,6 +235,7 @@ defmodule GroupherServer.Test.CMS.DocTree.WorkspaceRestoreTargetTest do
       restored_page =
         Repo.get_by!(DocsTreeNode,
           community_id: community.id,
+          collection_id: community.docs_collection_id,
           stage: :draft,
           node_id: page.node_id
         )
@@ -243,6 +249,7 @@ defmodule GroupherServer.Test.CMS.DocTree.WorkspaceRestoreTargetTest do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, actor} = db_insert(:user)
       {:ok, community} = mock_community(actor)
+      {:ok, community} = CMS.Docs.Collections.ensure_default(community)
       admin = Repo.get_by!(CommunityAdmin, user_id: actor.id, community_id: community.id)
 
       Repo.update!(
@@ -398,6 +405,7 @@ defmodule GroupherServer.Test.CMS.DocTree.WorkspaceRestoreTargetTest do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, owner} = db_insert(:user)
       {:ok, community} = mock_community(owner)
+      {:ok, community} = CMS.Docs.Collections.ensure_default(community)
       {:ok, editor} = db_insert(:user)
 
       Repo.insert!(
@@ -510,6 +518,7 @@ defmodule GroupherServer.Test.CMS.DocTree.WorkspaceRestoreTargetTest do
     draft =
       Repo.get_by!(DocsTreeNode,
         community_id: community.id,
+        collection_id: community.docs_collection_id,
         stage: :draft,
         node_id: node_id
       )
@@ -517,6 +526,7 @@ defmodule GroupherServer.Test.CMS.DocTree.WorkspaceRestoreTargetTest do
     draft
     |> Map.take([
       :community_id,
+      :collection_id,
       :node_id,
       :type,
       :parent_node_id,
@@ -536,7 +546,10 @@ defmodule GroupherServer.Test.CMS.DocTree.WorkspaceRestoreTargetTest do
   defp draft_snapshot(community) do
     Repo.all(
       from(node in DocsTreeNode,
-        where: node.community_id == ^community.id and node.stage == :draft,
+        where:
+          node.community_id == ^community.id and
+            node.collection_id == ^community.docs_collection_id and
+            node.stage == :draft,
         order_by: node.node_id
       )
     )

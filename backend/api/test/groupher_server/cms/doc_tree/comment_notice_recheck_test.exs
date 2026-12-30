@@ -38,7 +38,14 @@ defmodule GroupherServer.Test.CMS.DocTree.CommentNoticeRecheckTest do
         Ecto.UUID.generate()
       )
 
-    node = Repo.get_by!(DocsTreeNode, community_id: community.id, stage: :draft, doc_id: doc.id)
+    node =
+      Repo.get_by!(DocsTreeNode,
+        community_id: community.id,
+        collection_id: community.docs_collection_id,
+        stage: :draft,
+        doc_id: doc.id
+      )
+
     {:ok, queue} = Queue.read(community)
 
     %{

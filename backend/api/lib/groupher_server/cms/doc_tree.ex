@@ -8,4 +8,7 @@ defmodule GroupherServer.CMS.DocTree do
   """
   @doc "Reads the currently visible published site navigation."
   defdelegate read_public(community), to: GroupherServer.CMS.DocTree.Query
+
+  @doc "按集合及逻辑节点定位公开 Page。"
+  defdelegate read_public_node(community, node_id), to: GroupherServer.CMS.DocTree.Query
 end

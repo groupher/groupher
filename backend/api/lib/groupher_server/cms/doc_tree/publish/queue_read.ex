@@ -24,9 +24,12 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRead do
 
   @doc "Reads the authorized complete queue without initializing an empty site."
   def read(%Community{} = community, %User{} = actor) do
+    collection_id = community.docs_collection_id
+
     Repo.transact(fn ->
       with {:ok, community} <-
              CMS.Gate.Access.Check.community(actor, :docs_queue_preview, community),
+           community = %{community | docs_collection_id: collection_id},
            {:ok, :acquired} <- SiteLock.acquire(community),
            {:ok, queue} <- Queue.read(community),
            {:ok, result} <- load(community, queue, actor) do
@@ -61,7 +64,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRead do
     changes =
       Repo.all(
         from(c in DocsQueueTreeChange,
-          where: c.queue_id == ^queue.id,
+          where: c.queue_id == ^queue.id and c.collection_id == ^queue.collection_id,
           order_by: c.node_id
         )
       )
@@ -77,6 +80,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRead do
 
   defp result(queue, rows, changes, status) do
     %{
+      queue_id: queue.id,
+      collection_id: queue.collection_id,
       revision: queue.queue_revision,
       articles: rows,
       tree_changes: changes,
@@ -102,7 +107,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRead do
     with true <-
            is_nil(approval) or
              (approval.sealed and approval.queue_id == queue.id and
-                approval.community_id == community.id),
+                approval.community_id == community.id and
+                approval.collection_id == community.docs_collection_id),
          {:ok, %{status: status, consistency_error: consistency_error?}} <-
            ApprovalStatus.derive(input, approval, [1], fn ->
              with {:ok, locked} <- Dequeue.load_locked(community, queue, ids),
