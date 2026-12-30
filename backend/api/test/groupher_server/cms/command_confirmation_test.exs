@@ -151,6 +151,7 @@ defmodule GroupherServer.Test.CMS.CommandConfirmationTest do
     value = %CreateWorkspaceNodeConfirmation{
       data: %{
         "community_id" => 1,
+        "collection_id" => Ecto.UUID.generate(),
         "node_id" => "node",
         "article_id" => nil,
         "working_copy_id" => nil,
