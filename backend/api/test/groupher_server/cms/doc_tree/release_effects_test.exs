@@ -1,3 +1,8 @@
+Code.require_file(
+  "../../../../priv/repo/migrations/20261229137000_scope_doc_release_receipts.exs",
+  __DIR__
+)
+
 defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
   use GroupherServer.TestMate, async: false
 
@@ -139,6 +144,7 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
              Repo.transact_result(fn -> Subs.ResourceEvents.handle(source, nil) end)
 
     match = Repo.get_by!(Subs.Model.Match, source_event_id: scan.id, recipient_id: reader.id)
+    verify_legacy_release_receipt(operation, source, match)
     assert match.member_id == member
     invalid = %{source | payload: Map.delete(source.payload, :private_boundary)}
 
@@ -231,6 +237,68 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
 
     refute new_id == display
     assert {:ok, _} = Messaging.inbox_detail(reader.id, to_string(new_id))
+  end
+
+  defp verify_legacy_release_receipt(operation, source, match) do
+    receipt = Repo.get_by!(CommandReceipt, operation_ref: operation)
+    original = receipt.confirmation
+    legacy = update_in(original, ["data"], &Map.delete(&1, "collection_id"))
+    release = Repo.get!(DocsRelease, source.payload.release_id)
+    assert original["data"]["collection_id"] == release.collection_id
+    assert receipt.command == "doc.release_queue"
+    assert receipt.resource_type == "community"
+    query = GroupherServer.Repo.Migrations.ScopeDocReleaseReceipts.backfill_query()
+
+    set_receipt = fn confirmation ->
+      Repo.update!(Ecto.Changeset.change(receipt, confirmation: confirmation))
+    end
+
+    verify = fn ->
+      Repo.transact_result(fn -> CMS.verify_doc_subscription_in_transaction(source) end)
+    end
+
+    set_receipt.(legacy)
+    assert {:error, :doc_subscription_unverified} = verify.()
+
+    assert {:error, :resource_unverified} =
+             Repo.transact_result(fn -> GroupherServer.Subs.DocRelease.read_proofs([match]) end)
+
+    for invalid <- [
+          put_in(legacy, ["data", "release_id"], -1),
+          put_in(legacy, ["data", "community_id"], -1),
+          put_in(legacy, ["data", "collection_id"], Ecto.UUID.generate())
+        ] do
+      set_receipt.(invalid)
+      Repo.update_all(query, [])
+      assert Repo.get!(CommandReceipt, receipt.id).confirmation == invalid
+      assert {:error, :doc_subscription_unverified} = verify.()
+    end
+
+    set_receipt.(legacy)
+
+    duplicate =
+      receipt
+      |> Map.from_struct()
+      |> Map.take(CommandReceipt.__schema__(:fields))
+      |> Map.drop([:id, :operation_ref, :inserted_at, :updated_at])
+      |> Map.merge(%{command_id: Ecto.UUID.generate(), confirmation: legacy})
+
+    other = Repo.insert!(CommandReceipt.changeset(%CommandReceipt{}, duplicate))
+    Repo.update_all(query, [])
+    assert Repo.get!(CommandReceipt, receipt.id).confirmation == legacy
+    assert {:error, :doc_subscription_unverified} = verify.()
+    Repo.delete!(other)
+
+    Repo.update_all(query, [])
+    assert Repo.get!(CommandReceipt, receipt.id).confirmation == original
+    assert {:ok, :current} = verify.()
+
+    assert {:ok, proofs} =
+             Repo.transact_result(fn -> GroupherServer.Subs.DocRelease.read_proofs([match]) end)
+
+    assert proofs[match.match_ref].access == :public
+    Repo.update_all(query, [])
+    assert Repo.get!(CommandReceipt, receipt.id).confirmation == original
   end
 
   test "两篇同时新增同一收件人，关系、凭据与事件按文章隔离且重放不重复" do
