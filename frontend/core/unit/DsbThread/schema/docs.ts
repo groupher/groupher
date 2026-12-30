@@ -178,24 +178,6 @@ export const beginDocsEdit = graphql(`
   }
 `)
 
-export const docsWorkingCopies = graphql(`
-  query DocsWorkingCopies($community: String!, $articleId: ID!) {
-    articleWorkingCopies(community: $community, articleId: $articleId) {
-      id
-      articleId
-      scopeType
-      revision
-      title
-      slug
-      digest
-      bodyJson
-      threadFields
-      insertedAt
-      updatedAt
-    }
-  }
-`)
-
 export const duplicateDocsWorkspaceNode = graphql(`
   mutation DuplicateDocsWorkspaceNode(
     $community: String!
@@ -860,7 +842,6 @@ export default {
   saveDocsQueueCopy,
   mergeDocsQueueCopy,
   docsWorkspaceTree,
-  docsWorkingCopies,
   docsEditor,
   beginDocsEdit,
   duplicateDocsWorkspaceNode,
