@@ -10,6 +10,7 @@ mutation StartDocImport($community: String!, $source: ImportSourceInput!, $comma
     plan
     errorCode
     retryable
+    retryGeneration
     actions
   }
 }

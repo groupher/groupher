@@ -10,6 +10,7 @@ query ImportJob($community: String!, $jobId: ID!) {
     plan
     errorCode
     retryable
+    retryGeneration
     actions
   }
 }

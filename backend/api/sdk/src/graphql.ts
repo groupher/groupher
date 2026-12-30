@@ -113,9 +113,28 @@ export type ImportTarget = {
 
 export type ImportDecision = {
   targetKey: string
-  contentKey: string
-  action: 'keepLocal' | 'useSource' | 'skip' | 'independentCopy' | 'share'
-}
+} & (
+  | {
+      contentKey: string
+      sourceCollectionKey?: never
+      nodeKey?: never
+      action:
+        | 'keepLocal'
+        | 'useSource'
+        | 'skip'
+        | 'independentCopy'
+        | 'share'
+        | 'confirmMapping'
+        | 'confirmMappingKeepLocal'
+        | 'confirmMappingUseSource'
+    }
+  | {
+      contentKey?: never
+      sourceCollectionKey: string
+      nodeKey: string
+      action: 'keepLocal' | 'useSource'
+    }
+)
 
 export type ImportJob = {
   jobId: string
@@ -128,6 +147,7 @@ export type ImportJob = {
   plan: JsonValue
   errorCode: string | null
   retryable: boolean
+  retryGeneration: string | null
   actions: string[]
 }
 

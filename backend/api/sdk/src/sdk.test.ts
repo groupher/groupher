@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest'
 
-import { createApiSdk, ApiSdkError, type GraphQLTransport } from './index.ts'
+import {
+  createApiSdk,
+  ApiSdkError,
+  type GraphQLTransport,
+  type ImportDecision,
+  type ImportJob,
+} from './index.ts'
 
 type CapturedCall = {
   url: string
@@ -58,7 +64,7 @@ describe('api sdk graphql calls', () => {
   })
 
   test('routes only the six user import operations and preserves the plan version', async () => {
-    const job = {
+    const job: ImportJob = {
       jobId: 'job-1',
       status: 'reviewing',
       planRevision: 5,
@@ -69,6 +75,7 @@ describe('api sdk graphql calls', () => {
       plan: null,
       errorCode: null,
       retryable: false,
+      retryGeneration: null,
       actions: ['selectTargets'],
     }
     const { calls, transport } = capture(() => Response.json({ data: { importJob: job } }))
@@ -98,7 +105,17 @@ describe('api sdk graphql calls', () => {
           newCollectionSpec: { name: 'Cloud', slug: 'cloud', requestKey: 'new-key' },
         },
       ],
-      decisions: [{ targetKey: 'desktop', contentKey: 'welcome', action: 'keepLocal' as const }],
+      decisions: [
+        { targetKey: 'desktop', contentKey: 'welcome', action: 'confirmMapping' },
+        { targetKey: 'desktop', contentKey: 'setup', action: 'confirmMappingKeepLocal' },
+        { targetKey: 'cloud', contentKey: 'intro', action: 'confirmMappingUseSource' },
+        {
+          targetKey: 'desktop',
+          sourceCollectionKey: 'manual',
+          nodeKey: 'guide',
+          action: 'useSource',
+        },
+      ] satisfies ImportDecision[],
     }
     const confirm = {
       ...identity,
@@ -133,6 +150,7 @@ describe('api sdk graphql calls', () => {
     ])
     for (const call of calls) {
       expect(call.authorization).toBe('Bearer user-token')
+      expect(call.body.query).toMatch(/\bretryGeneration\b/)
       expect(call.body.query).not.toMatch(
         /jobRef|previewRef|stageDocImport|applyDocImport|failDocImport/,
       )
