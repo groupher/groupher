@@ -98,3 +98,10 @@ CMS 门面与 Passport 命名遵循[命名规则](../../../docs/rules/naming.md)
 按[验证指南](../../../docs/infra/tooling/validation.md)选择检查并汇报结果。涉及高风险变更时，遵循其中对应的要求。
 
 验证本地权限时，记录本轮运行、用户别名和角色、目标资源，以及每个操作者执行的操作和结果。说明哪些会话已关闭，哪些测试数据或授权仍保留。任务包含清理测试数据时，先预览影响，再执行。报告中不得包含凭据或会话引用。
+
+## Agent 日常验证与只读查询
+
+- 先确认当前工作树和验证要求。已提供 `verify:affected`、`--testgraph` 和对应实现时，获授权的日常后端验证使用 `pnpm verify:affected --backend --testgraph`。只有原任务需要全量才使用 `pnpm verify:affected --backend --full --testgraph`。共享变更、历史基线或 Mix 清单失效可能自动扩大范围，不为采样额外执行验证。
+- 只查进度时先看本树 `.playwright/testgraph/<运行 ID>/result.json`。有 V3 计划时用 `node scripts/testgraph/read.mjs <verificationId> <attempt> summary`，按需将末项换为 `impact` 或 `diagnostics`。重试后重新取引用，运行目录名不能当作 verificationId。
+- 通过 Dev Hub MCP 查询时先用 `tools/list` 确认工具。`devhub_status` 查服务和活动验证，`devhub_impact` 查范围、优先原因与回退，`devhub_verification` 查进度、首败和时效，`devhub_diagnostics` 查断言预期和实际值。按需用游标或首败 errorId 展开。函数关系用 CodeGraph，业务数据用获授权的产品 MCP。
+- 查询不启动服务、不重算、不跑测试。Hub 离线时说明离线，改读本地收据。仅明确要求历史时传 `history: true`。过期、缺失或漂移时报告缺口，身份冲突或越权直接拒绝。采集完整、本轮预测匹配均不能授权 L3/L4 或减少必测项。未接入或观测异常时按[验证指南](../../../docs/infra/tooling/validation.md)恢复原生入口，保留原范围和失败。详见[观察收据与复核条件](../../../scripts/testgraph/README.md)。
