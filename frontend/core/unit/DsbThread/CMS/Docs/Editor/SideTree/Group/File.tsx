@@ -10,6 +10,7 @@ import {
   UNTITLED_TITLE_I18N_KEY,
 } from '../constant'
 import { needsPublishAttention } from '../helper'
+import PublicMirrorLabel from '../PublicMirrorLabel'
 import useSalon from '../salon/group/file'
 import type { TEditingTarget, TSideTreeNodeMenuAction, TSideTreePage } from '../spec'
 import ChildMenu from './ChildMenu'
@@ -103,6 +104,7 @@ const File: FC<TProps> = ({
             query={searchQuery}
             text={item.title || item.path || t(UNTITLED_TITLE_I18N_KEY)}
           />
+          <PublicMirrorLabel articleId={item.docId} />
         </div>
       )}
       {item.badge && <div className={s.badge}>{item.badge}</div>}

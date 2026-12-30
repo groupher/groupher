@@ -13,6 +13,7 @@ describe('workspace navigation', () => {
         title: 'Page',
         index: 1,
         hidden: false,
+        unlisted: true,
         published: false,
         docId: 'doc',
         workingCopyId: 'copy',
@@ -57,6 +58,8 @@ describe('workspace navigation', () => {
     ])
 
     expect(tab.groups[0].pages[1]).toMatchObject({
+      hidden: false,
+      unlisted: true,
       publishState: { published: false },
     })
   })

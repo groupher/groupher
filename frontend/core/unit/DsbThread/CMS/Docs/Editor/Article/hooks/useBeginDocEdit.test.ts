@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn(),
   reload: vi.fn(),
 }))
+vi.mock('../../collection', () => ({ default: () => 'collection-a' }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.request }))
 vi.mock('~/stores/community/hooks', () => ({ default: () => ({ slug: 'home' }) }))
 vi.mock('../../commands/hooks', () => ({ default: () => ({ reloadSideTree: mocks.reload }) }))

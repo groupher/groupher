@@ -8,6 +8,7 @@ import Tooltip from '~/ui/Tooltip'
 import { SIDE_TREE_GROUP_MENU_ACTION } from '../constant'
 import useSalon from '../salon/group/group_menu'
 import type { TSideTreeGroupMenuAction } from '../spec'
+import useMirrorLabels from '../useMirrorLabels'
 
 type TProps = {
   coveredByAncestor?: boolean
@@ -26,6 +27,7 @@ const GroupMenu: FC<TProps> = ({
 }) => {
   const s = useSalon({ active: open })
   const { t } = useTrans()
+  const mirror = useMirrorLabels()
   const coverActionTitle = t(
     inCover
       ? 'dsb.cms.docs.side_tree.menu.remove_from_cover'
@@ -70,6 +72,16 @@ const GroupMenu: FC<TProps> = ({
               text={t('dsb.cms.docs.side_tree.menu.new_page')}
               className={s.itemTitle}
             />
+          </button>
+          <button
+            type='button'
+            className={s.item}
+            onClick={() => onSelect(SIDE_TREE_GROUP_MENU_ACTION.MIRROR)}
+          >
+            <div className={s.iconBox}>
+              <Icon.Create className={s.itemIcon} />
+            </div>
+            <OverflowMarqueeText text={mirror.action} className={s.itemTitle} />
           </button>
           <button
             type='button'

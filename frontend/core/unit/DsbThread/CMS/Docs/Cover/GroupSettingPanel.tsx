@@ -18,6 +18,7 @@ type TProps = {
   section: TDocCoverCard
   layout: TDocCoverLayout
   community: string
+  collectionId: string
   onDone: (section: TDocCoverCard) => void
 }
 
@@ -40,7 +41,7 @@ const normalizeAppearance = (
 
 const comparableAppearance = (value: TDocCoverCardAppearance): TDocCoverCardAppearance => value
 
-const GroupSettingPanel: FC<TProps> = ({ section, layout, community, onDone }) => {
+const GroupSettingPanel: FC<TProps> = ({ section, layout, community, collectionId, onDone }) => {
   const { cn, bg, br, fg } = useTwBelt()
   const { t } = useTrans()
   const capabilities = useMemo(() => getCapabilities(layout), [layout])
@@ -83,6 +84,7 @@ const GroupSettingPanel: FC<TProps> = ({ section, layout, community, onDone }) =
         request: (variables) => browserGraphQLRequest(S.updateDocCoverCardAppearance, variables),
         variables: {
           community,
+          collectionId,
           id: section.id,
           appearance,
         },

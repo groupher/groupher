@@ -11,9 +11,12 @@ import PinnedDocAppearancePanel from './PinnedDocAppearancePanel'
 import PinnedDocsDrawer from './PinnedDocsDrawer'
 import useLogic from './useLogic'
 
-const Cover: FC = () => {
+const Cover: FC<{ collectionId: string; collectionSlug: string }> = ({
+  collectionId,
+  collectionSlug,
+}) => {
   const { community, layout, data, docs, pinDoc, unpinDoc, reorderPinnedDocs, updateAppearance } =
-    useLogic()
+    useLogic(collectionId, collectionSlug)
   const [editingGroup, setEditingGroup] = useState<TDocCoverCard | null>(null)
   const [editingPinnedDoc, setEditingPinnedDoc] = useState<TDocCoverPinnedDoc | null>(null)
   const [addDrawerVisible, setAddDrawerVisible] = useState(false)
@@ -78,6 +81,7 @@ const Cover: FC = () => {
             section={editingGroup}
             layout={layout}
             community={community}
+            collectionId={collectionId}
             onDone={setEditingGroup}
           />
         )}

@@ -32,6 +32,7 @@ export const SIDE_TREE_GROUP_MENU_ACTION = {
   GROUP: SIDE_TREE_NODE_TYPE.GROUP,
   PAGE: SIDE_TREE_NODE_TYPE.PAGE,
   LINK: SIDE_TREE_NODE_TYPE.LINK,
+  MIRROR: 'mirror',
   ADD_TO_COVER: 'add_to_cover',
   REMOVE_FROM_COVER: 'remove_from_cover',
   RENAME: 'rename',

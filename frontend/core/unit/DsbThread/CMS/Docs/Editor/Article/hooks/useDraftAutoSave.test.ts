@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   isCmdIntentRetryable: vi.fn(() => true),
 }))
 
+vi.mock('../../collection', () => ({ default: () => 'collection-a' }))
 vi.mock('~/lib/artimentPublisher', () => ({
   saveDocWorkingCopy: mocks.saveDocWorkingCopy,
 }))
@@ -152,8 +153,13 @@ describe('useDraftAutoSave', () => {
       commandId: 'cmd-a',
       accountScope: 'user:test',
       operation: 'doc.save_working_copy',
-      targetKey: 'community:home:doc-a:copy-a',
-      target: { community: 'home', articleId: 'doc-a', workingCopyId: 'copy-a' },
+      targetKey: 'community:home:collection-a:doc-a:copy-a',
+      target: {
+        community: 'home',
+        collectionId: 'collection-a',
+        articleId: 'doc-a',
+        workingCopyId: 'copy-a',
+      },
       input: { value: null, slug: 'guide', subtitle: '', title: 'Guide', revision: 3 },
       schemaVersion: 1,
       status: 'pending',
@@ -181,7 +187,7 @@ describe('useDraftAutoSave', () => {
     const createdWith = mocks.createCmdIntent.mock.calls[0][0]
     const commandId = createdWith.commandId
     expect(createdWith.operation).toBe('doc.save_working_copy')
-    expect(createdWith.targetKey).toBe('community:home:doc-a:copy-a')
+    expect(createdWith.targetKey).toBe('community:home:collection-a:doc-a:copy-a')
     expect(mocks.sendCmdIntent).toHaveBeenCalledOnce()
     expect(mocks.sendCmdIntent).toHaveBeenCalledWith(commandId, 'user:test', expect.any(Function))
     expect(mocks.saveDocWorkingCopy).toHaveBeenCalledWith(expect.objectContaining({ commandId }))
@@ -192,8 +198,13 @@ describe('useDraftAutoSave', () => {
       commandId: 'recovered-cmd',
       accountScope: 'user:test',
       operation: 'doc.save_working_copy',
-      targetKey: 'community:home:doc-a:copy-a',
-      target: { community: 'home', articleId: 'doc-a', workingCopyId: 'copy-a' },
+      targetKey: 'community:home:collection-a:doc-a:copy-a',
+      target: {
+        community: 'home',
+        collectionId: 'collection-a',
+        articleId: 'doc-a',
+        workingCopyId: 'copy-a',
+      },
       input: {
         value: [{ type: 'p', children: [{ text: 'Draft' }] }],
         slug: 'guide',

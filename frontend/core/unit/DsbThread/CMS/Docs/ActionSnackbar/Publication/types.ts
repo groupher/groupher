@@ -1,4 +1,5 @@
 export type Versions = {
+  collection_id: string
   public_release_id: number | null
   queue_revision: number
   public_presentation_revision: number

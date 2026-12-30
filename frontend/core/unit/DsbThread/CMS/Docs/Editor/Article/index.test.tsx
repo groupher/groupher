@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
       editorDocId: activePage?.docId ?? '',
       error: null,
       localDraftHistory: {
+        restoreCount: 0,
         availability: { available: true },
         inspection: { status: 'none' },
         recoveryPoints: [],
@@ -64,6 +65,9 @@ vi.mock('./Title', () => ({
   default: ({ docId }) => <div data-testid={`article-${docId}`} />,
 }))
 vi.mock('./Title/Subtitle', () => ({ default: () => <div>subtitle</div> }))
+vi.mock('./PublicMirrorNotice', () => ({
+  default: ({ articleId }) => <div data-testid={`mirror-${articleId}`} />,
+}))
 vi.mock('./TitleActions', () => ({ default: () => <div>title-actions</div> }))
 vi.mock('./WorkspaceActions', () => ({
   default: () => <div>workspace-actions</div>,
@@ -109,13 +113,44 @@ describe('Docs Article', () => {
     const view = render(<Article sideTree={createController('page-a')} />)
 
     expect(screen.getByTestId('article-doc-a')).toBeInTheDocument()
-    expect(screen.getByTestId('body-doc-a')).toBeInTheDocument()
+    expect(screen.getByTestId('body-doc-a:0')).toBeInTheDocument()
+    expect(screen.getByTestId('mirror-doc-a')).toBeInTheDocument()
 
     view.rerender(<Article sideTree={createController('page-b')} />)
 
     expect(screen.queryByTestId('article-doc-a')).not.toBeInTheDocument()
     expect(screen.getByTestId('article-doc-b')).toBeInTheDocument()
-    expect(screen.getByTestId('body-doc-b')).toBeInTheDocument()
+    expect(screen.getByTestId('body-doc-b:0')).toBeInTheDocument()
+    expect(screen.queryByTestId('mirror-doc-a')).not.toBeInTheDocument()
+    expect(screen.getByTestId('mirror-doc-b')).toBeInTheDocument()
+  })
+
+  it('changes the editor key only when explicitly restoring content within a document', () => {
+    const controller = createController('page-a')
+    const state = mocks.useLogic(controller)
+    const view = render(<Article sideTree={controller} />)
+    mocks.useLogic.mockReturnValueOnce({ ...state, title: 'Edited' })
+    view.rerender(<Article sideTree={controller} />)
+    expect(screen.getByTestId('body-doc-a:0')).toBeInTheDocument()
+
+    mocks.useLogic.mockReturnValueOnce({
+      ...state,
+      localDraftHistory: { ...state.localDraftHistory, restoreCount: 1 },
+    })
+    view.rerender(<Article sideTree={controller} />)
+    expect(screen.getByTestId('body-doc-a:1')).toBeInTheDocument()
+  })
+
+  it('does not request impact for a read-only or still loading article', () => {
+    const controller = createController('page-a')
+    const state = mocks.useLogic(controller)
+    mocks.useLogic.mockReturnValueOnce({ ...state, editable: false })
+    const view = render(<Article sideTree={controller} />)
+    expect(screen.queryByTestId('mirror-doc-a')).not.toBeInTheDocument()
+
+    mocks.useLogic.mockReturnValueOnce({ ...state, loading: true })
+    view.rerender(<Article sideTree={controller} />)
+    expect(screen.queryByTestId('mirror-doc-a')).not.toBeInTheDocument()
   })
 
   it('renders workspace actions when no document is active', () => {

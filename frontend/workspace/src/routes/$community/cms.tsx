@@ -75,7 +75,7 @@ function CMSCoversPage() {
               },
               {
                 title: t('dsb.workspace.import_export'),
-                desc: t('dsb.workspace.import_export_unavailable'),
+                desc: t('dsb.doc.export.desc'),
                 seg: 'import-export',
                 Icon: Icon.Article,
               },

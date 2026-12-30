@@ -7,6 +7,7 @@ import useEvent from '~/hooks/useEvent'
 import useCommunity from '~/stores/community/hooks'
 import S from '~/unit/DsbThread/schema/docs'
 
+import useCollectionId from '../../collection'
 import { useDocsEditorStore } from '../../store/hooks'
 import { composePublicSnapshotSession, composeWorkingCopySession } from '../helper'
 import type { TDocEditorSource } from '../spec'
@@ -24,6 +25,7 @@ export default function useDraftLoader(draftState: TDraftEditorState): void {
     setLoading,
   } = draftState
   const { slug: community } = useCommunity()
+  const collectionId = useCollectionId()
   const { revisionReloadKey } = useDocsEditorStore()
   const loadIdRef = useRef(0)
   const handledReloadKeyRef = useRef(revisionReloadKey)
@@ -55,7 +57,7 @@ export default function useDraftLoader(draftState: TDraftEditorState): void {
 
     browserGraphQLRequest<{ docsEditor: TDocEditorSource }>(
       S.docsEditor,
-      { community, articleId: activePage.docId },
+      { community, collectionId, articleId: activePage.docId },
       { signal: abortController.signal },
     )
       .then((data) => {
@@ -87,6 +89,7 @@ export default function useDraftLoader(draftState: TDraftEditorState): void {
     activePage?.id,
     applyLoaded,
     community,
+    collectionId,
     loadStatus.loadedDocId,
     resetDraft,
     revisionReloadKey,

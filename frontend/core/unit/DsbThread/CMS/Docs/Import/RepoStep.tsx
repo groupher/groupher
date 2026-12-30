@@ -9,19 +9,24 @@ import { MARKDOWN_PLATFORMS } from '~/unit/DsbThread/CMS/Docs/markdown_platforms
 import useSalon from './salon/repo_step'
 
 type TProps = {
-  analyze: () => Promise<void>
+  analyze: () => void
+  busy: boolean
+  branch: string
+  setBranch: (value: string) => void
+  contentRoot: string
+  setContentRoot: (value: string) => void
   error: string
   repoUrl: string
   setRepoUrl: (value: string) => void
 }
 
-/** Collects the public GitHub repository URL and starts Preview analysis. */
+/** Collects the public GitHub repository URL and starts Job analysis. */
 export default function RepoStep(props: TProps) {
   const s = useSalon()
   const { t } = useTrans()
   const submit = (event: FormEvent): void => {
     event.preventDefault()
-    void props.analyze()
+    props.analyze()
   }
 
   return (
@@ -43,13 +48,35 @@ export default function RepoStep(props: TProps) {
         type='url'
         value={props.repoUrl}
       />
+      <label className={s.label} htmlFor='bulk-import-branch'>
+        {t('dsb.doc.bulk_import.job.branch')}
+      </label>
+      <Input
+        className={s.input}
+        id='bulk-import-branch'
+        onChange={(event) => props.setBranch(event.target.value)}
+        required
+        value={props.branch}
+      />
+      <label className={s.label} htmlFor='bulk-import-root'>
+        {t('dsb.doc.bulk_import.info.content_root')}
+      </label>
+      <Input
+        className={s.input}
+        id='bulk-import-root'
+        onChange={(event) => props.setContentRoot(event.target.value)}
+        required
+        value={props.contentRoot}
+      />
       {props.error && <p className={s.error}>{props.error}</p>}
       <footer className={s.footer}>
         <div className={s.platforms}>
           <span className={s.platformsTitle}>{t('dsb.doc.bulk_import.repository.platforms')}</span>
           <LogoList items={MARKDOWN_PLATFORMS} top={1} />
         </div>
-        <Button type='submit'>{t('dsb.doc.bulk_import.repository.analyze')}</Button>
+        <Button type='submit' disabled={props.busy} loading={props.busy}>
+          {t('dsb.doc.bulk_import.repository.analyze')}
+        </Button>
       </footer>
     </form>
   )

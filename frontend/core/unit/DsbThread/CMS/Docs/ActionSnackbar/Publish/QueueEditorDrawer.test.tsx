@@ -92,7 +92,14 @@ describe('QueueEditorDrawer', () => {
   })
 
   const open = () =>
-    render(<QueueEditorDrawer articleId='doc' onClose={mocks.close} onSaved={mocks.saved} />)
+    render(
+      <QueueEditorDrawer
+        collectionId='collection-a'
+        articleId='doc'
+        onClose={mocks.close}
+        onSaved={mocks.saved}
+      />,
+    )
 
   it('edits the queued copy with both checked revisions', async () => {
     open()
@@ -104,6 +111,7 @@ describe('QueueEditorDrawer', () => {
       expect(mocks.save).toHaveBeenCalledWith(
         expect.objectContaining({
           articleId: 'doc',
+          collectionId: 'collection-a',
           title: 'New queue title',
           revision: 2,
           queueRevision: 5,
@@ -139,7 +147,7 @@ describe('QueueEditorDrawer', () => {
     await waitFor(() => expect(mocks.sendCmdIntent).toHaveBeenCalledOnce())
     const createdWith = mocks.createCmdIntent.mock.calls[0][0] as Record<string, unknown>
     expect(createdWith.operation).toBe('doc.save_queue_copy')
-    expect(createdWith.targetKey).toBe('community:home:doc')
+    expect(createdWith.targetKey).toBe('community:home:collection-a:doc')
     expect(mocks.sendCmdIntent).toHaveBeenCalledWith(
       createdWith.commandId,
       'actor:editor',
@@ -580,7 +588,12 @@ describe('QueueEditorDrawer', () => {
     fireEvent.click(screen.getByText('dsb.doc.queue.editor_save'))
     await waitFor(() => expect(mocks.read).toHaveBeenCalledTimes(2))
     view.rerender(
-      <QueueEditorDrawer articleId='other' onClose={mocks.close} onSaved={mocks.saved} />,
+      <QueueEditorDrawer
+        collectionId='collection-a'
+        articleId='other'
+        onClose={mocks.close}
+        onSaved={mocks.saved}
+      />,
     )
     await waitFor(() =>
       expect(screen.getByLabelText('dsb.doc.queue.editor_title_field')).toHaveValue('Queued'),

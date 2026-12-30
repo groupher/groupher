@@ -26,6 +26,7 @@ import type { TDraftEditorState } from './useDraftEditorState'
 const WORKING_COPY_DELAY = 3_000
 
 export type TLocalDraftHistoryController = {
+  restoreCount: number
   availability: TLocalDraftAvailability
   inspection: TLocalDraftInspection
   recoveryPoints: TLocalDraftRecoveryPoint[]
@@ -47,6 +48,7 @@ export default function useLocalDraftHistory(
   const writerSessionId = useRef(
     typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`,
   )
+  const [restoreCount, setRestoreCount] = useState(0)
   const [inspection, setInspection] = useState<TLocalDraftInspection>(emptyInspection)
   const [recoveryPoints, setRecoveryPoints] = useState<TLocalDraftRecoveryPoint[]>([])
   const [availability, setAvailability] = useState<TLocalDraftAvailability>(() =>
@@ -68,7 +70,7 @@ export default function useLocalDraftHistory(
     if (!identity) return null
     return {
       ...identity,
-      base: draftState.savedDraft.base,
+      base: { ...draftState.savedDraft.base },
       payload: toDocLocalDraftPayload(draftState),
       writerSessionId: writerSessionId.current,
     }
@@ -80,6 +82,8 @@ export default function useLocalDraftHistory(
       draftState.editSubtitle(String(payload.fields?.subtitle || ''))
       draftState.setDraftSlug(payload.slug || '')
       draftState.editBodyValue(payload.body as TRichEditorValue)
+      // RichEditor 只在挂载时读取默认正文，显式恢复时重新初始化。
+      setRestoreCount((count) => count + 1)
       setInspection(emptyInspection)
     },
     [draftState],
@@ -87,6 +91,11 @@ export default function useLocalDraftHistory(
 
   useEffect(() => {
     if (!identity || draftState.loadStatus.loading || !draftState.loadStatus.loadedDocId) return
+    // 保存后由下方的写入或清理流程处理副本，避免把旧基线误判为冲突。
+    if (draftState.saveStatus.lastSavedAt !== null) {
+      setInspection(emptyInspection)
+      return
+    }
     let cancelled = false
     void Promise.all([
       repository.inspectWorkingCopy(identity, draftState.savedDraft.base),
@@ -109,6 +118,7 @@ export default function useLocalDraftHistory(
     draftState.loadStatus.loadedDocId,
     draftState.loadStatus.loading,
     draftState.savedDraft.base,
+    draftState.saveStatus.lastSavedAt,
     identity,
     repository,
   ])
@@ -189,6 +199,7 @@ export default function useLocalDraftHistory(
   }, [identity, repository])
 
   return {
+    restoreCount,
     availability,
     inspection,
     recoveryPoints,

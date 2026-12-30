@@ -17,6 +17,7 @@ import useCommunity from '~/stores/community/hooks'
 import { toast } from '~/ui/Toaster'
 import S from '~/unit/DsbThread/schema/docs'
 
+import useCollectionId from '../../collection'
 import useDocsEditorCommands from '../../commands/hooks'
 import { reloadDocsPublishQueue } from '../../helper'
 import type { TSideTreeChild } from '../../SideTree/spec'
@@ -45,6 +46,7 @@ export default function useDraftAutoSave(
   { patchSideTreeChild }: TParams,
 ) {
   const { slug: community } = useCommunity()
+  const collectionId = useCollectionId()
   const { accountScope } = useAccount()
   const { registerSaveDocDraft } = useDocsEditorCommands()
   const failedAutoSaveDraftRef = useRef<TDraftEditorState['draft'] | null>(null)
@@ -140,8 +142,8 @@ export default function useDraftAutoSave(
           const intent = await createCmdIntent({
             accountScope,
             operation: DOC_SAVE_WORKING_COPY_OPERATION,
-            targetKey: `community:${community}:${input.id}:${workingCopyId}`,
-            target: { community, articleId: input.id, workingCopyId },
+            targetKey: `community:${community}:${collectionId}:${input.id}:${workingCopyId}`,
+            target: { community, collectionId, articleId: input.id, workingCopyId },
             input: {
               value: input.value,
               slug: input.slug,
@@ -310,6 +312,7 @@ export default function useDraftAutoSave(
     workingCopyId,
     applySaved,
     community,
+    collectionId,
     draft,
     editable,
     invalid,
@@ -336,7 +339,7 @@ export default function useDraftAutoSave(
     let cancelled = false
     void recoverAccountIntents(accountScope).then((intents) => {
       if (cancelled || pendingSaveRef.current) return
-      const targetKey = `community:${community}:${activePage.docId}:${workingCopyId}`
+      const targetKey = `community:${community}:${collectionId}:${activePage.docId}:${workingCopyId}`
       const intent = intents.find(
         (item) =>
           item.operation === DOC_SAVE_WORKING_COPY_OPERATION &&
@@ -384,7 +387,7 @@ export default function useDraftAutoSave(
     return () => {
       cancelled = true
     }
-  }, [accountScope, activePage?.docId, community, workingCopyId])
+  }, [accountScope, activePage?.docId, community, collectionId, workingCopyId])
 
   useEffect(() => {
     if (!dirty || !editable || invalid || loadStatus.loading || saveStatus.saving) return

@@ -2,46 +2,37 @@ import { graphql } from '~/graphql/authoring'
 
 export const ImportJobFields = graphql(`
   fragment ImportJobFields on ImportJob {
-    id
+    jobId
     status
+    planRevision
+    expiresAt
     progress
-    process {
-      state
-      stage
-      progress {
-        completed
-        total
-        unit
-      }
-      recentBatch {
-        ref
-        label
-        state
-      }
-      updatedAt
-    }
+    targets
+    sourceCollections
+    plan
     errorCode
-    errorMessage
-    failedItems
-    skipped
-    firstImportedDocId
-    sourceInfo {
-      repo
-      repoUrl
-      branch
-      commit
-      framework
-      contentRoot
-      configPaths
+    retryGeneration
+    retryable
+    actions
+  }
+`)
+
+export const DocImportComparisonFields = graphql(`
+  fragment DocImportComparisonFields on DocImportComparison {
+    base {
+      status
+      truncated
+      value
     }
-    counts {
-      tabs
-      groups
-      pages
-      links
-      assets
+    source {
+      status
+      truncated
+      value
     }
-    tree
-    badSmells
+    local {
+      status
+      truncated
+      value
+    }
   }
 `)

@@ -3,11 +3,13 @@ import { useEffect, useState, type FC } from 'react'
 import { browserGraphQLRequest } from '~/graphql/client'
 import useTrans from '~/hooks/useTrans'
 
+import useCollectionId from '../../Editor/collection'
 import useSalon from './salon'
 import { notices } from './schema'
 
 const Notices: FC<{ community: string }> = ({ community }) => {
   const { t } = useTrans()
+  const collectionId = useCollectionId()
   const s = useSalon()
   const [items, setItems] = useState<{ event_id: string; status: string; inserted_at: string }[]>(
     [],
@@ -17,6 +19,7 @@ const Notices: FC<{ community: string }> = ({ community }) => {
     const load = () =>
       browserGraphQLRequest<{ docsPublicationNotices: { items: typeof items } }>(notices, {
         community,
+        collectionId,
       })
         .then((result) => {
           if (active) setItems(result.docsPublicationNotices.items)
@@ -30,7 +33,7 @@ const Notices: FC<{ community: string }> = ({ community }) => {
       active = false
       window.clearInterval(timer)
     }
-  }, [community])
+  }, [community, collectionId])
   return (
     <ul className={s.tree} aria-label={t('dsb.doc.publication.notices')}>
       {items.map((item) => (

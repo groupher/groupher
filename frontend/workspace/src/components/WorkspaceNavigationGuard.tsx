@@ -21,13 +21,19 @@ export default function WorkspaceNavigationGuard() {
     enableBeforeUnload: hasWorkspacePendingEdits,
     shouldBlockFn: async ({ current, next, action }) => {
       const samePage =
-        current.pathname === next.pathname && current.search.mode === next.search.mode
+        current.pathname === next.pathname &&
+        current.search.mode === next.search.mode &&
+        current.search.collection === next.search.collection
       // Editor-owned replacements already check the document switch; history and links still protect drafts.
       const docChanged =
         current.pathname.endsWith('/doc/editor') &&
         current.search.docId !== next.search.docId &&
         action !== 'REPLACE'
-      if (samePage && !docChanged) return false
+      const jobChanged =
+        current.pathname.endsWith('/doc/import') &&
+        current.search.job !== undefined &&
+        current.search.job !== next.search.job
+      if (samePage && !docChanged && !jobChanged) return false
       return !(await runBeforeDashboardBack(() => {
         // oxlint-disable-next-line no-alert -- One confirmation for all active editor drafts.
         return window.confirm(t('dsb.workspace.unsaved_confirm'))

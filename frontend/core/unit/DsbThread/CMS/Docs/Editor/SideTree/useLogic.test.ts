@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 
+vi.mock('../collection', () => ({ default: () => 'collection-a' }))
 vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:owner' }) }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.mutate }))
 vi.mock('~/query/mutation/optimistic/execute', () => ({
@@ -213,6 +214,7 @@ describe('Docs workspace tree', () => {
         S.createDocsWorkspaceNode,
         expect.objectContaining({
           community: 'home',
+          collectionId: 'collection-a',
           treeRevision: 1,
           input: expect.objectContaining({ type: type.toUpperCase() }),
         }),

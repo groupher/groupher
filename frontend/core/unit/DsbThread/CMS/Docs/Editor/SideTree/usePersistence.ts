@@ -8,6 +8,7 @@ import useCommunity from '~/stores/community/hooks'
 import { toast } from '~/ui/Toaster'
 import S from '~/unit/DsbThread/schema/docs'
 
+import useCollectionId from '../collection'
 import { reloadDocsPublishQueue } from '../helper'
 import { formatMutationError } from './helper'
 import type { TDocTreeMutationData, TDocTreeState } from './spec'
@@ -26,6 +27,7 @@ type TParams = {
 /** Exposes side tree persistence state and actions through the shared React hook boundary. */
 export default function useSideTreePersistence({ revisionRef, setCoverWarning, reload }: TParams) {
   const { slug: community } = useCommunity()
+  const collectionId = useCollectionId()
 
   const persistCoverAction = useCallback(
     async (
@@ -36,7 +38,10 @@ export default function useSideTreePersistence({ revisionRef, setCoverWarning, r
         type TCoverVariables = Record<string, unknown> & { commandId: string }
         await executeCommand<TCoverVariables, unknown>({
           request: (transportVariables) => browserGraphQLRequest(schema, transportVariables),
-          variables: { community, ...variables } as Omit<TCoverVariables, 'commandId'>,
+          variables: { ...variables, community, collectionId } as Omit<
+            TCoverVariables,
+            'commandId'
+          >,
         })
         reload()
         return true
@@ -47,7 +52,7 @@ export default function useSideTreePersistence({ revisionRef, setCoverWarning, r
         return false
       }
     },
-    [community, reload, setCoverWarning],
+    [community, collectionId, reload, setCoverWarning],
   )
 
   const persistWorkspaceUpdate = useCallback(
@@ -62,7 +67,7 @@ export default function useSideTreePersistence({ revisionRef, setCoverWarning, r
             browserGraphQLRequest<{
               updateDocsWorkspaceNode?: { treeRevision: number } | null
             }>(S.updateDocsWorkspaceNode, variables),
-          variables: { community, treeRevision: revisionRef.current, nodeId, patch },
+          variables: { community, collectionId, treeRevision: revisionRef.current, nodeId, patch },
         })
         if (!data?.updateDocsWorkspaceNode) throw new Error('Directory update failed')
         revisionRef.current = data.updateDocsWorkspaceNode.treeRevision
@@ -73,7 +78,7 @@ export default function useSideTreePersistence({ revisionRef, setCoverWarning, r
         reload()
       }
     },
-    [community, reload, revisionRef],
+    [community, collectionId, reload, revisionRef],
   )
 
   const persistWorkspaceMove = useCallback(
@@ -90,6 +95,7 @@ export default function useSideTreePersistence({ revisionRef, setCoverWarning, r
             }>(S.moveDocsWorkspaceNode, variables),
           variables: {
             community,
+            collectionId,
             treeRevision: revisionRef.current,
             nodeId,
             parentNodeId,
@@ -105,7 +111,7 @@ export default function useSideTreePersistence({ revisionRef, setCoverWarning, r
         reload()
       }
     },
-    [community, reload, revisionRef],
+    [community, collectionId, reload, revisionRef],
   )
 
   return {

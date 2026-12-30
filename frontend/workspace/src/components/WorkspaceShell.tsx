@@ -1,9 +1,10 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 
 import { GlobalProvider } from '~/app/providers'
 import METRIC from '~/const/metric'
+import useTrans from '~/hooks/useTrans'
 import { Q } from '~/query'
 import useAccount from '~/stores/account/hooks'
 import DsbShellProvider from '~/stores/dsbShell/provider'
@@ -29,6 +30,11 @@ type TProps = {
 
 export default function WorkspaceShell({ children, data }: TProps) {
   const { accountScope } = useAccount()
+  const { t } = useTrans()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const importing = useLocation({
+    select: (location) => location.pathname.replace(/\/$/, '').endsWith('/doc/import'),
+  })
   const monitoring = useLocation({
     select: (location) => location.pathname.split('/')[2] === 'monitoring',
   })
@@ -54,14 +60,32 @@ export default function WorkspaceShell({ children, data }: TProps) {
             className={
               monitoring
                 ? 'relative w-full px-4 transition-all duration-150 ease-out lg:pr-16 lg:pl-20 xl:pr-20'
-                : 'container-workspace relative w-full transition-all duration-150 ease-out'
+                : importing
+                  ? 'md:container-workspace relative w-full min-w-0 px-4'
+                  : 'container-workspace relative w-full transition-all duration-150 ease-out'
             }
           >
-            <CommunityDigest monitoring={monitoring} />
+            <CommunityDigest monitoring={monitoring} compactImport={importing} />
 
-            <div className='row mt-7 min-h-screen w-full'>
+            {importing && (
+              <button
+                type='button'
+                className='mt-3 py-2 text-sm md:hidden'
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((open) => !open)}
+              >
+                {t('dsb.workspace.navigation')}
+              </button>
+            )}
+            <div
+              className={
+                importing
+                  ? 'column mt-3 min-h-screen w-full min-w-0 md:mt-7 md:flex-row'
+                  : 'row mt-7 min-h-screen w-full'
+              }
+            >
               <div
-                className={`${monitoring ? 'hidden lg:block ' : ''}shrink-0 self-stretch overflow-visible transition-all duration-150 ease-out`}
+                className={`${monitoring ? 'hidden lg:block ' : importing && !menuOpen ? 'hidden md:block ' : ''}shrink-0 self-stretch overflow-visible transition-all duration-150 ease-out`}
               >
                 <SideMenu
                   platformEntry={

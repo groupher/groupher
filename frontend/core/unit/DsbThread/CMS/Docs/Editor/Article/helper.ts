@@ -164,9 +164,13 @@ export const isDraftDirty = (draft: TEditorDraft, savedDraft: TSavedDraft): bool
   )
 }
 
+/** 从当前草稿已序列化的正文生成可写入 IndexedDB 的快照，避免持久化响应式代理。 */
+export const draftBodySnapshot = (draft: TEditorDraft): TRichEditorValue =>
+  JSON.parse(draft.bodyJson)
+
 /** Runs the compose draft save input operation at the frontend shared boundary. */
 export const composeDraftSaveInput = (draft: TEditorDraft, slug: string) => ({
-  value: draft.bodyValue,
+  value: draftBodySnapshot(draft),
   id: draft.docId,
   slug,
   subtitle: draft.subtitle.trim(),

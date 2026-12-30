@@ -11,6 +11,7 @@ import useCommunity from '~/stores/community/hooks'
 import { toast } from '~/ui/Toaster'
 import S from '~/unit/DsbThread/schema/docs'
 
+import useCollectionId from '../Editor/collection'
 import useDocsEditor from '../Editor/store/hooks'
 import useSalon from './Publish/salon/action_group'
 
@@ -19,6 +20,7 @@ const PostPublishConflict: FC = () => {
   const { t } = useTrans()
   const s = useSalon()
   const { slug: community } = useCommunity()
+  const collectionId = useCollectionId()
   const { accountScope } = useAccount()
   const { docDraftInfo, publishView, reloadDocDraft, reloadSideTree, revisionReloadKey } =
     useDocsEditor()
@@ -36,7 +38,11 @@ const PostPublishConflict: FC = () => {
         workingCopyId: string
         defaultRevision: number
       } | null
-    }>(S.docsPostPublishConflict, { community, articleId: docDraftInfo.id }, { accountScope }),
+    }>(
+      S.docsPostPublishConflict,
+      { community, collectionId, articleId: docDraftInfo.id },
+      { accountScope },
+    ),
     enabled: !!accountScope && !!docDraftInfo.id,
   })
   const conflict = query.data?.docsPostPublishConflict
@@ -64,6 +70,7 @@ const PostPublishConflict: FC = () => {
         request: (variables) => browserGraphQLRequest(S.resolveDocsPostPublish, variables),
         variables: {
           community,
+          collectionId,
           articleId: docDraftInfo.id,
           workingCopyId: conflict.workingCopyId,
           defaultRevision: conflict.defaultRevision,

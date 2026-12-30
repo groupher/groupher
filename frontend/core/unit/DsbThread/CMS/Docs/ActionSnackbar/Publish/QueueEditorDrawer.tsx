@@ -29,6 +29,7 @@ import ConfirmDeleteModal from '../../Editor/SideTree/ConfirmDeleteModal'
 import useSalon from './salon/queue_editor'
 
 type TProps = {
+  collectionId: string
   articleId: string
   onClose: () => void
   onSaved: () => void
@@ -41,7 +42,7 @@ const DOC_SAVE_QUEUE_COPY_OPERATION = 'doc.save_queue_copy'
 const CMD_INTENT_STORAGE_UNAVAILABLE =
   'Local save failed: this queue copy could not be recorded, so the server was not contacted. Your edits are preserved.'
 
-const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
+const QueueEditorDrawer: FC<TProps> = ({ collectionId, articleId, onClose, onSaved }) => {
   const s = useSalon()
   const { t } = useTrans()
   const { accountScope } = useAccount()
@@ -99,6 +100,7 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
       } | null
     }>(queueMemberEditor, {
       community,
+      collectionId,
       articleId,
     })
       .then((data) => {
@@ -125,14 +127,14 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
     return () => {
       cancelled = true
     }
-  }, [accountScope, articleId, community])
+  }, [accountScope, articleId, community, collectionId])
 
   useEffect(() => {
     if (!accountScope || !draft || expectedQueueRevision === null || workRevision === null) return
     let cancelled = false
     void recoverAccountIntents(accountScope).then((intents) => {
       if (cancelled || pendingSaveRef.current) return
-      const targetKey = `community:${community}:${articleId}`
+      const targetKey = `community:${community}:${collectionId}:${articleId}`
       const intent = intents.find(
         (item) =>
           item.operation === DOC_SAVE_QUEUE_COPY_OPERATION &&
@@ -148,7 +150,7 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
         revision: number
         queueRevision: number
       }
-      const target = intent.target as { community: string; articleId: string }
+      const target = intent.target as { community: string; collectionId: string; articleId: string }
       const started: TDraft = {
         title: input.title,
         subtitle: input.subtitle,
@@ -164,6 +166,7 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
         variables: {
           value: input.value,
           community: target.community,
+          collectionId: target.collectionId,
           articleId: target.articleId,
           title: input.title,
           subtitle: input.subtitle,
@@ -178,7 +181,7 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
     return () => {
       cancelled = true
     }
-  }, [accountScope, articleId, community, draft, expectedQueueRevision, workRevision])
+  }, [accountScope, articleId, community, collectionId, draft, expectedQueueRevision, workRevision])
 
   const requestClose = (): void => {
     if (saving) return
@@ -193,7 +196,7 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
     try {
       const data = await browserGraphQLRequest<{
         docsQueueMember: { queueRevision: number; workingCopy: TDocWorkingCopy } | null
-      }>(queueMemberEditor, { community, articleId })
+      }>(queueMemberEditor, { community, collectionId, articleId })
       if (generation !== generationRef.current) return
       const member = data.docsQueueMember
       const copy = member?.workingCopy
@@ -298,13 +301,13 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
           subtitle: started.subtitle.trim(),
           slug,
         }
-        const commandId = createCommandHandle({ articleId }).commandId
+        const commandId = createCommandHandle({ articleId, collectionId }).commandId
         if (accountScope) {
           const intent = await createCmdIntent({
             accountScope,
             operation: DOC_SAVE_QUEUE_COPY_OPERATION,
-            targetKey: `community:${community}:${articleId}`,
-            target: { community, articleId },
+            targetKey: `community:${community}:${collectionId}:${articleId}`,
+            target: { community, collectionId, articleId },
             input: {
               value: started.body,
               title: persisted.title,
@@ -327,6 +330,7 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
           variables: {
             value: started.body,
             community,
+            collectionId,
             articleId,
             title: persisted.title,
             subtitle: persisted.subtitle,
@@ -460,6 +464,11 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
               />
               <Body
                 editorKey={`${workingCopyId ?? articleId}:${editorVersion}`}
+                imageScope={
+                  workingCopyId
+                    ? { source: 'workingCopy', community, collectionId, articleId, workingCopyId }
+                    : undefined
+                }
                 value={draft.body}
                 mode={DOC_EDITOR_MODE.EDIT}
                 onChange={(body) =>
@@ -485,7 +494,14 @@ const QueueEditorDrawer: FC<TProps> = ({ articleId, onClose, onSaved }) => {
               <div>
                 {t('dsb.doc.queue.editor_slug_field')}: {remoteConflict.draft.slug}
               </div>
-              <Preview value={remoteConflict.draft.body} />
+              <Preview
+                imageScope={
+                  workingCopyId
+                    ? { source: 'workingCopy', community, collectionId, articleId, workingCopyId }
+                    : undefined
+                }
+                value={remoteConflict.draft.body}
+              />
               <button
                 type='button'
                 className={s.save}

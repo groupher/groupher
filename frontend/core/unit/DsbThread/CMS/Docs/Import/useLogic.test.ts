@@ -1,301 +1,246 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createElement, type ReactNode } from 'react'
+import { afterEach, expect, it, vi } from 'vitest'
 
-import { PHASE } from './constant'
-import type { TImportJob, TDocImportPreview } from './spec'
+import { GraphQLRequestError } from '~/graphql/client'
+
 import useLogic from './useLogic'
 
-const mocks = vi.hoisted(() => ({
-  fetch: vi.fn(),
-  query: vi.fn(),
-  searchParams: '',
-  t: (key: string) => key,
+const { request } = vi.hoisted(() => ({ request: vi.fn() }))
+vi.mock('./schema', () => ({
+  default: {
+    job: 'job',
+    start: 'start',
+    retry: 'retry',
+    cancel: 'cancel',
+    selectTargets: 'select',
+    confirm: 'confirm',
+  },
 }))
-
-vi.mock('~/platform', async () => {
-  const actual = await vi.importActual<typeof import('~/platform')>('~/platform')
-  return {
-    ...actual,
-    useSearchParams: () => new URLSearchParams(mocks.searchParams),
-  }
-})
-
-vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.query }))
-
-vi.mock('~/hooks/useTrans', () => ({
-  default: () => ({ t: mocks.t }),
+vi.mock('~/graphql/client', async () => ({
+  ...(await vi.importActual('~/graphql/client')),
+  browserGraphQLRequest: request,
 }))
-
-vi.mock('~/stores/community/hooks', () => ({
-  default: () => ({ slug: 'home' }),
+vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
+vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:alice' }) }))
+vi.mock('~/stores/community/hooks', () => ({ default: () => ({ slug: 'home' }) }))
+vi.mock('~/query/mutation/optimistic/execute', () => ({
+  createCommandHandle: () => ({ commandId: crypto.randomUUID() }),
+  executeCommand: ({
+    request,
+    variables,
+    commandId,
+  }: {
+    request: (input: object) => unknown
+    variables: object
+    commandId: string
+  }) => request({ ...variables, commandId }),
 }))
-
-const jsonResponse = (data: unknown): Response =>
-  new Response(JSON.stringify(data), {
-    headers: { 'Content-Type': 'application/json' },
-    status: 200,
-  })
-
-const preview = {
-  previewRef: 'preview-1',
-  attemptRef: 'attempt-1',
-  sourceInfo: { repoUrl: 'https://github.com/groupher/docs' },
-} as TDocImportPreview
 
 const job = {
-  id: 'job-1',
-  process: {
-    progress: { completed: 2, total: 2, unit: 'DOCUMENT' },
-    recentBatch: [],
-    stage: 'APPLYING',
-    state: 'RUNNING',
-    updatedAt: '2026-07-22T08:00:00.000Z',
-  },
-  status: 'ready',
-} as unknown as TImportJob
+  jobId: 'job-id',
+  status: 'reviewing',
+  planRevision: 0,
+  expiresAt: '2026-12-29T12:00:00Z',
+  progress: {},
+  targets: [],
+  plan: null,
+  sourceCollections: [{ sourceCollectionKey: 'docs', title: 'Docs', slug: 'docs' }],
+  retryable: false,
+  actions: ['cancel', 'selectTargets'],
+}
 
-describe('useLogic apply', () => {
-  beforeEach(() => {
-    window.history.replaceState(null, '', '/')
-    mocks.searchParams = ''
-    vi.stubGlobal('fetch', mocks.fetch)
-    mocks.fetch.mockReset()
-    mocks.query.mockReset()
-    mocks.query.mockResolvedValue({ importJob: job })
+function mount(jobId?: string) {
+  const client = new QueryClient()
+  const navigate = vi.fn(async () => {})
+  const view = renderHook(() => useLogic(jobId, navigate), {
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children),
   })
+  return { ...view, navigate }
+}
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
+afterEach(() => sessionStorage.clear())
+
+it('starts a community job and reuses the command after losing its response', async () => {
+  request.mockRejectedValueOnce(new Error('lost')).mockResolvedValueOnce({ startDocImport: job })
+  const { result, navigate } = mount()
+  act(() => result.current.setRepoUrl('https://github.com/acme/docs'))
+  act(() => result.current.analyze())
+  await waitFor(() => expect(result.current.error).toBeTruthy())
+  act(() => result.current.analyze())
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith(job.jobId))
+  const variables = request.mock.calls[0]![1]
+  expect(variables).toEqual({
+    community: 'home',
+    source: { platform: 'github', repo: 'acme/docs', branch: 'main', contentRoot: '.' },
+    commandId: expect.any(String),
   })
+  expect(request.mock.calls[1]![1]).toEqual(variables)
+})
 
-  it('shows the starting state immediately and begins one job query after apply returns', async () => {
-    let resolveApply: (response: Response) => void = () => undefined
-    const applyResponse = new Promise<Response>((resolve) => {
-      resolveApply = resolve
-    })
-
-    mocks.fetch.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input)
-
-      if (url === '/api/docs/import/previews' && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse({ previewRef: preview.previewRef }))
-      }
-      if (url.includes(`/${preview.previewRef}/apply`)) return applyResponse
-      if (url.includes(`/${preview.previewRef}?`)) {
-        return Promise.resolve(jsonResponse({ preview, status: 'ready' }))
-      }
-
-      return Promise.reject(new Error(`Unexpected fetch: ${url}`))
-    })
-
-    const { result } = renderHook(() => useLogic())
-
-    await act(async () => {
-      await result.current.analyze()
-    })
-    await waitFor(() => expect(result.current.phase).toBe(PHASE.REVIEW))
-
-    let operation: Promise<void> = Promise.resolve()
-    act(() => {
-      operation = result.current.apply(['page-a', 'page-b'], ['page-a'])
-    })
-
-    expect(mocks.fetch).toHaveBeenCalledWith(
-      `/api/docs/import/previews/${preview.previewRef}/apply`,
-      expect.objectContaining({
-        body: JSON.stringify({
-          community: 'home',
-          selectedSourceIds: ['page-a', 'page-b'],
-          overwriteSourceIds: ['page-a'],
-          attemptRef: preview.attemptRef,
-        }),
-      }),
-    )
-    expect(result.current.phase).toBe(PHASE.IMPORTING)
-    expect(result.current.process).toMatchObject({
-      progress: { completed: 0, total: 2, unit: 'DOCUMENT' },
-      stage: 'PREPARING',
-    })
-    expect(result.current.job).toBeNull()
-    expect(mocks.query).not.toHaveBeenCalled()
-
-    resolveApply(jsonResponse({ jobRef: job.id, status: job.status }))
-    await act(async () => {
-      await operation
-    })
-    await waitFor(() => expect(result.current.job?.id).toBe(job.id))
-
-    expect(result.current.process).toMatchObject({
-      progress: { completed: 2, total: 2, unit: 'DOCUMENT' },
-      stage: 'APPLYING',
-    })
-
-    expect(mocks.query).toHaveBeenCalledTimes(1)
-  })
-
-  it('uses the Preview Process returned by the polling API', async () => {
-    mocks.fetch.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input)
-
-      if (url === '/api/docs/import/previews' && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse({ previewRef: preview.previewRef }))
-      }
-      if (url.includes(`/${preview.previewRef}?`)) {
-        return Promise.resolve(
-          jsonResponse({
-            process: {
-              recentBatch: [],
-              stage: 'building_preview',
-              state: 'running',
-              updatedAt: '2026-07-22T08:00:00.000Z',
-            },
-            status: 'running',
-          }),
-        )
-      }
-
-      return Promise.reject(new Error(`Unexpected fetch: ${url}`))
-    })
-
-    const { result } = renderHook(() => useLogic())
-
-    await act(async () => {
-      await result.current.analyze()
-    })
-
-    await waitFor(() => expect(result.current.process?.stage).toBe('BUILDING_PREVIEW'))
-    expect(result.current.phase).toBe(PHASE.ANALYZING)
-  })
-
-  it('keeps authoritative Preview state running through a transient polling failure', async () => {
-    mocks.fetch.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input)
-
-      if (url === '/api/docs/import/previews' && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse({ previewRef: preview.previewRef }))
-      }
-      if (url.includes(`/${preview.previewRef}?`)) {
-        return Promise.reject(new Error('Network unavailable'))
-      }
-
-      return Promise.reject(new Error(`Unexpected fetch: ${url}`))
-    })
-
-    const { result } = renderHook(() => useLogic())
-
-    await act(async () => {
-      await result.current.analyze()
-    })
-
-    await waitFor(() => expect(result.current.pollingDisconnected).toBe(true))
-    expect(result.current.phase).toBe(PHASE.ANALYZING)
-    expect(result.current.process?.stage).toBe('ANALYZING')
-  })
-
-  it('returns cleanup success and removes both Preview and Job URL state', async () => {
-    mocks.searchParams = `preview=${preview.previewRef}&job=${job.id}`
-    window.history.replaceState(null, '', `/?${mocks.searchParams}`)
-    mocks.fetch.mockResolvedValue(jsonResponse({ ok: true }))
-
-    const { result } = renderHook(() => useLogic())
-
-    let canLeave = false
-    await act(async () => {
-      canLeave = await result.current.reset()
-    })
-
-    expect(canLeave).toBe(true)
-    expect(result.current.phase).toBe(PHASE.REPO)
-    expect(mocks.fetch).toHaveBeenCalledWith(
-      `/api/docs/import/previews/${preview.previewRef}?community=home`,
-      { method: 'DELETE' },
-    )
-    expect(window.location.search).toBe('')
-  })
-
-  it.each(['preview_attempt_conflict', 'import_intent_conflict'])(
-    'leaves the server Preview intact when reset races an apply rejected with %s',
-    async (code) => {
-      let rejectIntent: (response: Response) => void = () => undefined
-      const applying = new Promise<Response>((resolve) => {
-        rejectIntent = resolve
-      })
-      mocks.fetch.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input)
-        if (url === '/api/docs/import/previews' && init?.method === 'POST') {
-          return Promise.resolve(jsonResponse({ previewRef: preview.previewRef }))
-        }
-        if (url.endsWith('/apply')) return applying
-        if (url.includes(`/${preview.previewRef}?`) && !init?.method) {
-          return Promise.resolve(jsonResponse({ preview, status: 'ready' }))
-        }
-        return Promise.reject(new Error(`Unexpected fetch: ${url}`))
-      })
-      const { result } = renderHook(() => useLogic())
-      await act(async () => result.current.analyze())
-      await waitFor(() => expect(result.current.phase).toBe(PHASE.REVIEW))
-      await act(async () => {
-        const admission = result.current.apply(['page-a'], [])
-        const leaving = result.current.reset()
-        rejectIntent(Response.json({ error: { code } }, { status: 409 }))
-        await admission
-        await expect(leaving).resolves.toBe(true)
-      })
-      expect(result.current.phase).toBe(PHASE.REPO)
-      expect(window.location.search).toBe('')
-      expect(mocks.fetch.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
-    },
+it('recovers by job id, submits explicit targets and only cancels on request', async () => {
+  const targets = [
+    { targetKey: 'guide', existingCollectionId: 'collection', sourceCollectionKeys: ['docs'] },
+  ]
+  request
+    .mockResolvedValueOnce({ importJob: job })
+    .mockResolvedValueOnce({ selectDocImportTargets: { ...job, targets, planRevision: 1 } })
+    .mockResolvedValueOnce({ cancelDocImport: { ...job, status: 'cancelled', actions: [] } })
+  const { result, unmount } = mount(job.jobId)
+  await waitFor(() => expect(result.current.job).toEqual(job))
+  expect(request).toHaveBeenCalledWith(
+    'job',
+    { community: 'home', jobId: job.jobId },
+    expect.objectContaining({ accountScope: 'user:alice' }),
   )
-
-  it('waits for an in-flight apply admission before deleting the Preview', async () => {
-    let resolveApply: (response: Response) => void = () => undefined
-    const applyResponse = new Promise<Response>((resolve) => {
-      resolveApply = resolve
-    })
-
-    mocks.fetch.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input)
-      if (url === '/api/docs/import/previews' && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse({ previewRef: preview.previewRef }))
-      }
-      if (url.includes(`/${preview.previewRef}/apply`)) return applyResponse
-      if (url.includes(`/${preview.previewRef}?`) && init?.method === 'DELETE') {
-        return Promise.resolve(jsonResponse({ ok: true }))
-      }
-      if (url.includes(`/${preview.previewRef}?`)) {
-        return Promise.resolve(jsonResponse({ preview, status: 'ready' }))
-      }
-      return Promise.reject(new Error(`Unexpected fetch: ${url}`))
-    })
-
-    const { result } = renderHook(() => useLogic())
-    await act(async () => result.current.analyze())
-    await waitFor(() => expect(result.current.phase).toBe(PHASE.REVIEW))
-
-    let applyOperation: Promise<void> = Promise.resolve()
-    let resetOperation: Promise<boolean> = Promise.resolve(false)
-    act(() => {
-      applyOperation = result.current.apply(['page-a'], [])
-      resetOperation = result.current.reset()
-    })
-
-    await Promise.resolve()
-    expect(
-      mocks.fetch.mock.calls.some(
-        ([, init]) => (init as RequestInit | undefined)?.method === 'DELETE',
-      ),
-    ).toBe(false)
-
-    resolveApply(jsonResponse({ jobRef: job.id, status: job.status }))
-    await act(async () => {
-      await applyOperation
-      await expect(resetOperation).resolves.toBe(true)
-    })
-
-    const applyCall = mocks.fetch.mock.calls.findIndex(([url]) => String(url).endsWith('/apply'))
-    const deleteCall = mocks.fetch.mock.calls.findIndex(
-      ([, init]) => (init as RequestInit | undefined)?.method === 'DELETE',
-    )
-    expect(deleteCall).toBeGreaterThan(applyCall)
+  act(() => result.current.selectTargets(targets, []))
+  await waitFor(() => expect(result.current.job?.planRevision).toBe(1))
+  expect(request.mock.calls[1]![1]).toEqual({
+    community: 'home',
+    jobId: job.jobId,
+    planRevision: 0,
+    targets,
+    decisions: [],
   })
+  act(() => result.current.cancel())
+  await waitFor(() => expect(result.current.job?.status).toBe('cancelled'))
+  unmount()
+  expect(request.mock.calls.map(([operation]) => operation)).toEqual(['job', 'select', 'cancel'])
+})
+
+it('retries an eligible job with a new command identity', async () => {
+  request
+    .mockResolvedValueOnce({
+      importJob: {
+        ...job,
+        status: 'failed',
+        retryable: true,
+        retryGeneration: 'first',
+        actions: ['retry'],
+      },
+    })
+    .mockResolvedValueOnce({ retryDocImport: { ...job, status: 'analyzing' } })
+  const { result } = mount(job.jobId)
+  await waitFor(() => expect(result.current.job?.retryable).toBe(true))
+  act(() => result.current.retry())
+  await waitFor(() => expect(result.current.job?.status).toBe('analyzing'))
+  expect(request.mock.calls[1]![1]).toEqual({
+    community: 'home',
+    jobId: job.jobId,
+    commandId: expect.any(String),
+  })
+})
+
+it('hides the previous projection after a failed permission recheck', async () => {
+  request.mockResolvedValueOnce({ importJob: job }).mockRejectedValueOnce(new Error('forbidden'))
+  const { result } = mount(job.jobId)
+  await waitFor(() => expect(result.current.job).toEqual(job))
+  act(() => result.current.refresh())
+  await waitFor(() => expect(result.current.error).toBeTruthy())
+  expect(result.current.job).toBeUndefined()
+})
+
+it('confirms only saved decisions and replays the same command after a lost response', async () => {
+  const decisions = [{ targetKey: 'guide', contentKey: 'intro', action: 'useSource' }]
+  const reviewing = {
+    ...job,
+    planRevision: 2,
+    actions: ['selectTargets'],
+    plan: {
+      decisions,
+      operations: [],
+      conflicts: [],
+      units: [{ unitId: 'unit-1', targetKeys: ['guide'] }],
+    },
+  }
+  request
+    .mockResolvedValueOnce({ importJob: reviewing })
+    .mockRejectedValueOnce(new Error('lost'))
+    .mockResolvedValueOnce({ importJob: reviewing })
+    .mockResolvedValueOnce({
+      confirmDocImport: { ...reviewing, status: 'processing', actions: [] },
+    })
+  const { result } = mount(job.jobId)
+  await waitFor(() => expect(result.current.job?.planRevision).toBe(2))
+  act(() => result.current.confirm())
+  await waitFor(() => expect(result.current.error).toBeTruthy())
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(3))
+  act(() => result.current.confirm())
+  await waitFor(() => expect(result.current.job?.status).toBe('processing'))
+  const inputs = request.mock.calls.filter(([name]) => name === 'confirm').map(([, input]) => input)
+  expect(inputs[0]).toEqual({
+    community: 'home',
+    jobId: job.jobId,
+    planRevision: 2,
+    decisions,
+    commandId: expect.any(String),
+  })
+  expect(inputs[1]).toEqual(inputs[0])
+})
+
+it('does not confirm a plan with unresolved conflicts', async () => {
+  request.mockResolvedValueOnce({
+    importJob: {
+      ...job,
+      planRevision: 1,
+      actions: ['confirm'],
+      plan: { units: [], operations: [], decisions: [], conflicts: [{ code: 'missingBase' }] },
+    },
+  })
+  const { result } = mount(job.jobId)
+  await waitFor(() => expect(result.current.job?.planRevision).toBe(1))
+  act(() => result.current.confirm())
+  expect(request).toHaveBeenCalledTimes(1)
+})
+
+it('reuses a lost retry only for the same plan and failure generation', async () => {
+  const failed = {
+    ...job,
+    status: 'failed',
+    retryable: true,
+    actions: ['retry'],
+    retryGeneration: 'first',
+  }
+  request
+    .mockResolvedValueOnce({ importJob: failed })
+    .mockRejectedValueOnce(new Error('lost'))
+    .mockResolvedValueOnce({ importJob: failed })
+    .mockRejectedValueOnce(new Error('lost'))
+    .mockResolvedValueOnce({ importJob: { ...failed, retryGeneration: 'second' } })
+    .mockResolvedValueOnce({ retryDocImport: { ...job, status: 'analyzing' } })
+  const { result } = mount(job.jobId)
+  await waitFor(() => expect(result.current.job?.retryable).toBe(true))
+  act(() => result.current.retry())
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(3))
+  await waitFor(() => expect(result.current.busy).toBe(false))
+  act(() => result.current.retry())
+  await waitFor(() => expect(result.current.job?.retryGeneration).toBe('second'))
+  act(() => result.current.retry())
+  await waitFor(() => expect(result.current.job?.status).toBe('analyzing'))
+  const commands = request.mock.calls
+    .filter(([operation]) => operation === 'retry')
+    .map(([, variables]) => variables.commandId)
+  expect(commands).toHaveLength(3)
+  expect(commands[0]).toBe(commands[1])
+  expect(commands[1]).not.toBe(commands[2])
+})
+
+it.each([
+  ['import_intent_conflict', 'stale'],
+  ['import_forbidden', 'forbidden'],
+  ['unknown', 'failed'],
+])('shows a safe message for %s without exposing target details', async (reasonCode, key) => {
+  request
+    .mockResolvedValueOnce({ importJob: job })
+    .mockRejectedValueOnce(
+      new GraphQLRequestError(new Response(), [
+        { message: 'private target', extensions: { reasonCode } },
+      ]),
+    )
+  const { result } = mount(job.jobId)
+  await waitFor(() => expect(result.current.job).toEqual(job))
+  act(() => result.current.selectTargets([], []))
+  await waitFor(() => expect(result.current.error).toBe(`dsb.doc.bulk_import.job.${key}`))
 })

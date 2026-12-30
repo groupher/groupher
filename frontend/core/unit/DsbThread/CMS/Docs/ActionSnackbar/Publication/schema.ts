@@ -1,19 +1,26 @@
 import { graphql } from '~/graphql/authoring'
 
 export const preview = graphql(`
-  query DocsQueuePreview($community: String!, $articleId: ID, $versions: Json) {
-    docsQueuePreview(community: $community, articleId: $articleId, versions: $versions)
+  query DocsQueuePreview($community: String!, $collectionId: ID!, $articleId: ID, $versions: Json) {
+    docsQueuePreview(
+      community: $community
+      collectionId: $collectionId
+      articleId: $articleId
+      versions: $versions
+    )
   }
 `)
 export const diff = graphql(`
   query DocsApprovalDiff(
     $community: String!
+    $collectionId: ID!
     $articleId: ID
     $versions: Json
     $baseline: DocsDiffBaseline
   ) {
     docsApprovalDiff(
       community: $community
+      collectionId: $collectionId
       articleId: $articleId
       versions: $versions
       baseline: $baseline
@@ -21,19 +28,36 @@ export const diff = graphql(`
   }
 `)
 export const releases = graphql(`
-  query DocsReleaseHistory($community: String!, $beforeId: Int) {
-    docsReleaseHistory(community: $community, beforeId: $beforeId)
+  query DocsReleaseHistory($community: String!, $collectionId: ID!, $beforeId: Int) {
+    docsReleaseHistory(community: $community, collectionId: $collectionId, beforeId: $beforeId)
   }
 `)
 export const release = graphql(`
-  query DocsReleaseDetail($community: String!, $releaseId: Int!, $articleId: ID) {
-    docsReleaseDetail(community: $community, releaseId: $releaseId, articleId: $articleId)
+  query DocsReleaseDetail(
+    $community: String!
+    $collectionId: ID!
+    $releaseId: Int!
+    $articleId: ID
+  ) {
+    docsReleaseDetail(
+      community: $community
+      collectionId: $collectionId
+      releaseId: $releaseId
+      articleId: $articleId
+    )
   }
 `)
 export const snapshots = graphql(`
-  query DocsSnapshotHistory($community: String!, $articleId: ID!, $snapshotId: ID, $cursor: Json) {
+  query DocsSnapshotHistory(
+    $community: String!
+    $collectionId: ID!
+    $articleId: ID!
+    $snapshotId: ID
+    $cursor: Json
+  ) {
     docsSnapshotHistory(
       community: $community
+      collectionId: $collectionId
       articleId: $articleId
       snapshotId: $snapshotId
       cursor: $cursor
@@ -60,13 +84,14 @@ export const articleDiff = graphql(`
   }
 `)
 export const notices = graphql(`
-  query DocsPublicationNotices($community: String!) {
-    docsPublicationNotices(community: $community)
+  query DocsPublicationNotices($community: String!, $collectionId: ID!) {
+    docsPublicationNotices(community: $community, collectionId: $collectionId)
   }
 `)
 export const configure = graphql(`
   mutation ConfigureDocsQueue(
     $community: String!
+    $collectionId: ID!
     $approvalPolicyRevision: Int!
     $approvalRequired: Boolean!
     $allowSelfApproval: Boolean!
@@ -74,6 +99,7 @@ export const configure = graphql(`
   ) {
     configureDocsQueue(
       community: $community
+      collectionId: $collectionId
       approvalPolicyRevision: $approvalPolicyRevision
       approvalRequired: $approvalRequired
       allowSelfApproval: $allowSelfApproval
@@ -82,8 +108,18 @@ export const configure = graphql(`
   }
 `)
 export const approve = graphql(`
-  mutation ApproveDocsQueue($community: String!, $queueRevision: Int!, $commandId: ID!) {
-    approveDocsQueue(community: $community, queueRevision: $queueRevision, commandId: $commandId) {
+  mutation ApproveDocsQueue(
+    $community: String!
+    $collectionId: ID!
+    $queueRevision: Int!
+    $commandId: ID!
+  ) {
+    approveDocsQueue(
+      community: $community
+      collectionId: $collectionId
+      queueRevision: $queueRevision
+      commandId: $commandId
+    ) {
       approvalId
       queueRevision
     }
@@ -91,14 +127,15 @@ export const approve = graphql(`
 `)
 
 export const policy = graphql(`
-  query DocsQueuePolicy($community: String!) {
-    docsQueuePolicy(community: $community)
+  query DocsQueuePolicy($community: String!, $collectionId: ID!) {
+    docsQueuePolicy(community: $community, collectionId: $collectionId)
   }
 `)
 
 export const restore = graphql(`
   mutation RestoreDocsSnapshot(
     $community: String!
+    $collectionId: ID!
     $articleId: ID!
     $snapshotId: ID!
     $workingCopyId: ID
@@ -107,6 +144,7 @@ export const restore = graphql(`
   ) {
     restoreDocsSnapshot(
       community: $community
+      collectionId: $collectionId
       articleId: $articleId
       snapshotId: $snapshotId
       workingCopyId: $workingCopyId
