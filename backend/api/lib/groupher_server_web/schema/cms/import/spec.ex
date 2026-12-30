@@ -33,7 +33,9 @@ defmodule GroupherServerWeb.Schema.CMS.Import.Spec do
 
   input_object :import_decision_input do
     field(:target_key, non_null(:string))
-    field(:content_key, non_null(:string))
+    field(:content_key, :string)
+    field(:source_collection_key, :string)
+    field(:node_key, :string)
     field(:action, non_null(:string))
   end
 

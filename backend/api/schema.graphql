@@ -2413,7 +2413,9 @@ input ImportTargetInput {
 
 input ImportDecisionInput {
   targetKey: String!
-  contentKey: String!
+  contentKey: String
+  sourceCollectionKey: String
+  nodeKey: String
   action: String!
 }
 
