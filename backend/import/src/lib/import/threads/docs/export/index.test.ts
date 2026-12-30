@@ -149,6 +149,38 @@ describe('Docs 原生包导出', () => {
 })
 
 describe('Markdown ZIP', () => {
+  it('正文链接在 Markdown 和清单中原样保留独立锚点', () => {
+    const input = load()
+    const manifestFile = input.files.find((file) => file.path === 'manifest.json')!
+    const manifest = JSON.parse(Buffer.from(manifestFile.base64, 'base64').toString())
+    const entry = manifest.contents[0]
+    const bodyFile = input.files.find((file) => file.path === entry.path)!
+    const body = JSON.parse(Buffer.from(bodyFile.base64, 'base64').toString())
+    const [, page, content] = body[0].children
+    page.anchor = 'part%20one'
+    content.anchor = 'install%2Fcli'
+    const bytes = Buffer.from(JSON.stringify(body))
+    bodyFile.base64 = bytes.toString('base64')
+    entry.digest = sha256(bytes)
+    manifestFile.base64 = Buffer.from(JSON.stringify(manifest)).toString('base64')
+
+    const files = readNativeZip(
+      buildDocExport({
+        ...input,
+        format: 'markdown',
+        losses: [{ code: 'markdown_fidelity', count: 3 }],
+      }),
+    )
+    const markdown = text(files.get('content/page-1.md'))
+    expect(markdown).toContain('[切换平台](page-2.md#part%20one)')
+    expect(markdown).toContain('[安装](page-3.md#install%2Fcli)')
+    const exported = JSON.parse(text(files.get('manifest.json')))
+    expect(exported.contents[0].links).toEqual([
+      { target: page.target, path: '0.children.1', anchor: page.anchor },
+      { target: content.target, path: '0.children.2', anchor: content.anchor },
+    ])
+  })
+
   it('按正式位置重写双向和内容键链接，导出图片原件、导航与损失报告', () => {
     const input = {
       ...load(),

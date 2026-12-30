@@ -9,6 +9,7 @@ import { serializeMarkdown } from '@groupher/rich-editor/node'
 import type { decodeNativePackage } from '../contracts/nativePackage'
 import { fail } from '../contracts/nativePackageInput'
 import type { TTarget } from '../contracts/nativePackageManifest'
+import { validAnchor } from '../linkAnchor'
 import type { TExportInput } from './request'
 
 type TPackage = ReturnType<typeof decodeNativePackage>
@@ -22,7 +23,7 @@ function markdownBody(
   assets: ReadonlyMap<string, string>,
   pages: ReadonlyMap<string, string>,
 ) {
-  const links: { target: Partial<TTarget>; path: string }[] = []
+  const links: { target: Partial<TTarget>; path: string; anchor?: string }[] = []
   const images: { assetKey: string; path: string }[] = []
   const visit = (input: unknown, path: string): TNode => {
     const node = { ...(input as TNode) }
@@ -33,9 +34,12 @@ function markdownBody(
         target.contentKey ?? pages.get(JSON.stringify([target.sourceCollectionKey, target.nodeKey]))
       const destination = key && paths.get(key)
       if (!destination) return invalid()
-      links.push({ target, path })
+      const anchor = node.anchor
+      if (anchor !== undefined && !validAnchor(anchor)) return invalid()
+      links.push({ target, path, ...(anchor ? { anchor } : {}) })
       delete node.target
-      node.url = destination
+      delete node.anchor
+      node.url = anchor ? destination + '#' + anchor : destination
     }
     if (Array.isArray(node.children)) {
       node.children = node.children.map((child, index) => visit(child, path + '.children.' + index))
