@@ -34,7 +34,7 @@ defmodule GroupherServer.CMS.DocTree.Unbind do
          {:ok, sites} <- admit_sites(source, target, actor),
          {:ok, source} <- Collections.target(sites[source.id], attrs.source_collection_id),
          {:ok, target} <- Collections.target(sites[target.id], target.docs_collection_id) do
-      {:ok, {source, target}}
+      lock_and_authorize(source, target, attrs.article_id, actor)
     else
       false -> {:error, :invalid_docs_unbind}
       {:error, _} = error -> error
@@ -52,9 +52,7 @@ defmodule GroupherServer.CMS.DocTree.Unbind do
     end)
   end
 
-  @doc "在命令事务中重新核对原实例、双方权限和全部本地有效引用。"
-  def run(source, target, attrs, actor, operation_ref) do
-    id = attrs.article_id
+  defp lock_and_authorize(source, target, id, actor) do
     [first, second] = Enum.sort_by([source, target], & &1.id)
 
     with {:ok, :acquired} <- SiteLock.acquire(first),
@@ -62,11 +60,19 @@ defmodule GroupherServer.CMS.DocTree.Unbind do
          {:ok, :pass} <- MutationLock.admit([id], [source.id, target.id], :binding_write),
          {:ok, :pass} <- MutationLock.lock_article_rows([id]),
          {:ok, _} <-
-           CMS.Gate.check_community_workflow_in_transaction(actor, :docs_queue_write, first),
+           CMS.Gate.check_in_transaction(actor, :docs_queue_write, first),
          {:ok, _} <-
-           CMS.Gate.check_community_workflow_in_transaction(actor, :docs_queue_write, second),
-         {:ok, :pass} <- authorize(source, target, id, actor),
-         {:ok, :verified} <-
+           CMS.Gate.check_in_transaction(actor, :docs_queue_write, second),
+         {:ok, :pass} <- authorize(source, target, id, actor) do
+      {:ok, {source, target}}
+    end
+  end
+
+  @doc "在准入锁保护下校验原实例和本地引用，并解除绑定。"
+  def run(source, target, attrs, operation_ref) do
+    id = attrs.article_id
+
+    with {:ok, :verified} <-
            BindingInstances.verify_community_bindings_in_transaction(source.id, [id]),
          {:ok, binding, instance} <- current_binding(target.id, id, attrs.binding_instance_id),
          {:ok, :pass} <- last_position_removed(target, id, instance.id),

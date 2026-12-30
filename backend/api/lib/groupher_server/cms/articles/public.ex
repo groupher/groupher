@@ -20,6 +20,9 @@ defmodule GroupherServer.CMS.Articles.Public do
     ArticlePublicBody
   }
 
+  @head_fields ArticlePublic.__schema__(:fields)
+  @body_fields ArticlePublicBody.__schema__(:fields)
+
   @doc "Selects a same-Article Snapshot and atomically copies its complete public projection."
   def select_snapshot(article, snapshot, actor, opts \\ [])
 
@@ -58,8 +61,9 @@ defmodule GroupherServer.CMS.Articles.Public do
     with true <- Repo.in_transaction?(),
          true <- length(ids) == length(Enum.uniq(ids)),
          {:ok, rows} <- projections(Enum.sort_by(resources, & &1.row.article.id), actor.id, now),
-         {:ok, heads} <- replace_many(ArticlePublic, Enum.map(rows, &elem(&1, 0))),
-         {:ok, bodies} <- replace_many(ArticlePublicBody, Enum.map(rows, &elem(&1, 1))) do
+         {:ok, heads} <- replace_many(ArticlePublic, @head_fields, Enum.map(rows, &elem(&1, 0))),
+         {:ok, bodies} <-
+           replace_many(ArticlePublicBody, @body_fields, Enum.map(rows, &elem(&1, 1))) do
       {:ok, Enum.map(ids, fn id -> %{Map.fetch!(heads, id) | body: Map.fetch!(bodies, id)} end)}
     else
       false ->
@@ -103,6 +107,7 @@ defmodule GroupherServer.CMS.Articles.Public do
          true <- is_nil(previous) or match?(%ArticlePublic{article_id: ^id}, previous),
          {:ok, head} <-
            validated(
+             @head_fields,
              ArticlePublic.changeset(
                %ArticlePublic{},
                head_attrs(snapshot, document, actor_id, now)
@@ -111,6 +116,7 @@ defmodule GroupherServer.CMS.Articles.Public do
            ),
          {:ok, body} <-
            validated(
+             @body_fields,
              ArticlePublicBody.changeset(
                %ArticlePublicBody{},
                Map.merge(document, %{article_id: id, snapshot_id: snapshot.id})
@@ -149,16 +155,14 @@ defmodule GroupherServer.CMS.Articles.Public do
 
   defp verify_snapshot_body(_, _), do: {:error, :snapshot_owner_mismatch}
 
-  defp validated(changeset, now) do
+  defp validated(fields, changeset, now) do
     with {:ok, value} <- Ecto.Changeset.apply_action(changeset, :insert) do
-      model = value.__struct__
-      fields = model.__schema__(:fields)
       {:ok, value |> Map.take(fields) |> Map.merge(%{inserted_at: now, updated_at: now})}
     end
   end
 
-  defp replace_many(model, rows) do
-    fields = model.__schema__(:fields) -- [:article_id, :inserted_at]
+  defp replace_many(model, fields, rows) do
+    fields = fields -- [:article_id, :inserted_at]
 
     case Repo.insert_all(model, rows,
            conflict_target: [:article_id],

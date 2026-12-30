@@ -22,7 +22,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.UnbindPage do
     gate(fn candidate -> Unbind.admit(candidate, attrs, actor) end)
 
     change(fn {source, target}, operation_ref ->
-      Unbind.run(source, target, attrs, actor, operation_ref)
+      Unbind.run(source, target, attrs, operation_ref)
     end)
 
     confirm(fn source ->

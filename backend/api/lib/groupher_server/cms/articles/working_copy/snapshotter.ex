@@ -221,9 +221,12 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Snapshotter do
   end
 
   defp insert_fork_chunk(prepared) do
-    bodies = Enum.map(prepared, &columns(elem(&1, 0), ArticleBody))
-    copies = Enum.map(prepared, &columns(elem(&1, 1), ArticleWorkingCopy))
-    extensions = Enum.map(prepared, &columns(elem(&1, 2), ArticleWorkingCopyDoc))
+    bodies = Enum.map(prepared, &columns(elem(&1, 0), ArticleBody.__schema__(:fields)))
+    copies = Enum.map(prepared, &columns(elem(&1, 1), ArticleWorkingCopy.__schema__(:fields)))
+
+    extensions =
+      Enum.map(prepared, &columns(elem(&1, 2), ArticleWorkingCopyDoc.__schema__(:fields)))
+
     count = length(prepared)
 
     with {^count, _} <- Repo.insert_all(ArticleBody, bodies),
@@ -401,9 +404,9 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Snapshotter do
   end
 
   defp insert_chunk(prepared) do
-    bodies = Enum.map(prepared, &columns(elem(&1, 0), ArticleBody))
-    snapshots = Enum.map(prepared, &columns(elem(&1, 1), ArticleSnapshot))
-    extensions = Enum.map(prepared, &columns(elem(&1, 2), ArticleSnapshotDoc))
+    bodies = Enum.map(prepared, &columns(elem(&1, 0), ArticleBody.__schema__(:fields)))
+    snapshots = Enum.map(prepared, &columns(elem(&1, 1), ArticleSnapshot.__schema__(:fields)))
+    extensions = Enum.map(prepared, &columns(elem(&1, 2), ArticleSnapshotDoc.__schema__(:fields)))
     count = length(prepared)
 
     with {^count, _} <- Repo.insert_all(ArticleBody, bodies),
@@ -415,7 +418,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Snapshotter do
     end
   end
 
-  defp columns(row, model), do: Map.take(row, model.__schema__(:fields))
+  defp columns(row, fields), do: Map.take(row, fields)
 
   defp copy_memberships(snapshots) do
     ids = Enum.map(snapshots, & &1.id)
