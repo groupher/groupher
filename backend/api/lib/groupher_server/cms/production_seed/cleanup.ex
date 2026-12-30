@@ -475,6 +475,13 @@ defmodule GroupherServer.CMS.ProductionSeed.Cleanup do
 
         article ->
           community = Repo.get_by!(Community, slug: resource["community"])
+          community =
+            if article.thread == :doc do
+              command!(CMS.Docs.Collections.target(community, resource["collectionId"]), "doc-site")
+            else
+              community
+            end
+
           name = if community.slug == "mock", do: "adminMock", else: "adminDev"
           scoped_actor = Repo.get!(User, run.manifest["users"][name])
 

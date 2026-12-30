@@ -110,10 +110,12 @@ defmodule GroupherServer.CMS.ProductionSeed.References do
   defp update!(%{"thread" => "doc", "articleId" => id} = resource, entry, admin, _author) do
     community = Repo.get_by!(Community, slug: resource["community"])
 
+    site = command!(CMS.Docs.Collections.target(community, resource["collectionId"]))
+
     public =
       command!(
         CMS.Seeds.Docs.update(
-          community,
+          site,
           id,
           %{body_bag: entry["bodyBag"]},
           admin,
