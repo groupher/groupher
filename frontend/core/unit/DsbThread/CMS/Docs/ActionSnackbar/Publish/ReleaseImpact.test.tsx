@@ -40,3 +40,24 @@ it('shows the changed public audience and allows cancellation without publishing
   expect(cancel).toHaveBeenCalledOnce()
   expect(confirm).not.toHaveBeenCalled()
 })
+
+it('warns before a hidden mirror becomes readable by number without exposing restricted locations', () => {
+  render(
+    <ReleaseImpact
+      impact={{
+        token: 'pending-mirror',
+        public: false,
+        willBePublic: true,
+        publicArticleIds: [],
+        articleIds: ['doc-1'],
+        locations: [],
+      }}
+      refreshed={false}
+      onCancel={vi.fn()}
+      onConfirm={vi.fn()}
+    />,
+  )
+  expect(screen.getByText('发布后将公开')).toHaveClass('text-red-500')
+  expect(screen.queryByText('已镜像至公开社区')).not.toBeInTheDocument()
+  expect(screen.queryByRole('list')).not.toBeInTheDocument()
+})
