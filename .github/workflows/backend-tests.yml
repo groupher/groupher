@@ -283,6 +283,7 @@ jobs:
           bun test ../../packages/contracts/scripts/report-public-contract.test.mjs
 
       - name: Run tests
+        id: native_tests
         run: mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1
 
       - name: Verify Search cutover on a disposable database
@@ -296,3 +297,22 @@ jobs:
           result_log="$(mktemp)"
           mix test test/groupher_server/search/switch_proof_test.exs test/groupher_server/search/comment_index_test.exs --only search_cutover --exclude skip_ci --max-cases 1 --max-failures 1 --no-color | tee "$result_log"
           grep -Eq '^Result: 2 passed(, [0-9]+ excluded)?$' "$result_log"
+
+      - name: TestGraph shadow discovery
+        id: testgraph
+        if: ${{ !cancelled() && vars.TESTGRAPH_SHADOW == 'true' && (steps.native_tests.outcome == 'success' || steps.native_tests.outcome == 'failure') }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          NATIVE_OUTCOME: ${{ steps.native_tests.outcome }}
+        run: node ../../scripts/testgraph/ci.mjs
+
+      - name: Upload TestGraph shadow plan
+        if: ${{ !cancelled() && steps.testgraph.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/upload-artifact@v7
+        with:
+          name: testgraph-${{ github.run_attempt }}-${{ matrix.partition }}
+          path: ${{ runner.temp }}/testgraph-shadow.json
+          retention-days: 7
