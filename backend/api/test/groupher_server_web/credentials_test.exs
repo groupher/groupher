@@ -139,7 +139,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     operations = Schema.PublicContract.operations(Schema)
     roots = Enum.reject(operations, fn {_, operation} -> operation.experiment end)
-    assert length(roots) == 59
+    assert length(roots) == 60
 
     for {{root, name}, operation} <- roots do
       field = Absinthe.Schema.lookup_type(Schema, root).fields[name]
@@ -2030,11 +2030,11 @@ defmodule GroupherServerWeb.CredentialsTest do
     assert mcp_request(mcp, request) |> json_response(403)
   end
 
-  test "43 个正式查询使用生成工具默认选集，API 与手动 MCP 返回一致", ~m(community owner)a do
+  test "44 个正式查询使用生成工具默认选集，API 与手动 MCP 返回一致", ~m(community owner)a do
     catalog = Path.expand("../../../../packages/contracts/mcp/tools.contract.json", __DIR__)
     tools = catalog |> File.read!() |> Jason.decode!() |> Map.fetch!("tools")
     reads = Enum.filter(tools, &(&1["effect"] == "read"))
-    assert length(reads) == 43
+    assert length(reads) == 44
 
     permissions = Map.new(Enum.flat_map(reads, & &1["requiredActions"]), &{&1, true})
 
@@ -2059,6 +2059,7 @@ defmodule GroupherServerWeb.CredentialsTest do
         {to_string(thread), article}
       end
 
+    {:ok, site} = CMS.Docs.Collections.default(community)
     post = articles["post"]
     {:ok, tag} = db_insert(:community_tag, %{community: community, thread: :post})
 
@@ -2118,6 +2119,7 @@ defmodule GroupherServerWeb.CredentialsTest do
         end
 
       params = %{
+        "collectionId" => site.docs_collection_id,
         "community" => community.slug,
         "slug" => if(name == "community", do: community.slug, else: tag.slug),
         "thread" => "POST",
