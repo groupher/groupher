@@ -1,6 +1,7 @@
 import RestrictedResource from '@community/components/RestrictedResource'
-import { communityQueries, docTreeClientQuery } from '@community/query/queries'
+import { communityQueries } from '@community/query/queries'
 import { loadResourceWithStatus } from '@community/query/restrictedResource'
+import { loadDocNode } from '@community/server/community'
 import { communityPublicPath } from '@community/server/public-path'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
@@ -9,9 +10,11 @@ import ArticleQueryProvider from '~/query/ArticleQueryProvider'
 import ArticleFooter from '~/unit/ArticleView/ArticleFooter'
 import PostSubscription from '~/unit/CommunitySubscription/PostSubscription'
 import DocThread from '~/unit/DocThread'
+import { collectionHref, hasDoc, publicPagePath } from '~/unit/DocThread/helper'
 
 export const Route = createFileRoute('/$community/doc/$id/$slug')({
-  loader: async ({ context, params }) => {
+  loaderDeps: ({ search }) => ({ node: search.node, collection: search.collection }),
+  loader: async ({ context, params, deps }) => {
     const { resource: doc, restricted } = await loadResourceWithStatus(
       () =>
         context.queryClient.fetchQuery({
@@ -23,13 +26,26 @@ export const Route = createFileRoute('/$community/doc/$id/$slug')({
     )
     if (restricted) return { doc: null, restricted }
     if (!doc) throw notFound()
-    await context.queryClient.ensureQueryData(docTreeClientQuery(params.community))
+    if (deps.node) {
+      const page = await loadDocNode({
+        data: {
+          community: params.community,
+          collectionId: context.docCollection.selected.id,
+          nodeId: deps.node,
+        },
+      })
+      const path = publicPagePath(page, params.community, deps.node)
+      if (!path || page?.docId !== doc.id || path !== `/doc/${params.id}/${params.slug}`)
+        throw notFound()
+    } else if (context.docPublicTree && (!doc.id || !hasDoc(context.docPublicTree, doc.id))) {
+      throw notFound()
+    }
     await context.queryClient.ensureQueryData(
       communityQueries.stat(context.queryClient, params.community, THREAD.DOC, params.id),
     )
     return { doc, restricted: null }
   },
-  head: ({ loaderData, params, matches }) => ({
+  head: ({ loaderData, params, matches, match }) => ({
     meta:
       loaderData?.doc?.title || loaderData?.restricted?.title
         ? [{ title: loaderData.doc?.title || loaderData.restricted?.title || '' }]
@@ -37,7 +53,10 @@ export const Route = createFileRoute('/$community/doc/$id/$slug')({
     links: [
       {
         rel: 'canonical',
-        href: communityPublicPath(params.community, `/doc/${params.id}/${params.slug}`, matches),
+        href: collectionHref(
+          communityPublicPath(params.community, `/doc/${params.id}/${params.slug}`, matches),
+          match.search.collection,
+        ),
       },
     ],
   }),

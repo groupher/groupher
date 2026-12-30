@@ -5,6 +5,8 @@ import type { FC, ReactNode } from 'react'
 import { Link } from '~/platform'
 import MarkerRender from '~/render/MarkerRender'
 
+import { useDocCollection } from '../collection'
+import { collectionHref } from '../helper'
 import { getNodeHref, getNodeMarker, isActiveHref, isExternalHref } from '../Tree/helper'
 import useSalon from './salon/item'
 import type { TTreeTocItem, TTreeTocSelectHandler } from './spec'
@@ -19,6 +21,7 @@ const Item: FC<TProps> = ({ item, onSelect }) => {
   const href = getNodeHref(item)
   const external = isExternalHref(href)
   const active = isActiveHref(pathname, href)
+  const { selected } = useDocCollection()
   const s = useSalon({ active })
   const marker = getNodeMarker(item)
   const title = item.title || 'Untitled'
@@ -52,7 +55,12 @@ const Item: FC<TProps> = ({ item, onSelect }) => {
   }
 
   return (
-    <Link className={s.link} href={href} navigation='router' onClick={() => onSelect(item)}>
+    <Link
+      className={s.link}
+      href={collectionHref(href, selected.slug)}
+      navigation='router'
+      onClick={() => onSelect(item)}
+    >
       {content}
     </Link>
   )

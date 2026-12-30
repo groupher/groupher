@@ -7,7 +7,7 @@ import {
 } from '@groupher/contracts/auth'
 import { hasCommunityBearer, rejectProductCommunityBearer } from '@groupher/contracts/graphql-auth'
 import { GROUPHER_EXPECTED_ACCOUNT_HEADER } from '@groupher/contracts/headers'
-import { isSubmissionAsset } from '@groupher/route-contract'
+import { API_ROUTE, isDocAsset, isSubmissionAsset } from '@groupher/route-contract'
 import { requestBody } from '@groupher/service/http'
 
 const SCENARIO_SQL_HEADER = 'x-groupher-scenario-sql'
@@ -221,4 +221,139 @@ export async function proxySubmissionAsset(
     if (value) headers.set(name, value)
   }
   return new Response(upstream.body, { headers })
+}
+
+/** 原图授权由 Phoenix 按当前读者、集合、文章和版本逐次复核。 */
+export async function proxyDocAsset(
+  request: Request,
+  fetcher: typeof fetch = fetch,
+): Promise<Response> {
+  const { pathname, search, searchParams } = new URL(request.url)
+  const headers = new Headers({
+    'cache-control': 'private, no-store',
+    'x-content-type-options': 'nosniff',
+    'cross-origin-resource-policy': 'same-origin',
+  })
+  const denied = () => new Response(null, { status: 404, headers })
+  if (request.method !== 'GET' || !isDocAsset(pathname) || request.headers.has('authorization')) {
+    return denied()
+  }
+
+  const required = ['community', 'collectionId', 'articleId']
+  const versions = ['workingCopyId', 'snapshotId', 'versionId'].filter((key) =>
+    searchParams.has(key),
+  )
+  const keys = [...required, ...versions]
+  if (
+    versions.length > 1 ||
+    keys.length !== searchParams.size ||
+    keys.some((key) => !searchParams.get(key))
+  )
+    return denied()
+
+  const endpoint = configuredGraphQLEndpoint()
+  if (endpoint instanceof Response) return denied()
+  endpoint.pathname = pathname
+  endpoint.search = search
+  endpoint.hash = ''
+
+  try {
+    const upstream = await fetcher(endpoint, {
+      headers: proxyHeaders(request),
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: request.signal,
+    })
+    if (upstream.status !== 200 || upstream.headers.get('content-type') !== 'image/png') {
+      return denied()
+    }
+    headers.set('content-type', 'image/png')
+    return new Response(upstream.body, { headers })
+  } catch {
+    return denied()
+  }
+}
+
+/** Only the two Docs export operations can forward a browser session to Phoenix. */
+export async function proxyDocExport(
+  request: Request,
+  fetcher: typeof fetch = fetch,
+): Promise<Response> {
+  const { pathname, search } = new URL(request.url)
+  const headers = new Headers({
+    'cache-control': 'private, no-store',
+    'x-content-type-options': 'nosniff',
+  })
+  const reject = (status: number, errorCode: string) =>
+    Response.json({ errorCode, retryable: false }, { status, headers })
+  const download = pathname === API_ROUTE.DOCS_EXPORT_DOWNLOAD
+  if (
+    request.method !== 'POST' ||
+    search ||
+    (!download && pathname !== API_ROUTE.DOCS_EXPORT_PREPARE) ||
+    request.headers.get('content-type')?.split(';')[0] !== 'application/json' ||
+    request.headers.get(GROUPHER_AUTH_CSRF_HEADER) !== GROUPHER_AUTH_CSRF_VALUE
+  )
+    return reject(400, 'import_input_invalid')
+
+  const token = readCookie(request.headers, GROUPHER_AUTH_TOKEN_COOKIE)
+  if (!token || hasCommunityBearer(request.headers.get('authorization'))) {
+    return reject(403, 'export_forbidden')
+  }
+  const endpoint = configuredGraphQLEndpoint()
+  if (endpoint instanceof Response) return reject(503, 'export_unavailable')
+  endpoint.pathname = pathname
+  endpoint.search = ''
+  endpoint.hash = ''
+
+  try {
+    const upstream = await fetcher(endpoint, {
+      method: 'POST',
+      body: await requestBody(request),
+      headers: {
+        'content-type': 'application/json',
+        [GROUPHER_AUTH_CSRF_HEADER]: GROUPHER_AUTH_CSRF_VALUE,
+        cookie: `${GROUPHER_AUTH_TOKEN_COOKIE}=${token}`,
+      },
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: request.signal,
+    })
+    if (upstream.status >= 300 && upstream.status < 400) {
+      return reject(503, 'export_unavailable')
+    }
+    const type = upstream.headers.get('content-type')?.split(';')[0]
+    if (!upstream.ok) {
+      if (type !== 'application/json') return reject(503, 'export_unavailable')
+      const body = await upstream.json()
+      const code = body?.errorCode
+      if (
+        typeof code !== 'string' ||
+        ![
+          'import_input_invalid',
+          'export_forbidden',
+          'export_stale',
+          'export_blocked',
+          'export_expired',
+          'export_unavailable',
+        ].includes(code)
+      )
+        return reject(503, 'export_unavailable')
+      return reject(upstream.status, code)
+    }
+    if (upstream.status !== 200 || type !== (download ? 'application/zip' : 'application/json')) {
+      return reject(503, 'export_unavailable')
+    }
+    headers.set('content-type', type)
+    if (download) {
+      const disposition = upstream.headers.get('content-disposition') ?? ''
+      if (!/^attachment; filename="docs-(native|markdown)\.zip"$/.test(disposition)) {
+        return reject(503, 'export_unavailable')
+      }
+      headers.set('content-disposition', disposition)
+    }
+    return new Response(upstream.body, { status: 200, headers })
+  } catch {
+    return reject(503, 'export_unavailable')
+  }
 }

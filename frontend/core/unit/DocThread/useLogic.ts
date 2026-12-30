@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 
+import type { DocCoverQuery } from '~/graphql/generated/graphql'
 import { graphqlQueryOptions } from '~/query'
 import type { TDocCoverLayout, TDocFAQLayout, TDocFaq } from '~/spec'
 import { useArticleUI } from '~/stores/article/hooks'
@@ -10,10 +11,9 @@ import { DOC_COVER_VIEW } from '~/unit/DocCovers/constant'
 import S from '~/unit/DocCovers/schema'
 import type { TDocCovers } from '~/unit/DocCovers/spec'
 
-const EMPTY_DOC_COVERS: TDocCovers = {
-  cards: [],
-  pinnedDocs: [],
-}
+import { useDocCollection } from './collection'
+import { collectionCover } from './cover'
+import { collectionHref } from './helper'
 
 type TRet = {
   isFAQArticleLayout: boolean
@@ -31,14 +31,17 @@ export default function useLogic(): TRet {
   const dashboard = useDsb()
   const article$ = useArticleUI()
   const { slug: community } = useCommunity()
+  const { selected } = useDocCollection()
+  const collectionId = selected.id
   const navigate = useNavigate()
   const { data } = useQuery(
-    graphqlQueryOptions<{ docCover?: TDocCovers }>(S.docCover, {
+    graphqlQueryOptions<DocCoverQuery>(S.docCover, {
       community,
+      collectionId,
       view: DOC_COVER_VIEW.PUBLIC,
     }),
   )
-  const docCoversData = data?.docCover ?? EMPTY_DOC_COVERS
+  const docCoversData = collectionCover(data?.docCover, selected.slug)
 
   const gotoDetailLayout = (): void => {
     article$.commit({ isFAQArticleLayout: false })
@@ -49,7 +52,7 @@ export default function useLogic(): TRet {
   }
 
   const back2Layout = (): void => {
-    void navigate({ to: `/${community}/doc` as never })
+    void navigate({ to: collectionHref(`/${community}/doc`, selected.slug) as never })
   }
 
   return {

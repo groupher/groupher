@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { DocCollectionContext } from '../collection'
 import QueueEditorAction from './QueueEditorAction'
 
 const mocks = vi.hoisted(() => ({
@@ -33,10 +34,14 @@ const operationName = (document: unknown): string | undefined => {
   return definitions?.find((definition) => definition.name)?.name?.value
 }
 
+const collection = { id: 'collection-1', slug: 'sdk', title: 'SDK' }
+
 const renderAction = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <QueueEditorAction articleId='doc-1' />
+      <DocCollectionContext.Provider value={{ selected: collection, collections: [collection] }}>
+        <QueueEditorAction articleId='doc-1' />
+      </DocCollectionContext.Provider>
     </QueryClientProvider>,
   )
 
@@ -62,6 +67,11 @@ describe('Doc Queue co-author editor entry', () => {
     fireEvent.click(button)
     expect(await screen.findByRole('dialog')).toHaveTextContent('Queue editor')
     expect(mocks.request).toHaveBeenCalledTimes(2)
+    expect(mocks.request.mock.calls[1][1]).toEqual({
+      community: 'home',
+      collectionId: collection.id,
+      articleId: 'doc-1',
+    })
   })
 
   it('hides the editor without draft-read permission', async () => {

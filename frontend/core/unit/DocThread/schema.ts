@@ -18,8 +18,8 @@ export const queueEditorPermissions = graphql(`
 `)
 
 export const queueMemberEditor = graphql(`
-  query DocQueueMemberEditor($community: String!, $articleId: ID!) {
-    docsQueueMember(community: $community, articleId: $articleId) {
+  query DocQueueMemberEditor($community: String!, $collectionId: ID!, $articleId: ID!) {
+    docsQueueMember(community: $community, collectionId: $collectionId, articleId: $articleId) {
       queueRevision
       workingCopy {
         id

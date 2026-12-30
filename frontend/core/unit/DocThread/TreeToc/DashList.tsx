@@ -5,6 +5,8 @@ import { cn } from '~/css'
 import { Link } from '~/platform'
 import type { TDocPublicTreeGroup } from '~/spec'
 
+import { useDocCollection } from '../collection'
+import { collectionHref } from '../helper'
 import { getNodeHref, isExternalHref } from '../Tree/helper'
 import { TREE_TOC_LABEL, TREE_TOC_MOTION } from './constant'
 import { groupTreeTocItems } from './helper'
@@ -19,6 +21,7 @@ type TProps = {
 }
 
 export default function DashList({ activeId, groups, onOpenTree, onSelect }: TProps) {
+  const { selected } = useDocCollection()
   const s = useSalon()
   const groupedItems = groupTreeTocItems(groups)
 
@@ -64,7 +67,7 @@ export default function DashList({ activeId, groups, onOpenTree, onSelect }: TPr
                 <Link
                   key={item.id}
                   className={className}
-                  href={href}
+                  href={collectionHref(href, selected.slug)}
                   navigation='router'
                   aria-label={item.title || 'Untitled'}
                   aria-current={active ? 'location' : undefined}

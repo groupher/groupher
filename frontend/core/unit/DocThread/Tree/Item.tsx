@@ -6,6 +6,8 @@ import { Link } from '~/platform'
 import MarkerRender from '~/render/MarkerRender'
 import type { TDocPublicTreeItem } from '~/spec'
 
+import { useDocCollection } from '../collection'
+import { collectionHref } from '../helper'
 import { getNodeHref, getNodeMarker, isActiveHref, isExternalHref } from './helper'
 import useSalon from './salon/item'
 
@@ -18,6 +20,7 @@ const Item: FC<TProps> = ({ item }) => {
   const href = getNodeHref(item)
   const external = isExternalHref(href)
   const active = isActiveHref(pathname, href)
+  const { selected } = useDocCollection()
   const s = useSalon({ active })
 
   const marker = getNodeMarker(item)
@@ -43,7 +46,7 @@ const Item: FC<TProps> = ({ item }) => {
           {content}
         </a>
       ) : (
-        <Link className={s.link} href={href} navigation='router'>
+        <Link className={s.link} href={collectionHref(href, selected.slug)} navigation='router'>
           {content}
         </Link>
       )}

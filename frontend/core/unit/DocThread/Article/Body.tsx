@@ -1,14 +1,17 @@
-import { lazy, Suspense, useMemo } from 'react'
+import { useMemo } from 'react'
 
 import useArticle from '~/stores/article/hooks'
+import useCommunity from '~/stores/community/hooks'
+import StaticBody from '~/unit/DsbThread/CMS/Docs/Editor/Article/Body/StaticBody'
 
+import { useDocCollection } from '../collection'
 import { parseDocValue } from './helper'
 import useSalon from './salon/body'
 
-const RichEditorStatic = lazy(() => import('~/unit/RichEditor/Static'))
-
 export default function Body() {
   const { doc } = useArticle()
+  const { slug: community } = useCommunity()
+  const { selected } = useDocCollection()
   const s = useSalon()
 
   const value = useMemo(() => {
@@ -20,9 +23,14 @@ export default function Body() {
 
   return (
     <div className={s.wrapper}>
-      <Suspense fallback={null}>
-        <RichEditorStatic value={value} />
-      </Suspense>
+      <StaticBody
+        value={value}
+        imageScope={
+          doc.id
+            ? { source: 'public', articleId: doc.id, community, collectionId: selected.id }
+            : undefined
+        }
+      />
     </div>
   )
 }

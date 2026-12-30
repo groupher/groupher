@@ -308,9 +308,11 @@ export const communityQueries = {
 }
 
 /** Defines the client cache contract for a community's public Docs tree. */
-export const docTreeClientQuery = (community: string) =>
+export const docTreeClientQuery = (community: string, collectionId: string) =>
   queryOptions<TDocPublicTreeQuery>({
-    queryKey: graphqlKeys.document(print(docPublicTree), { community }),
-    queryFn: async () => ({ docPublicTree: await loadDocTree({ data: { community } }) }),
+    queryKey: graphqlKeys.document(print(docPublicTree), { community, collectionId }),
+    queryFn: async () => ({
+      docPublicTree: await loadDocTree({ data: { community, collectionId } }),
+    }),
     meta: { hydration: 'public' },
   })
