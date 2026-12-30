@@ -140,11 +140,13 @@ defmodule GroupherServer.CMS.ProductionSeed.AcceptanceTest do
     doc = manifest["resources"]["DX"]
     site = Repo.get!(CMS.Model.Community, manifest["communities"]["dev"])
     assert {:ok, target} = CMS.Docs.Collections.target(site, doc["collectionId"])
+
     assert Repo.get_by!(CMS.Model.DocsTreeNode,
              collection_id: target.docs_collection_id,
              doc_id: doc["articleId"],
              stage: :public
            )
+
     assert {:ok, ^manifest} = ProductionSeed.Content.apply("content", db, path)
     manifest_file = Path.join(System.tmp_dir!(), "seed-manifest-#{Ecto.UUID.generate()}.json")
     reference_file = manifest_file <> ".references.json"

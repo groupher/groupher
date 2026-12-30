@@ -475,9 +475,13 @@ defmodule GroupherServer.CMS.ProductionSeed.Cleanup do
 
         article ->
           community = Repo.get_by!(Community, slug: resource["community"])
+
           community =
             if article.thread == :doc do
-              command!(CMS.Docs.Collections.target(community, resource["collectionId"]), "doc-site")
+              command!(
+                CMS.Docs.Collections.target(community, resource["collectionId"]),
+                "doc-site"
+              )
             else
               community
             end
