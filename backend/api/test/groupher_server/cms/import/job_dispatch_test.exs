@@ -125,7 +125,13 @@ defmodule GroupherServer.CMS.Import.JobDispatchTest do
     assert {:error, :import_forbidden} = Sources.start(ctx.community, ctx.actor, input)
 
     assert {:error, :import_forbidden} =
-             CMS.retry_doc_import(ctx.community, checked.job_id, ctx.actor, Ecto.UUID.generate())
+             CMS.retry_doc_import(
+               ctx.community,
+               checked.job_id,
+               ctx.actor,
+               Ecto.UUID.generate(),
+               String.duplicate("0", 64)
+             )
 
     assert {:error, :import_forbidden} = CMS.start_doc_import(ctx.community, ctx.actor, ctx.input)
   end
@@ -172,9 +178,23 @@ defmodule GroupherServer.CMS.Import.JobDispatchTest do
     command = Ecto.UUID.generate()
 
     assert {:ok, %{status: :analyzing} = restarted} =
-             CMS.retry_doc_import(ctx.community, job.job_id, ctx.actor, command)
+             CMS.retry_doc_import(
+               ctx.community,
+               job.job_id,
+               ctx.actor,
+               command,
+               failed.retry_generation
+             )
 
-    assert {:ok, ^restarted} = CMS.retry_doc_import(ctx.community, job.job_id, ctx.actor, command)
+    assert {:ok, ^restarted} =
+             CMS.retry_doc_import(
+               ctx.community,
+               job.job_id,
+               ctx.actor,
+               command,
+               failed.retry_generation
+             )
+
     assert {:error, :import_attempt_stale} = CMS.fail_doc_import(principal(), failure)
     assert {:ok, %{claimed: true}} = CMS.claim_doc_import(principal(), key(job, 2))
 
@@ -349,7 +369,13 @@ defmodule GroupherServer.CMS.Import.JobDispatchTest do
     assert {:ok, ^failed} = CMS.fail_doc_import(principal(), fail)
 
     assert {:ok, %{status: :processing}} =
-             CMS.retry_doc_import(site, job.job_id, ctx.actor, Ecto.UUID.generate())
+             CMS.retry_doc_import(
+               site,
+               job.job_id,
+               ctx.actor,
+               Ecto.UUID.generate(),
+               failed.retry_generation
+             )
 
     assert {:error, :import_attempt_stale} = CMS.fail_doc_import(principal(), fail)
   end

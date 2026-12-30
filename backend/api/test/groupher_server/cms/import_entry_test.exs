@@ -66,7 +66,7 @@ defmodule GroupherServer.CMS.ImportEntryTest do
     for operation <- [
           &CMS.doc_import_job(&1, &2, &3),
           &CMS.cancel_doc_import(&1, &2, &3),
-          &CMS.retry_doc_import(&1, &2, &3, Ecto.UUID.generate())
+          &CMS.retry_doc_import(&1, &2, &3, Ecto.UUID.generate(), String.duplicate("0", 64))
         ] do
       assert {:error, :import_input_invalid} = operation.(ctx.community, "bad", ctx.actor)
       assert {:error, :import_job_not_found} = operation.(other, job.job_id, ctx.actor)
@@ -224,9 +224,23 @@ defmodule GroupherServer.CMS.ImportEntryTest do
     command = Ecto.UUID.generate()
 
     assert {:ok, %{status: :analyzing} = restarted} =
-             CMS.retry_doc_import(ctx.community, job.job_id, ctx.actor, command)
+             CMS.retry_doc_import(
+               ctx.community,
+               job.job_id,
+               ctx.actor,
+               command,
+               failed.retry_generation
+             )
 
-    assert {:ok, ^restarted} = CMS.retry_doc_import(ctx.community, job.job_id, ctx.actor, command)
+    assert {:ok, ^restarted} =
+             CMS.retry_doc_import(
+               ctx.community,
+               job.job_id,
+               ctx.actor,
+               command,
+               failed.retry_generation
+             )
+
     assert {:error, :import_attempt_stale} = CMS.fail_doc_import(principal(), failure)
     assert {:ok, %{claimed: true}} = CMS.claim_doc_import(principal(), key(job, 2))
     receipt = receipt(key(job, 2), dataset())

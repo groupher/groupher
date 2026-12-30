@@ -87,7 +87,8 @@ defmodule GroupherServer.CMS.Import.Mappings do
   end
 
   defp changed_fields(previous, current) do
-    fields = ~w(articleId treeNodeId mappingId mappingRevision base audienceDigest retained)
+    fields =
+      ~w(articleId treeNodeId mappingId navigationMappingId mappingRevision base audienceDigest retained)
 
     changes =
       for {key, row} <- previous, field <- fields, row[field] != current[key][field], do: field
@@ -95,7 +96,7 @@ defmodule GroupherServer.CMS.Import.Mappings do
     local =
       for {key, row} <- previous,
           field <-
-            ~w(localDigest normalizedContentDigest navigationDigest assetDigests contentVersionRef unresolvedReference),
+            ~w(localDigest normalizedContentDigest navigationDigest assetDigests contentVersionRef publicSnapshotId title unresolvedReference),
           row["local"][field] != current[key]["local"][field],
           do: "local." <> field
 
@@ -335,7 +336,9 @@ defmodule GroupherServer.CMS.Import.Mappings do
     with {:ok, {plan, _}} <- Plans.frozen(job),
          {:ok, {dataset, _}} <- Datasets.read(job) do
       collections = Map.new(dataset["collections"], &{&1["sourceCollectionKey"], &1})
-      actions = Map.new(plan["decisions"], &{{&1["targetKey"], &1["contentKey"]}, &1["action"]})
+
+      actions =
+        Map.new(plan["decisions"], &{CMS.Import.Planning.Input.decision_key(&1), &1["action"]})
 
       facts = %{
         collections: collections,
@@ -364,6 +367,7 @@ defmodule GroupherServer.CMS.Import.Mappings do
           tree_node_id: row.tree_node_id,
           content_key: row.content_key,
           navigation_digest: row.baseline["navigationDigest"],
+          retained: nil,
           navigation_baseline:
             baselines[{row.source_collection_key, row.node_key, row.baseline["navigationDigest"]}],
           inserted_at: now,
@@ -396,7 +400,8 @@ defmodule GroupherServer.CMS.Import.Mappings do
 
       Repo.insert_all(NavigationMapping, changes,
         conflict_target: [:collection_mapping_id, :node_key],
-        on_conflict: {:replace, [:navigation_digest, :navigation_baseline, :updated_at]}
+        on_conflict:
+          {:replace, [:navigation_digest, :navigation_baseline, :retained, :updated_at]}
       )
 
       {:ok, :pass}
@@ -505,26 +510,60 @@ defmodule GroupherServer.CMS.Import.Mappings do
     Enum.reduce_while(rows, {:ok, :pass}, fn row, _ ->
       binding = bindings[position(row)]
       previous = row["retained"]["binding"]
-      id = previous["mappingId"]
 
       with true <-
-             is_integer(id) and binding["mappingId"] == id and
-               binding["articleId"] == previous["articleId"] and
-               binding["treeNodeId"] == row["plannedNodeId"] and is_map(binding["local"]),
-           %ContentMapping{} = mapping <-
-             Repo.get_by(ContentMapping,
-               id: id,
-               community_id: job.community_id,
-               connection_id: job.connection_id
-             ),
+             is_map(binding) and binding["treeNodeId"] == row["plannedNodeId"] and
+               binding["treeNodeId"] == previous["treeNodeId"] and
+               binding["contentKey"] == previous["contentKey"] and is_map(binding["local"]),
            fingerprint = Map.put(row["retained"], "binding", binding),
-           {:ok, _} <- retain(mapping, fingerprint) do
+           {:ok, _} <- save_retained_mapping(job, previous, binding, fingerprint) do
         {:cont, {:ok, :pass}}
       else
         {:error, _} = error -> {:halt, error}
         _ -> {:halt, {:error, :import_intent_conflict}}
       end
     end)
+  end
+
+  defp save_retained_mapping(job, %{"contentKey" => nil} = previous, binding, fingerprint) do
+    id = previous["navigationMappingId"]
+
+    with true <- is_integer(id) and binding["navigationMappingId"] == id,
+         %NavigationMapping{} = mapping <-
+           Repo.one(
+             from(n in NavigationMapping,
+               join: c in CollectionMapping,
+               on: n.collection_mapping_id == c.id,
+               where:
+                 c.community_id == ^job.community_id and c.connection_id == ^job.connection_id and
+                   c.source_collection_key == ^binding["sourceCollectionKey"] and
+                   n.id == ^id and n.node_key == ^binding["nodeKey"] and
+                   n.tree_node_id == ^binding["treeNodeId"] and is_nil(n.content_key),
+               select: n
+             )
+           ) do
+      Repo.update(Ecto.Changeset.change(mapping, retained: fingerprint))
+    else
+      _ -> {:error, :import_intent_conflict}
+    end
+  end
+
+  defp save_retained_mapping(job, previous, binding, fingerprint) do
+    id = previous["mappingId"]
+
+    with true <-
+           is_integer(id) and binding["mappingId"] == id and
+             binding["articleId"] == previous["articleId"],
+         %ContentMapping{} = mapping <-
+           Repo.get_by(ContentMapping,
+             id: id,
+             community_id: job.community_id,
+             connection_id: job.connection_id
+           ) do
+      retain(mapping, fingerprint)
+    else
+      _ -> {:error, :import_intent_conflict}
+    end
   end
 
   def retain(mapping, fingerprint) when is_map(fingerprint) do

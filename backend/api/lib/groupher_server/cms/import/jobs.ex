@@ -170,14 +170,47 @@ defmodule GroupherServer.CMS.Import.Jobs do
     end)
   end
 
-  def retry(community, id, actor, command_id) do
+  def retry(community, id, actor, command_id, generation) do
     change(community, id, actor, fn job, canonical ->
-      if job.plan_revision > 0 do
-        Execution.retry(job, canonical, actor, command_id)
-      else
-        retry_analysis(job, command_id)
+      with {:ok, :pass} <- verify_retry_generation(job, command_id, generation) do
+        if job.plan_revision > 0 do
+          Execution.retry(job, canonical, actor, command_id)
+        else
+          retry_analysis(job, command_id)
+        end
       end
     end)
+  end
+
+  # Job 锁内首次派发前核对失败集合。同键重放按该命令首次创建尝试前的失败事实复核。
+  defp verify_retry_generation(job, command, generation) do
+    first =
+      Repo.one(
+        from(a in Attempt,
+          where: a.job_id == ^job.id and a.command_id == ^command,
+          order_by: a.id,
+          limit: 1
+        )
+      )
+
+    expected =
+      case first do
+        nil ->
+          retry_generation(job, status(job))
+
+        %Attempt{attempt: number, plan_revision: revision, id: id}
+        when number > 1 and revision == job.plan_revision ->
+          failure_digest(job, id)
+
+        _ ->
+          nil
+      end
+
+    if is_binary(generation) and expected == generation do
+      {:ok, :pass}
+    else
+      {:error, :import_intent_conflict}
+    end
   end
 
   defp retry_analysis(job, command_id) do
@@ -238,11 +271,7 @@ defmodule GroupherServer.CMS.Import.Jobs do
       with {:ok, {plan, _}} <- Plans.frozen(job),
            true <-
              Enum.all?(completed, fn row ->
-               %{
-                 "targetKey" => row.target_key,
-                 "contentKey" => row.content_key,
-                 "action" => row.action
-               } in plan["decisions"]
+               Targets.external_decision(row) in plan["decisions"]
              end) do
         {:ok, pending}
       else
@@ -339,22 +368,23 @@ defmodule GroupherServer.CMS.Import.Jobs do
     }
   end
 
-  defp retry_generation(job, :failed) do
-    failures =
-      Repo.all(
-        from(a in Attempt,
-          where:
-            a.job_id == ^job.id and a.plan_revision == ^job.plan_revision and a.status == :failed,
-          order_by: [a.phase, a.unit_id, a.attempt],
-          select: {a.phase, a.unit_id, a.attempt}
-        )
+  defp retry_generation(job, :failed), do: failure_digest(job, nil)
+  defp retry_generation(_, _), do: nil
+
+  defp failure_digest(job, before_id) do
+    query =
+      from(a in Attempt,
+        where:
+          a.job_id == ^job.id and a.plan_revision == ^job.plan_revision and a.status == :failed,
+        order_by: [a.phase, a.unit_id, a.attempt],
+        select: {a.phase, a.unit_id, a.attempt}
       )
 
+    query = if before_id, do: from(a in query, where: a.id < ^before_id), else: query
+    failures = Repo.all(query)
     facts = Enum.map(failures, &Tuple.to_list/1)
     CMS.Import.Datasets.digest(Jason.encode!([job.hash_id, job.plan_revision, facts]))
   end
-
-  defp retry_generation(_, _), do: nil
 
   defp actions(:analyzing, _, _), do: [:cancel]
   defp actions(:reviewing, _, _), do: [:cancel, :select_targets]

@@ -38,14 +38,8 @@ defmodule GroupherServer.CMS.Import.Confirmation do
          true <- Enum.all?(rows, &Targets.decision?/1) do
       decisions =
         rows
-        |> Enum.sort_by(&{&1.target_key, &1.content_key})
-        |> Enum.map(fn row ->
-          %{
-            "targetKey" => row.target_key,
-            "contentKey" => row.content_key,
-            "action" => row.action
-          }
-        end)
+        |> Enum.map(&Targets.external_decision/1)
+        |> Enum.sort_by(&CMS.Import.Planning.Input.decision_key/1)
 
       {:ok, command, revision, decisions}
     else

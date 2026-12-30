@@ -34,7 +34,7 @@ defmodule GroupherServer.CMS.Import.Planning.Input do
          {:ok, target_index} <- index(targets, & &1["targetKey"]),
          true <- valid_targets?(targets, collections),
          {:ok, completed} <- completed_keys(units),
-         {:ok, decisions_by_key} <- index(decisions, &{&1["targetKey"], &1["contentKey"]}),
+         {:ok, decisions_by_key} <- index(decisions, &decision_key/1),
          true <- valid_decisions?(decisions, target_index, contents),
          {:ok, bindings} <- index(bindings, &binding_key/1),
          true <- valid_bindings?(bindings, target_index, completed),
@@ -50,7 +50,7 @@ defmodule GroupherServer.CMS.Import.Planning.Input do
          contents: contents,
          assets: assets,
          targets: Enum.sort_by(pending, & &1["targetKey"]),
-         decisions: Enum.sort_by(decisions, &{&1["targetKey"], &1["contentKey"]}),
+         decisions: Enum.sort_by(decisions, &decision_key/1),
          actions:
            Map.new(decisions_by_key, fn {key, decision} -> {key, action(decision["action"])} end),
          confirmations:
@@ -158,12 +158,27 @@ defmodule GroupherServer.CMS.Import.Planning.Input do
   defp action("confirmMappingUseSource"), do: "useSource"
   defp action(value), do: value
 
+  def decision_key(%{"contentKey" => content} = row), do: {row["targetKey"], content}
+  def decision_key(row), do: binding_key(row)
+
   defp valid_decisions?(decisions, targets, contents) do
     Enum.all?(decisions, fn row ->
-      map_size(row) == 3 and row["action"] in @actions and
-        Map.has_key?(targets, row["targetKey"]) and Map.has_key?(contents, row["contentKey"]) and
-        (row["action"] not in @mapping_actions or
-           contents[row["contentKey"]]["identity"] == "unresolved")
+      target = targets[row["targetKey"]]
+      content = row["contentKey"]
+
+      cond do
+        is_nil(target) ->
+          false
+
+        Map.has_key?(row, "contentKey") ->
+          map_size(row) == 3 and row["action"] in @actions and Map.has_key?(contents, content) and
+            (row["action"] not in @mapping_actions or
+               contents[content]["identity"] == "unresolved")
+
+        true ->
+          map_size(row) == 4 and row["action"] in ~w(keepLocal useSource) and
+            row["sourceCollectionKey"] in target["sourceCollectionKeys"]
+      end
     end)
   end
 

@@ -27,10 +27,7 @@ defmodule GroupherServer.CMS.Import.Plans do
     targets = Enum.map(input.targets, &Targets.external/1)
     completed = Enum.map(Targets.completed(job), &Targets.external/1)
 
-    decisions =
-      Enum.map(input.decisions, fn d ->
-        %{"targetKey" => d.target_key, "contentKey" => d.content_key, "action" => d.action}
-      end)
+    decisions = Enum.map(input.decisions, &Targets.external_decision/1)
 
     with {:ok, {manifest, blockers}} <- Datasets.read(job),
          {:ok, bindings} <- Bindings.read(job, community, actor, targets ++ completed),

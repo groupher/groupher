@@ -6,6 +6,28 @@ defmodule GroupherServer.CMS.Import.PlanningTest do
 
   @package_b Path.expand("../../../../../../../docs/import/m3-0/a/B", __DIR__)
 
+  test "导航决定只认同一目标内绑定的来源节点，拒绝正文、重复键和越界身份" do
+    input = fixture([{"a", "intro"}, {"b", "guide"}])
+
+    decision = %{
+      "targetKey" => "a",
+      "sourceCollectionKey" => "a",
+      "nodeKey" => "group",
+      "action" => "keepLocal"
+    }
+
+    for rows <- [
+          [decision],
+          [decision, decision],
+          [Map.put(decision, "sourceCollectionKey", "b")],
+          [Map.put(decision, "nodeKey", "page")],
+          [Map.put(decision, "action", "share")],
+          [Map.put(decision, "contentKey", "intro")]
+        ] do
+      assert {:error, :import_input_invalid} = Planning.build(%{input | "decisions" => rows})
+    end
+  end
+
   test "共享正文和新节点引用传递归并，独立副本保留自己的身份" do
     input = fixture([{"a", "intro"}, {"b", "intro"}, {"c", "guide"}, {"d", "copy"}])
     link = %{"sourceCollectionKey" => "b", "nodeKey" => "page", "contentKey" => "intro"}

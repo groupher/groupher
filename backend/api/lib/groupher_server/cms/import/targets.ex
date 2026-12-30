@@ -34,18 +34,39 @@ defmodule GroupherServer.CMS.Import.Targets do
   def validate(_), do: {:error, :import_input_invalid}
 
   def decision?(%{target_key: key, content_key: content, action: action} = row) do
-    map_size(row) == 3 and valid_key?(key) and is_binary(content) and
-      byte_size(content) in 1..255 and
+    map_size(row) == 3 and valid_target_key?(key) and valid_source_key?(content) and
       (action in ~w(keepLocal useSource skip independentCopy share) or
          action in CMS.Import.Planning.Input.mapping_actions())
   end
 
+  def decision?(
+        %{target_key: key, source_collection_key: source, node_key: node, action: action} = row
+      ) do
+    map_size(row) == 4 and valid_target_key?(key) and valid_source_key?(source) and
+      valid_source_key?(node) and
+      action in ~w(keepLocal useSource)
+  end
+
   def decision?(_), do: false
+
+  def external_decision(%{content_key: content} = row) do
+    %{"targetKey" => row.target_key, "contentKey" => content, "action" => row.action}
+  end
+
+  def external_decision(row) do
+    %{
+      "targetKey" => row.target_key,
+      "sourceCollectionKey" => row.source_collection_key,
+      "nodeKey" => row.node_key,
+      "action" => row.action
+    }
+  end
 
   defp normalize(targets) do
     Enum.reduce_while(targets, {:ok, []}, fn input, {:ok, rows} ->
       with %{source_collection_keys: keys} <- input,
-           true <- is_list(keys) and length(keys) in 1..300 and Enum.all?(keys, &valid_key?/1),
+           true <-
+             is_list(keys) and length(keys) in 1..300 and Enum.all?(keys, &valid_source_key?/1),
            true <- length(keys) == length(Enum.uniq(keys)),
            {:ok, row} <- normalize_target(Map.delete(input, :source_collection_keys)) do
         {:cont, {:ok, [Map.put(row, :source_collection_keys, keys) | rows]}}
@@ -57,7 +78,7 @@ defmodule GroupherServer.CMS.Import.Targets do
 
   defp normalize_target(%{target_key: key, existing_collection_id: id} = input)
        when map_size(input) == 2 and is_binary(id) and byte_size(id) == 36 do
-    with true <- valid_key?(key),
+    with true <- valid_target_key?(key),
          {:ok, id} <- Ecto.UUID.cast(id) do
       {:ok, %{target_key: key, collection_id: id}}
     else
@@ -68,7 +89,7 @@ defmodule GroupherServer.CMS.Import.Targets do
   defp normalize_target(%{target_key: key, new_collection_spec: spec} = input)
        when map_size(input) == 2 and is_map(spec) and map_size(spec) == 3 do
     with %{name: name, slug: slug, request_key: request_key} <- spec,
-         true <- valid_key?(key),
+         true <- valid_target_key?(key),
          true <- is_binary(name) and String.valid?(name) and not String.contains?(name, <<0>>),
          true <- is_binary(slug) and String.valid?(slug),
          true <- is_binary(request_key) and byte_size(request_key) == 36,
@@ -83,8 +104,11 @@ defmodule GroupherServer.CMS.Import.Targets do
 
   defp normalize_target(_), do: {:error, :import_input_invalid}
 
-  defp valid_key?(key) do
-    is_binary(key) and byte_size(key) in 1..128 and String.valid?(key) and
+  defp valid_target_key?(key), do: valid_key?(key, 128)
+  defp valid_source_key?(key), do: valid_key?(key, 255)
+
+  defp valid_key?(key, max_bytes) do
+    is_binary(key) and byte_size(key) in 1..max_bytes and String.valid?(key) and
       not String.contains?(key, <<0>>) and String.trim(key) != ""
   end
 

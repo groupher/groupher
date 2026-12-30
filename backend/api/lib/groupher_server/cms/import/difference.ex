@@ -305,7 +305,10 @@ defmodule GroupherServer.CMS.Import.Difference do
 
   defp navigation(job, dataset, plan, target, operation, binding) do
     collections = Map.new(dataset["collections"], &{&1["sourceCollectionKey"], &1})
-    actions = Map.new(plan["decisions"], &{{&1["targetKey"], &1["contentKey"]}, &1["action"]})
+
+    actions =
+      Map.new(plan["decisions"], &{CMS.Import.Planning.Input.decision_key(&1), &1["action"]})
+
     facts = %{collections: collections, targets: [target], actions: actions, bindings: %{}}
 
     with {:ok, nodes} <- CMS.Import.Planning.Navigation.collect(facts) do

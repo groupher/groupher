@@ -18,6 +18,7 @@ defmodule GroupherServer.CMS.Import.Model.NavigationMapping do
     field(:tree_node_id, :string)
     field(:navigation_digest, :string)
     field(:navigation_baseline, :map)
+    field(:retained, :map)
     timestamps()
   end
 end

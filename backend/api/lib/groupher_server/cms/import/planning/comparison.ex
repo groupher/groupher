@@ -4,11 +4,26 @@ defmodule GroupherServer.CMS.Import.Planning.Comparison do
 
       来源 / Base / Local -> 导航及正文决定 -> 待写操作与保留凭据
   """
+  alias GroupherServer.CMS
+  alias CMS.Import.Planning.Input
+
   @doc "保留凭据仅在同一来源、映射、版本及共享受众下生效。"
   def operations(nodes, facts) do
-    selected = MapSet.new(nodes, &{&1.target, &1.content})
+    selected =
+      for node <- nodes, node.kind != "removed", into: MapSet.new() do
+        if node.kind == "page" do
+          {node.target, node.content}
+        else
+          {node.target, node.collection, node.key}
+        end
+      end
 
-    if Enum.all?(facts.decisions, &MapSet.member?(selected, {&1["targetKey"], &1["contentKey"]})) do
+    if Enum.all?(facts.decisions, fn row ->
+         key = Input.decision_key(row)
+
+         MapSet.member?(selected, key) and
+           (tuple_size(key) == 2 or not is_nil(facts.bindings[key]))
+       end) do
       content_bindings =
         facts.bindings
         |> Map.values()
@@ -25,7 +40,14 @@ defmodule GroupherServer.CMS.Import.Planning.Comparison do
     binding = facts.bindings[{node.target, node.collection, node.key}]
     content = facts.contents[node.content]
     key = {node.target, node.content}
-    action = facts.actions[key]
+
+    action =
+      if node.content do
+        facts.actions[key]
+      else
+        facts.actions[{node.target, node.collection, node.key}]
+      end
+
     identity = identity(node, action, facts)
     previous = content_bindings[{node.target, node.content}] || []
     moved = is_nil(binding) and previous != []
@@ -143,7 +165,11 @@ defmodule GroupherServer.CMS.Import.Planning.Comparison do
         {key, facts.assets[key]["digest"]}
       end
 
+    # 原生 v2 的清单标题来自首个导航位置，只有 GitHub 清单提供独立文章标题。
+    title = if facts.dataset["source"]["platform"] == "github", do: content["title"]
+
     %{
+      "sourceTitle" => title,
       "sourceKey" => facts.source_key,
       "sourceRevision" => facts.dataset["source"]["revision"],
       "parserVersion" => facts.dataset["parserVersion"],
@@ -256,12 +282,15 @@ defmodule GroupherServer.CMS.Import.Planning.Comparison do
   end
 
   defp compare_body(base, local, proof, action) do
-    previous = {base["normalizedContentDigest"], base["assetDigests"]}
-    current = local_content(base, local)
-    source = {proof["normalizedContentDigest"], proof["assetDigests"]}
+    {body, assets} = local_content(base, local)
+    title = proof["sourceTitle"]
+    local_title = if is_binary(title), do: local["title"]
+    previous = {base["normalizedContentDigest"], base["assetDigests"], base["sourceTitle"]}
+    current = {body, assets, local_title}
+    source = {proof["normalizedContentDigest"], proof["assetDigests"], title}
 
     cond do
-      not Enum.all?([previous, current, source], fn {body, assets} ->
+      not Enum.all?([previous, current, source], fn {body, assets, _title} ->
         is_binary(body) and is_map(assets)
       end) ->
         "conflict"

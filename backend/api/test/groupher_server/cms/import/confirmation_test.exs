@@ -164,12 +164,35 @@ defmodule GroupherServer.CMS.Import.ConfirmationTest do
     failed_key = attempt_key(ctx.job, failed)
     assert {:ok, %{claimed: true}} = CMS.claim_doc_import(principal, failed_key)
     failure = Map.merge(failed_key, %{error_code: "upload_failed", retryable: true})
-    assert {:ok, %{status: :failed, retryable: true}} = CMS.fail_doc_import(principal, failure)
+
+    assert {:ok, %{status: :failed, retryable: true} = failure_state} =
+             CMS.fail_doc_import(principal, failure)
+
     command = Ecto.UUID.generate()
-    assert {:ok, current} = Jobs.retry(ctx.community, ctx.job.hash_id, ctx.actor, command)
-    assert {:ok, ^current} = Jobs.retry(ctx.community, ctx.job.hash_id, ctx.actor, command)
-    assert [%Attempt{unit_id: unit, attempt: 2}] = Repo.all_by(Attempt, command_id: command)
+    delayed = Ecto.UUID.generate()
+
+    retry = fn id, generation ->
+      Jobs.retry(ctx.community, ctx.job.hash_id, ctx.actor, id, generation)
+    end
+
+    assert {:ok, current} = retry.(command, failure_state.retry_generation)
+    assert {:ok, ^current} = retry.(command, failure_state.retry_generation)
+
+    assert [%Attempt{unit_id: unit, attempt: 2} = second] =
+             Repo.all_by(Attempt, command_id: command)
+
     assert unit == failed.unit_id
+
+    next_key = attempt_key(ctx.job, second)
+    assert {:ok, %{claimed: true}} = CMS.claim_doc_import(principal, next_key)
+    next_failure = Map.merge(next_key, %{error_code: "upload_failed", retryable: true})
+    assert {:ok, %{status: :failed} = next} = CMS.fail_doc_import(principal, next_failure)
+    assert next.retry_generation != failure_state.retry_generation
+    assert {:error, :import_intent_conflict} = retry.(delayed, failure_state.retry_generation)
+    assert {:ok, ^next} = retry.(command, failure_state.retry_generation)
+    assert {:error, :import_intent_conflict} = retry.(command, next.retry_generation)
+    assert Repo.all_by(Attempt, command_id: delayed) == []
+    assert length(Repo.all_by(Attempt, job_id: ctx.job.id)) == 3
     assert {:ok, ^receipt} = Import.apply(principal, execution)
     assert length(Repo.all_by(Item, job_id: ctx.job.id)) == 1
   end

@@ -40,7 +40,15 @@ defmodule GroupherServer.CMS.DocTree.Workflows.Import.Materialize do
          {:ok, identities} <- article_ids(operations),
          {:ok, :pass} <- verify_bindings(operations, bindings),
          {:ok, prepared} <-
-           prepare_contents(writes, identities, references, states, contents, bodies),
+           prepare_contents(
+             writes,
+             identities,
+             references,
+             states,
+             contents,
+             bodies,
+             dataset["source"]["platform"]
+           ),
          {:ok, targets, mappings} <-
            prepare_trees(operations, references, sources, identities, dataset, contents, bindings) do
       {:ok, %{targets: targets, contents: prepared, mappings: mappings}}
@@ -88,7 +96,7 @@ defmodule GroupherServer.CMS.DocTree.Workflows.Import.Materialize do
     if valid, do: {:ok, :pass}, else: {:error, :import_intent_conflict}
   end
 
-  defp prepare_contents(writes, ids, references, states, contents, bodies) do
+  defp prepare_contents(writes, ids, references, states, contents, bodies, platform) do
     Enum.reduce_while(writes, {:ok, []}, fn row, {:ok, acc} ->
       key = row["contentKey"]
       id = ids[row["contentIdentity"]]
@@ -99,6 +107,14 @@ defmodule GroupherServer.CMS.DocTree.Workflows.Import.Materialize do
            true <- is_list(assets),
            true <- is_binary(title) and is_map(bodies[key]),
            true <- row["contentDecision"] == "create" == is_nil(states[id]) do
+        # 原生包的首个页面标题只用于初次建文。已有文章继续沿用自己的标题。
+        attrs = %{body_bag: bodies[key]}
+
+        attrs =
+          if platform == "github" or is_nil(states[id]),
+            do: Map.put(attrs, :title, title),
+            else: attrs
+
         item = %{
           community: references.trees[row["targetKey"]].community,
           target_key: row["targetKey"],
@@ -106,7 +122,7 @@ defmodule GroupherServer.CMS.DocTree.Workflows.Import.Materialize do
           asset_keys: assets,
           article_id: id,
           state: states[id],
-          attrs: %{title: title, body_bag: bodies[key]}
+          attrs: attrs
         }
 
         {:cont, {:ok, [item | acc]}}
@@ -377,6 +393,7 @@ defmodule GroupherServer.CMS.DocTree.Workflows.Import.Materialize do
         baseline = %{
           "sourceRevision" => dataset["source"]["revision"],
           "sourceDigest" => source["sourceDigest"],
+          "sourceTitle" => if(dataset["source"]["platform"] == "github", do: source["title"]),
           "localDigest" => local["localDigest"],
           "normalizedContentDigest" => digest,
           "contentVersionRef" => local["contentVersionRef"],

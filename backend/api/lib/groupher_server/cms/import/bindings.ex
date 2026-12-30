@@ -22,6 +22,7 @@ defmodule GroupherServer.CMS.Import.Bindings do
   alias CMS.Model.{
     Article,
     ArticleBody,
+    ArticlePublic,
     ArticlePublicBody,
     ArticleWorkingCopy,
     Community,
@@ -147,7 +148,9 @@ defmodule GroupherServer.CMS.Import.Bindings do
           baseline: b.baseline,
           revision: b.revision,
           mapping_id: b.id,
+          navigation_mapping_id: n.id,
           retained: d.fingerprint,
+          navigation_retained: n.retained,
           navigation_digest: n.navigation_digest
         }
       )
@@ -226,7 +229,7 @@ defmodule GroupherServer.CMS.Import.Bindings do
 
       local = local(row, node, index, bodies[row.article_id])
 
-      %{
+      binding = %{
         "targetKey" => target["targetKey"],
         "sourceCollectionKey" => row.source,
         "nodeKey" => row.node,
@@ -241,6 +244,15 @@ defmodule GroupherServer.CMS.Import.Bindings do
         "authorized" => true,
         "retained" => row.retained
       }
+
+      if is_nil(row.content_key) do
+        Map.merge(binding, %{
+          "navigationMappingId" => row.navigation_mapping_id,
+          "retained" => row.navigation_retained
+        })
+      else
+        binding
+      end
     end
   end
 
@@ -250,8 +262,10 @@ defmodule GroupherServer.CMS.Import.Bindings do
     public =
       Repo.all(
         from(b in ArticlePublicBody,
+          join: public in ArticlePublic,
+          on: public.article_id == b.article_id and public.snapshot_id == b.snapshot_id,
           where: b.article_id in ^ids,
-          select: {b.article_id, b.snapshot_id, b.json}
+          select: {b.article_id, b.snapshot_id, b.json, public.title}
         )
       )
 
@@ -261,14 +275,22 @@ defmodule GroupherServer.CMS.Import.Bindings do
           join: b in ArticleBody,
           on: b.id == w.body_id,
           where: w.article_id in ^ids and w.scope_type == :default and w.scope_id == w.article_id,
-          select: {w.article_id, w.id, w.revision, b.json}
+          select: {w.article_id, w.id, w.revision, b.json, w.title}
         )
       )
 
-    Map.merge(
-      Map.new(public, fn {id, ref, json} -> {id, {ref, json}} end),
-      Map.new(drafts, fn {id, ref, revision, json} -> {id, {"#{ref}:#{revision}", json}} end)
-    )
+    # D 只决定编辑内容。共享位置可能发布另一份 Q，即使 D 未变也要复核正式版本。
+    public = Map.new(public, fn {id, ref, json, title} -> {id, {ref, json, title, ref}} end)
+
+    Enum.reduce(drafts, public, fn {id, copy, revision, json, title}, acc ->
+      public_ref =
+        case public[id] do
+          {_, _, _, ref} -> ref
+          nil -> nil
+        end
+
+      Map.put(acc, id, {"#{copy}:#{revision}", json, title, public_ref})
+    end)
   end
 
   defp audience([], _), do: {:ok, %{}}
@@ -430,12 +452,17 @@ defmodule GroupherServer.CMS.Import.Bindings do
     local = %{"codecVersion" => "plate-v1", "navigationDigest" => navigation}
 
     case body do
-      {ref, json} ->
+      {ref, json, title, public_ref} ->
         facts = normalized(json, row, index)
 
         Map.merge(
           local,
-          Map.merge(facts, %{"contentVersionRef" => ref, "localDigest" => Datasets.digest(json)})
+          Map.merge(facts, %{
+            "title" => title,
+            "contentVersionRef" => ref,
+            "publicSnapshotId" => public_ref,
+            "localDigest" => Datasets.digest(json)
+          })
         )
 
       nil ->

@@ -46,10 +46,16 @@ defmodule GroupherServer.CMS.Import.CrossCommunityRoundtripTest do
   end
 
   test "执行单元独立计时，已完成的回执只读，手动重试仅重派超时单元" do
-    {ctx, job, done, pending, receipt} = partially_failed_import()
+    {ctx, job, done, pending, receipt, generation} = partially_failed_import()
 
     assert {:ok, %{status: :processing}} =
-             CMS.retry_doc_import(ctx.site, job.hash_id, ctx.actor, Ecto.UUID.generate())
+             CMS.retry_doc_import(
+               ctx.site,
+               job.hash_id,
+               ctx.actor,
+               Ecto.UUID.generate(),
+               generation
+             )
 
     attempts = Repo.all_by(CMS.Import.Model.Job.Attempt, job_id: job.id, phase: "apply")
     assert length(attempts) == 3
@@ -66,7 +72,7 @@ defmodule GroupherServer.CMS.Import.CrossCommunityRoundtripTest do
   end
 
   test "部分成功后失败目标的独立草稿变化，拒绝重试旧计划并保留成功回执" do
-    {ctx, job, done, pending, receipt} = partially_failed_import()
+    {ctx, job, done, pending, receipt, generation} = partially_failed_import()
     assert {:ok, {plan, _digest}} = CMS.Import.Plans.frozen(job)
     [unit] = Enum.filter(plan["units"], &(&1["unitId"] == pending.unit_id))
 
@@ -99,7 +105,13 @@ defmodule GroupherServer.CMS.Import.CrossCommunityRoundtripTest do
     before_retry = state(ctx)
 
     assert {:error, :import_intent_conflict} =
-             CMS.retry_doc_import(ctx.site, job.hash_id, ctx.actor, Ecto.UUID.generate())
+             CMS.retry_doc_import(
+               ctx.site,
+               job.hash_id,
+               ctx.actor,
+               Ecto.UUID.generate(),
+               generation
+             )
 
     assert {:ok, ^receipt} = Import.apply(principal(), done)
     assert {:error, :import_attempt_stale} = Import.apply(principal(), pending)
@@ -123,6 +135,14 @@ defmodule GroupherServer.CMS.Import.CrossCommunityRoundtripTest do
     assert map_size(first["articles"]) == 3
     exported = export(source)
     assert {:ok, package} = NativePackage.validate(exported)
+    assert map_size(package.bodies) == 3
+    assert Enum.all?(Map.values(package.bodies), &(&1 != []))
+    [original_image] = original.manifest["assets"]
+    [exported_image] = package.manifest["assets"]
+
+    assert Map.fetch!(exported, exported_image["path"]) ==
+             Map.fetch!(files, original_image["path"])
+
     assert semantics(package) == semantics(normalized_source(original))
     refute String.contains?(exported["manifest.json"], source.site.docs_collection_id)
 
@@ -322,12 +342,13 @@ defmodule GroupherServer.CMS.Import.CrossCommunityRoundtripTest do
     assert {:error, :import_attempt_stale} = CMS.fail_doc_import(principal(), failure)
     assert {:ok, receipt} = Import.apply(principal(), done)
 
-    assert {:ok, %{status: :failed, error_code: "import_execution_timeout", retryable: true}} =
+    assert {:ok,
+            %{status: :failed, error_code: "import_execution_timeout", retryable: true} = failed} =
              CMS.Import.Reconciliation.reconcile(ctx.site, job.hash_id, ctx.actor)
 
     assert {:ok, ^receipt} = Import.apply(principal(), done)
 
-    {ctx, job, done, pending, receipt}
+    {ctx, job, done, pending, receipt, failed.retry_generation}
   end
 
   defp community do

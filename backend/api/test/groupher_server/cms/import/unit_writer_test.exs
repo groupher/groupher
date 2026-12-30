@@ -680,13 +680,21 @@ defmodule GroupherServer.CMS.Import.UnitWriterTest do
     input = Map.put(batch, :request_bytes, byte_size(Jason.encode!(batch)))
     assert {:ok, %{counts: %{"ready" => 3}}} = Staging.stage(FlowHelpers.principal(), input)
 
-    assert {:ok, _} =
+    assert {:ok, failed} =
              Units.exhaust(
                Map.drop(key, [:dataset_digest, :plan_digest]),
                "import_workflow_failed"
              )
 
-    assert {:ok, _} = Jobs.retry(ctx.primary, job.hash_id, ctx.actor, Ecto.UUID.generate())
+    assert {:ok, _} =
+             Jobs.retry(
+               ctx.primary,
+               job.hash_id,
+               ctx.actor,
+               Ecto.UUID.generate(),
+               failed.retry_generation
+             )
+
     retry = claim_unit(job, unit, 2)
     assert {:ok, %{pending_keys: []}} = Staging.resume(FlowHelpers.principal(), retry)
     assert {:ok, receipt} = CMS.DocTree.Workflows.Import.apply(FlowHelpers.principal(), retry)

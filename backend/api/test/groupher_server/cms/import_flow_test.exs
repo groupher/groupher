@@ -249,13 +249,29 @@ defmodule GroupherServer.CMS.ImportFlowTest do
       |> Map.drop([:dataset_digest, :plan_digest])
       |> Map.merge(%{error_code: "network", retryable: true})
 
-    assert {:ok, %{status: :failed, retryable: true}} = CMS.fail_doc_import(principal(), failure)
+    assert {:ok, %{status: :failed, retryable: true} = failed} =
+             CMS.fail_doc_import(principal(), failure)
+
     command = Ecto.UUID.generate()
 
     assert {:ok, %{status: :processing} = retry} =
-             CMS.retry_doc_import(ctx.site, job.job_id, ctx.actor, command)
+             CMS.retry_doc_import(
+               ctx.site,
+               job.job_id,
+               ctx.actor,
+               command,
+               failed.retry_generation
+             )
 
-    assert {:ok, ^retry} = CMS.retry_doc_import(ctx.site, job.job_id, ctx.actor, command)
+    assert {:ok, ^retry} =
+             CMS.retry_doc_import(
+               ctx.site,
+               job.job_id,
+               ctx.actor,
+               command,
+               failed.retry_generation
+             )
+
     assert {:error, :import_attempt_stale} = Import.apply(principal(), other_key)
     assert {:ok, ^receipt} = Import.apply(principal(), shared_key)
     assert length(Repo.all_by(Attempt, job_id: row(job).id, phase: "apply")) == 3
@@ -643,6 +659,129 @@ defmodule GroupherServer.CMS.ImportFlowTest do
     assert draft["bodyMarkdownToc"]["items"] == toc
   end
 
+  test "本地 Group 改名后重导原包，保留目录且可重放", ctx do
+    bodies = %{"intro" => bag("Original")}
+    commit(ctx, bodies)
+    rename_navigation(ctx, :group, "Local group")
+    {job, key} = processing(ctx, bodies)
+
+    assert [%{"navigationDecision" => "keepLocal"}] =
+             Enum.filter(job.plan["operations"], &(&1["nodeKey"] == "group"))
+
+    assert {:ok, receipt} = Import.apply(principal(), key)
+    assert {:ok, ^receipt} = Import.apply(principal(), key)
+    assert navigation(ctx, :group).title == "Local group"
+    {repeat, retry} = processing(ctx, bodies)
+    assert repeat.plan["conflicts"] == []
+    assert {:ok, _} = Import.apply(principal(), retry)
+    assert navigation(ctx, :group).title == "Local group"
+
+    rename_navigation(ctx, :group, "Edited again")
+    reviewed = review(ctx.site, ctx.actor, manifest(bodies))
+    selected = select(ctx.site, ctx.actor, reviewed, [target(ctx.site)])
+    assert [%{"code" => "retainedChanged", "nodeKey" => "group"}] = selected.plan["conflicts"]
+  end
+
+  test "Tab 双方改名按稳定定位选择来源，正文仍独立更新", ctx do
+    commit(ctx, %{"intro" => bag("Original")})
+    rename_navigation(ctx, :tab, "Local tab")
+    bodies = %{"intro" => bag("Updated")}
+
+    data =
+      put_in(
+        manifest(bodies),
+        ["collections", Access.at(0), "tabs", Access.at(0), "title"],
+        "Source tab"
+      )
+
+    reviewed = review(ctx.site, ctx.actor, data)
+    selected = select(ctx.site, ctx.actor, reviewed, [target(ctx.site)])
+
+    assert [
+             %{
+               "code" => "divergentChanges",
+               "targetKey" => "desktop",
+               "sourceCollectionKey" => "manual",
+               "nodeKey" => "tab",
+               "contentKey" => nil
+             }
+           ] = selected.plan["conflicts"]
+
+    decision = %{
+      target_key: "desktop",
+      source_collection_key: "manual",
+      node_key: "tab",
+      action: "useSource"
+    }
+
+    selected = select(ctx.site, ctx.actor, selected, [target(ctx.site)], [decision])
+    assert selected.plan["conflicts"] == []
+    job = confirm(ctx, selected, [decision])
+    key = claim_unit(job, hd(job.plan["units"]))
+    assert {:ok, _} = stage(key, bodies, ["intro"])
+    assert {:ok, receipt} = Import.apply(principal(), key)
+    assert {:ok, ^receipt} = Import.apply(principal(), key)
+    assert navigation(ctx, :tab).title == "Source tab"
+    [mapping] = mappings(ctx)
+    assert CMS.Articles.Body.document(draft(mapping.article_id)).plain_text == "Updated"
+  end
+
+  test "Group 冲突选择保留本地，提交前再次改名拒绝旧计划", ctx do
+    bodies = %{"intro" => bag("Original")}
+    commit(ctx, bodies)
+    rename_navigation(ctx, :group, "Local group")
+
+    data =
+      put_in(
+        manifest(bodies),
+        ["collections", Access.at(0), "tabs", Access.at(0), "groups", Access.at(0), "title"],
+        "Source group"
+      )
+
+    reviewed = review(ctx.site, ctx.actor, data)
+    selected = select(ctx.site, ctx.actor, reviewed, [target(ctx.site)])
+    assert [%{"code" => "divergentChanges", "nodeKey" => "group"}] = selected.plan["conflicts"]
+
+    decision = %{
+      target_key: "desktop",
+      source_collection_key: "manual",
+      node_key: "group",
+      action: "keepLocal"
+    }
+
+    selected = select(ctx.site, ctx.actor, selected, [target(ctx.site)], [decision])
+    assert selected.plan["conflicts"] == []
+    job = confirm(ctx, selected, [decision])
+    key = claim_unit(job, hd(job.plan["units"]))
+    rename_navigation(ctx, :group, "Newer group")
+    assert {:error, :import_intent_conflict} = Import.apply(principal(), key)
+    assert navigation(ctx, :group).title == "Newer group"
+    assert row(job).status == :processing
+    refute row(job).result["unitReceipts"]
+  end
+
+  defp navigation(ctx, type) do
+    Repo.get_by!(DocsTreeNode,
+      collection_id: ctx.site.docs_collection_id,
+      stage: :draft,
+      type: type
+    )
+  end
+
+  defp rename_navigation(ctx, type, title) do
+    assert {:ok, queue} = Queue.read(ctx.site)
+
+    assert {:ok, _} =
+             CMS.DocTree.Commands.UpdateWorkspaceNode.execute(
+               ctx.site,
+               queue.tree_lock_version,
+               navigation(ctx, type).node_id,
+               %{title: title},
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+  end
+
   for change <- [:directory, :body] do
     test "确认后 #{change} 发生变化，超时可以收尾但旧计划不能重试", ctx do
       commit(ctx, %{"intro" => bag("Initial")})
@@ -659,13 +798,20 @@ defmodule GroupherServer.CMS.ImportFlowTest do
       started = DateTime.add(DateTime.utc_now(:second), -1_300)
       Repo.update!(Ecto.Changeset.change(attempt, inserted_at: started))
 
-      assert {:ok, %{status: :failed, error_code: "import_execution_timeout", retryable: true}} =
+      assert {:ok,
+              %{status: :failed, error_code: "import_execution_timeout", retryable: true} = failed} =
                CMS.Import.Reconciliation.reconcile(ctx.site, job.job_id, ctx.actor)
 
       assert {:error, :import_attempt_stale} = Import.apply(principal(), key)
 
       assert {:error, :import_intent_conflict} =
-               CMS.retry_doc_import(ctx.site, job.job_id, ctx.actor, Ecto.UUID.generate())
+               CMS.retry_doc_import(
+                 ctx.site,
+                 job.job_id,
+                 ctx.actor,
+                 Ecto.UUID.generate(),
+                 failed.retry_generation
+               )
 
       assert [%Attempt{attempt: 1, status: :failed}] =
                Repo.all_by(Attempt, job_id: row(job).id, unit_id: key.unit_id)
@@ -710,7 +856,11 @@ defmodule GroupherServer.CMS.ImportFlowTest do
                      waiter =
                        Task.async(fn ->
                          Sandbox.unboxed_run(Repo, fn ->
-                           [[pid]] = Repo.query!("SELECT pg_backend_pid()").rows
+                           pid =
+                             Repo.one!(
+                               from(p in fragment("pg_backend_pid()"), select: fragment("?", p))
+                             )
+
                            send(parent, {:apply_started, pid})
                            Import.apply(principal(), key)
                          end)
@@ -770,7 +920,11 @@ defmodule GroupherServer.CMS.ImportFlowTest do
                    waiter =
                      Task.async(fn ->
                        Sandbox.unboxed_run(Repo, fn ->
-                         [[pid]] = Repo.query!("SELECT pg_backend_pid()").rows
+                         pid =
+                           Repo.one!(
+                             from(p in fragment("pg_backend_pid()"), select: fragment("?", p))
+                           )
+
                          send(parent, {:staging_started, pid})
                          stage(key, bodies, ["intro"])
                        end)
@@ -842,8 +996,15 @@ defmodule GroupherServer.CMS.ImportFlowTest do
 
   defp blocked?(pid) do
     Enum.reduce_while(1..200, false, fn _, _ ->
-      case Repo.query!("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))", [pid]).rows do
-        [[true]] ->
+      blocked =
+        Repo.exists?(
+          from(p in fragment("pg_blocking_pids(?::integer)", ^pid),
+            where: fragment("pg_backend_pid() = ANY(?)", p)
+          )
+        )
+
+      case blocked do
+        true ->
           {:halt, true}
 
         _ ->

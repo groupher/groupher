@@ -35,11 +35,15 @@ defmodule GroupherServer.CMS.Import.Entry do
     end
   end
 
-  def retry(community, job_id, actor, command_id) do
+  def retry(community, job_id, actor, command_id, generation) do
     with {:ok, :pass} <- user_scope(community, actor),
          {:ok, id} <- uuid(job_id),
-         {:ok, command} <- uuid(command_id) do
-      Jobs.retry(community, id, actor, command)
+         {:ok, command} <- uuid(command_id),
+         true <- is_binary(generation) and Regex.match?(~r/\A[0-9a-f]{64}\z/, generation) do
+      Jobs.retry(community, id, actor, command, generation)
+    else
+      false -> {:error, :import_input_invalid}
+      {:error, _} = error -> error
     end
   end
 
