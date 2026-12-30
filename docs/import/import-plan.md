@@ -1,6 +1,6 @@
 # ImportPlan：不可变导入执行计划
 
-> 状态：目标方案。
+> 状态：不可变计划设计。下文单目标示例仅说明计划内部结构。M3 的任务生命周期、调度和批次按[架构方案](roadmap/import-architecture-refactor.md)执行，身份和同步按[多集合合同](../feature/docs/roadmap/architecture/import-contract.md)执行。
 >
 > 范围：公开 GitHub Repo → Groupher Docs 的 Analyze、Review、Apply 协议。本文不把批量导入
 > 扩展到 Post/Changelog，也不改变 Worker/Phoenix ownership、Files SDK、BodyBag staging 或 Docs
@@ -12,6 +12,14 @@
 > Source of truth：总体 ownership 仍以 [`import-architecture.md`](./import-architecture.md)
 > 为准；产品步骤以 [`bulk-import.md`](./bulk-import.md) 为准；临时对象与 staging 以
 > [`import-file-sdk.md`](./import-file-sdk.md) 为准。本文新增的是 Review 与 Apply 之间的不可变执行契约。
+
+## 当前执行合同
+
+从 [Job 入口](README.md#当前入口)发起分析。Phoenix 按 Job 和修订冻结计划，Worker 只保存对应不可变预览。客户端提交明确目标、正文决定与计划版本，不能自行提供授权、基线或执行树。确认时校验当前决定，切换目标或跳过页面后重算。已提交单元不重复执行。
+
+[计划构建](m3-1/plan.md) · [确认](m3-1/confirm.md) · [暂存](m3-1/staging.md) · [事务提交](m3-1/commit.md) · [计划回归](../../backend/api/test/groupher_server/cms/import/planning/planning_test.exs)
+
+以下保留原设计的问题背景、单目标示例和验收要求。涉及旧 Preview 或确认后创建任务的叙述按历史背景阅读。
 
 ## 1. 问题
 
@@ -139,6 +147,8 @@ Platform Source
 
 ## 4. ImportPlan 与现有对象的关系
 
+M3 在分析前创建一个社区级 ImportJob。预览记录是受控产物。每次确认绑定不可变的计划修订、目标列表和依赖分组。以下为单目标模型对照。
+
 ```text
 PreviewRecord
   谁请求、属于哪个 community、TTL、Workflow ref
@@ -162,7 +172,7 @@ ImportSourceMapping
 不能合并：
 
 - Plan 不承载 process/progress。
-- Job 不重新承担来源分析。
+- Job 跟踪分析进度，来源解析由 Worker 执行。
 - Dataset 不包含用户对目标冲突的决策。
 - Mapping 不是某次执行日志。
 
@@ -210,10 +220,10 @@ upsert_mapping
 
 不能把操作退化成自由形式 `{table, action, attrs}`。
 
-### 5.5 Plan 不能承诺部分 Apply
+### 5.5 每个执行单元原子应用
 
-Docs Writer 仍执行整棵树原子事务。JobItem/operation 的完成状态用于 preparation/staging 和诊断；
-最终 Docs apply 成功则全部可见，失败则全部回滚。
+每个硬依赖连通分量内的所有目标共用一个事务，独立单元可分别成功。JobItem/operation 的完成状态用于 preparation/staging 和诊断；
+单元提交后草稿一起可见，失败则该单元全部回滚。改选后按已提交状态重算未完成单元。
 
 ## 6. Analyze 与 Plan 构建
 
@@ -293,8 +303,9 @@ POST apply(planRef, planDigest, decisions, commandId)
   -> Gate doc.import
   -> revalidate source Dataset artifacts
   -> revalidate targetRevision and mapped targets
-  -> create ImportJob + JobItems
-  -> return jobRef
+  -> verify existing ImportJob + planRevision
+  -> freeze targets and units, record JobItems + dispatch intent
+  -> return existing jobId
 ```
 
 Apply admission 成功后，Back/reset 不能把已创建的 Job 当作临时 Preview 删除。
@@ -349,7 +360,7 @@ lock Job + target Draft/Tree
 ```text
 GraphQL apply mutation
   -> CMS.DocTree.Workflows.Import
-       -> Gate / Plan validation / Job creation
+       -> Gate / Plan validation / existing Job admission
        -> CMS.Command shared execution boundary
             -> transaction / command receipt / retry recovery
 ```
@@ -381,7 +392,7 @@ GET /jobs/:jobRef
 
 GraphQL 可以继续承担 Phoenix Job read/write transport；Node 内部 API 不因此复制 Domain writer。
 
-## 12. 分阶段迁移
+## 12. 分阶段迁移（原计划对照，实施顺序以 M3.0–M3.6 为准）
 
 ### Phase 0：命名与 artifact 收口
 

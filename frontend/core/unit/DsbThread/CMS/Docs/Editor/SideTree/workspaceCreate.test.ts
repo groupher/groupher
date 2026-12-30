@@ -9,6 +9,7 @@ import useLogic from './useLogic'
 
 const mocks = vi.hoisted(() => ({ request: vi.fn(), reload: vi.fn() }))
 
+vi.mock('../collection', () => ({ default: () => 'collection-a' }))
 vi.mock('~/stores/account/hooks', () => ({ default: () => ({ accountScope: 'user:owner' }) }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.request }))
 vi.mock('@tanstack/react-query', async () => ({
@@ -68,6 +69,7 @@ describe('workspace page creation', () => {
         S.createDocsWorkspaceNode,
         expect.objectContaining({
           community: 'home',
+          collectionId: 'collection-a',
           treeRevision: 2,
           parentNodeId: 'group',
           input: expect.objectContaining({ type: 'PAGE', title: 'Intro' }),

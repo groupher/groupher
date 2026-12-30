@@ -1,988 +1,645 @@
 defmodule GroupherServer.CMS.ImportFlowTest do
   use GroupherServer.TestMate, async: false
 
-  import Ecto.Query, warn: false
-  import GroupherServer.Support.Factory
-
   alias Ecto.Adapters.SQL.Sandbox
-  alias GroupherServer.Activity
 
-  alias GroupherServer.{CMS, Repo}
-  alias Activity.Model.DocTreeLog
   alias CMS.Artiment.BodyBag
-  alias CMS.Import.{Jobs, Staging}
-  alias CMS.Import.Model.{Connection, ImportSourceMapping, Job}
-  alias CMS.Import.Model.Job.Body
-  alias CMS.Import.DocValidator
-  alias CMS.DocTree.Workflows.Import
+  alias CMS.DocTree.Commands.{DeleteWorkspaceNode, Enqueue, ReleaseQueue}
   alias CMS.DocTree.Publish.Queue
-  alias CMS.DocTree.Commands.{Enqueue, ReleaseQueue, DeleteWorkspaceNode, CreateWorkspaceNode}
+  alias CMS.DocTree.Workflows.Import
+  alias CMS.Import.{Datasets, Staging}
+  alias CMS.Import.Model.{CollectionMapping, ContentMapping, Job, Plan}
+  alias CMS.Import.Model.Job.{Attempt, Body, Item}
 
   alias CMS.Model.{
+    ArticleCoAuthor,
     ArticleEvent,
     ArticleLifecycle,
     ArticlePublic,
     ArticleWorkingCopy,
+    BindingInstance,
+    DocsQueueArticle,
     DocsTreeNode,
     TrashAction
   }
 
-  test "an imported canonical Doc enters Mention capture only through its publish Command" do
-    %{actor: actor, community: community, job: job} =
-      create_job([document("docs/mention.md", "/mention")])
+  import GroupherServer.CMS.Import.FlowHelpers
 
-    {target_community, target, _, _} = mock_article(:blog)
-
-    url =
-      "#{CMS.ArtimentMentions.Config.site_host()}/#{target_community.slug}/blog/#{article_inner_id(target, target_community)}"
-
-    assert {:ok, _} =
-             Staging.stage(community, job.job_ref, [
-               %{
-                 external_ref: "docs/mention.md",
-                 body_bag:
-                   body_bag("Imported reference #{url}", "a")
-                   |> Map.put(
-                     :json,
-                     Jason.encode!([
-                       %{
-                         "type" => "p",
-                         "children" => [
-                           %{"text" => "Imported reference "},
-                           %{"type" => "a", "url" => url, "children" => [%{"text" => "Blog"}]}
-                         ]
-                       }
-                     ])
-                   )
-               }
-             ])
-
-    assert {:ok, imported} = Import.apply(community, job.job_ref)
-
-    refute Repo.get_by(CMS.Model.Mentions.Relation,
-             source_article_id: imported.first_imported_doc_id
-           )
-
-    command_id = Ecto.UUID.generate()
-    work = Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: imported.first_imported_doc_id)
-    assert {:ok, queue} = Queue.read(community)
-
-    assert {:ok, queued} =
-             Enqueue.execute(
-               community,
-               queue.queue_revision,
-               [%{article_id: work.article_id, default_revision: work.revision}],
-               actor,
-               Ecto.UUID.generate()
-             )
-
-    assert {:ok, _} = ReleaseQueue.execute(community, queued.queue_revision, actor, command_id)
-
-    assert [edge] =
-             Repo.all(
-               from(e in CMS.Model.Mentions.Relation,
-                 where: e.source_article_id == ^imported.first_imported_doc_id
-               )
-             )
-
-    assert edge.target_article_id == target.id
-    event_count = Repo.aggregate(CMS.Outbox.Event, :count)
-
-    assert {:ok, _} = ReleaseQueue.execute(community, queued.queue_revision, actor, command_id)
-
-    assert Repo.aggregate(CMS.Outbox.Event, :count) == event_count
-
-    assert Repo.get!(CMS.Model.Mentions.Relation, edge.id) == edge
-
-    assert Repo.aggregate(GroupherServer.Messaging.Model.Mention, :count) == 0
+  setup context do
+    secret()
+    if context[:committed_fixture], do: :ok, else: fixture()
   end
 
-  @job_query """
-  query ImportJob($community: String!, $jobRef: ID!) {
-    importJob(community: $community, jobRef: $jobRef) {
-      id
-      status
-      process {
-        state
-        stage
-        progress {
-          completed
-          total
-          unit
-        }
-        recentBatch {
-          ref
-          label
-          state
-        }
-        updatedAt
-      }
-      sourceInfo {
-        repo
-        repoUrl
-        branch
-        commit
-        framework
-        contentRoot
-        configPaths
-      }
-      counts {
-        tabs
-        groups
-        pages
-        links
-        assets
-      }
-    }
-  }
-  """
-
-  test "stages same-hash BodyBags idempotently and atomically completes Docs and mappings" do
-    %{actor: actor, community: community, job: job} =
-      create_job([document("docs/start.md", "/start")])
-
-    body_bag = body_bag("Published body content", "a")
-
-    assert {:ok, %{status: :ready}} =
-             Staging.stage(community, job.job_ref, [
-               %{external_ref: "docs/start.md", body_bag: body_bag}
-             ])
-
-    assert {:ok, %{status: :ready}} =
-             Staging.stage(community, job.job_ref, [
-               %{external_ref: "docs/start.md", body_bag: body_bag}
-             ])
-
-    assert Repo.aggregate(Body, :count) == 1
-
-    assert {:ok, completed} = Import.apply(community, job.job_ref)
-    assert completed.status == :completed
-    assert completed.counts.pages == 1
-    assert completed.skipped == []
-    assert Repo.aggregate(Body, :count) == 0
-
-    assert [mapping] = Repo.all(ImportSourceMapping)
-    assert mapping.external_ref == "docs/start.md"
-    assert mapping.source_hash =~ "source-md-v1:"
-    assert mapping.groupher_hash =~ "doc-sync-v1:"
-
-    assert {:ok, _draft} =
-             CMS.doc_editor(community, completed.first_imported_doc_id, actor)
-
-    assert {:ok, tree} = CMS.docs_workspace_tree(community, actor)
-    assert Enum.any?(tree.nodes, &(&1.doc_id == completed.first_imported_doc_id))
-
-    assert {:ok, replayed} = Import.apply(community, job.job_ref)
-    assert replayed == completed
-
-    assert {:ok, %{status: :completed}} =
-             Staging.stage(community, job.job_ref, [
-               %{external_ref: "docs/start.md", body_bag: body_bag}
-             ])
-  end
-
-  test "imports a Doc whenever its canonical plain text is non-empty" do
-    %{community: community, job: job} = create_job([document("docs/tiny.md", "/tiny")])
-
-    assert {:ok, %{status: :ready}} =
-             Staging.stage(community, job.job_ref, [
-               %{external_ref: "docs/tiny.md", body_bag: body_bag("Go", "a")}
-             ])
-
-    assert {:ok, completed} = Import.apply(community, job.job_ref)
-    assert completed.status == :completed
-    assert completed.counts.pages == 1
-  end
-
-  test "applies multiple ready Docs with complete source mappings" do
-    documents = Enum.map(1..6, &document("docs/page-#{&1}.md", "/page-#{&1}"))
-    %{actor: actor, community: community, job: job} = create_job(documents)
-
-    Enum.each(1..6, fn index ->
-      assert {:ok, _job} =
-               Staging.stage(community, job.job_ref, [
-                 %{
-                   external_ref: "docs/page-#{index}.md",
-                   body_bag: body_bag("Published body content #{index}", "#{index}")
-                 }
-               ])
-    end)
-
-    assert {:ok, completed} = Import.apply(community, job.job_ref)
-    assert completed.status == :completed
-    assert completed.counts.pages == 6
-
-    instances =
-      Repo.all(
-        from(i in CMS.Model.BindingInstance,
-          where: i.community_id == ^community.id and i.open_operation_ref == ^job.job_ref
-        )
-      )
-
-    assert length(instances) == 6
-    assert length(Enum.uniq_by(instances, & &1.article_id)) == 6
-    assert Enum.all?(instances, &is_nil(&1.closed_at))
-    assert Repo.aggregate(ImportSourceMapping, :count) == 6
-
-    mappings = Repo.all(from(mapping in ImportSourceMapping, order_by: mapping.external_ref))
-    assert Enum.map(mappings, & &1.external_ref) == Enum.map(1..6, &"docs/page-#{&1}.md")
-    assert Enum.all?(mappings, &String.starts_with?(&1.groupher_hash, "doc-sync-v1:"))
-
-    assert {:ok, tree} = CMS.docs_workspace_tree(community, actor)
-    assert length(Enum.filter(tree.nodes, &(&1.type == :page))) == 6
-  end
-
-  test "preserves recursive source sections as nested TargetTree groups" do
-    {:ok, community} = db_insert(:community)
-
-    nested_source_tree = %{
-      "navigation" => [
-        %{
-          "type" => "scope",
-          "sourceId" => "guide",
-          "title" => "Guide",
-          "pages" => [
-            %{
-              "type" => "section",
-              "sourceId" => "guides",
-              "title" => "Guides",
-              "pages" => [
-                %{
-                  "type" => "section",
-                  "sourceId" => "advanced",
-                  "title" => "Advanced",
-                  "pages" => [
-                    %{
-                      "type" => "page",
-                      "route" => "/configuration",
-                      "sourceId" => "docs/configuration.md",
-                      "sourcePath" => "docs/configuration.md",
-                      "title" => "Configuration"
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ],
-      "schemaVersion" => 2,
-      "source" => %{"configPaths" => [], "framework" => "vitepress", "root" => "docs"}
-    }
-
-    assert {:ok, preview} = DocValidator.preview(community, source_info(), nested_source_tree)
-
-    assert %{
-             "schemaVersion" => 2,
-             "tabs" => [
-               %{
-                 "groups" => [
-                   %{
-                     "type" => "group",
-                     "pages" => [
-                       %{
-                         "type" => "group",
-                         "pages" => [%{"type" => "page"}]
-                       }
-                     ]
-                   }
-                 ]
-               }
-             ]
-           } = preview.target_tree
-
-    assert preview.counts.groups == 2
-    assert preview.counts.pages == 1
-  end
-
-  test "reuses the source mapping and overwrites the existing Draft on repeat import" do
-    %{actor: actor, community: community, job: first_job} =
-      create_job([document("docs/start.md", "/start")])
-
-    assert {:ok, %{status: :ready}} =
-             Staging.stage(community, first_job.job_ref, [
-               %{external_ref: "docs/start.md", body_bag: body_bag("First version", "a")}
-             ])
-
-    assert {:ok, first_import} = Import.apply(community, first_job.job_ref)
-    first_doc_id = first_import.first_imported_doc_id
-    first_instance = Repo.get_by!(CMS.Model.BindingInstance, article_id: first_doc_id)
-
-    assert Repo.get_by(ArticleLifecycle, article_id: first_doc_id)
-
-    documents = [document("docs/start.md", "/start", "b")]
-    next_source_info = Map.put(source_info(), "commit", String.duplicate("d", 40))
-
-    assert {:ok, preview} =
-             DocValidator.preview(community, next_source_info, source_tree(documents))
-
-    assert get_in(preview.target_tree, [
-             "tabs",
-             Access.at(0),
-             "groups",
-             Access.at(0),
-             "pages",
-             Access.at(0),
-             "docId"
-           ]) == first_doc_id
-
-    assert {:ok, second_job} =
-             Jobs.create(community, actor, %{
-               bad_smells: [],
-               dataset_ref: "dset_#{System.unique_integer([:positive])}",
-               documents: confirm_overwrites(documents, preview),
-               preview_ref: "prv_#{System.unique_integer([:positive])}",
-               source_info: next_source_info,
-               target_revision: preview.target_revision,
-               target_tree: preview.target_tree
-             })
-
-    assert {:ok, %{status: :ready}} =
-             Staging.stage(community, second_job.job_ref, [
-               %{external_ref: "docs/start.md", body_bag: body_bag("Second version", "b")}
-             ])
-
-    assert {:ok, second_import} = Import.apply(community, second_job.job_ref)
-    assert first_instance == Repo.get_by!(CMS.Model.BindingInstance, article_id: first_doc_id)
-    assert second_import.first_imported_doc_id == first_doc_id
-    assert source_mapping_count(community) == 1
-
-    assert Repo.aggregate(
-             from(node in DocsTreeNode, where: node.community_id == ^community.id),
-             :count
-           ) == 3
-
-    assert {:ok, %{working_copy: draft}} = CMS.doc_editor(community, first_doc_id, actor)
-    assert CMS.Articles.Body.document(draft).plain_text == "Second version"
-
-    assert [mapping] = Repo.all(ImportSourceMapping)
-    assert mapping.thread_ref == first_doc_id
-    assert mapping.source_revision == next_source_info["commit"]
-    assert mapping.source_hash == "source-md-v1:" <> String.duplicate("b", 64)
-  end
-
-  test "import records attributed changes once and forks the published Doc for subsequent edits" do
-    documents = [document("docs/start.md", "/start")]
-    %{actor: actor, community: site, job: first} = create_job(documents)
-
-    stage = fn job, text, hash ->
-      assert {:ok, %{status: :ready}} =
-               Staging.stage(site, job.job_ref, [
-                 %{external_ref: "docs/start.md", body_bag: body_bag(text, hash)}
-               ])
-
-      assert {:ok, result} = Import.apply(site, job.job_ref)
-      assert {:ok, ^result} = Import.apply(site, job.job_ref)
-      result
-    end
-
-    result = stage.(first, "First", "a")
-    id = result.first_imported_doc_id
-    assert [created] = Repo.all(from(e in ArticleEvent, where: e.operation_ref == ^first.job_ref))
-
-    assert {created.type, created.source, created.actor_id, created.service_ref} ==
-             {:create, :import, actor.id, "service:import"}
-
-    %{job: same} = create_job(site, actor, documents)
-    stage.(same, "First", "a")
-    refute Repo.exists?(from(e in ArticleEvent, where: e.operation_ref == ^same.job_ref))
-
-    old_copy = Repo.get_by!(ArticleWorkingCopy, article_id: id)
-    {:ok, queue} = Queue.read(site)
-
-    assert {:ok, queued} =
-             Enqueue.execute(
-               site,
-               queue.queue_revision,
-               [%{article_id: id, default_revision: old_copy.revision}],
-               actor,
-               Ecto.UUID.generate()
-             )
-
-    assert {:ok, _} =
-             ReleaseQueue.execute(site, queued.queue_revision, actor, Ecto.UUID.generate())
-
-    public = Repo.get!(ArticlePublic, id)
-    refute Repo.get(ArticleWorkingCopy, old_copy.id)
-
-    %{job: next} = create_job(site, actor, documents)
-    stage.(next, "Reimported", "b")
-    assert [edit] = Repo.all(from(e in ArticleEvent, where: e.operation_ref == ^next.job_ref))
-    assert {edit.type, edit.source, edit.actor_id} == {:edit, :import, actor.id}
-    assert edit.before_snapshot_id != edit.after_snapshot_id
-    assert edit.working_copy_id != old_copy.id
-    assert Repo.get!(ArticlePublic, id).snapshot_id == public.snapshot_id
-
-    assert CMS.Articles.Body.document(Repo.get!(ArticleWorkingCopy, edit.working_copy_id)).plain_text ==
-             "Reimported"
-  end
-
-  test "restores a trashed mapped Doc before overwriting it on repeat import" do
-    %{actor: actor, community: community, job: first_job} =
-      create_job([document("docs/start.md", "/start")])
-
-    assert {:ok, %{status: :ready}} =
-             Staging.stage(community, first_job.job_ref, [
-               %{external_ref: "docs/start.md", body_bag: body_bag("First version", "a")}
-             ])
-
-    assert {:ok, first_import} = Import.apply(community, first_job.job_ref)
-    first_doc_id = first_import.first_imported_doc_id
-    page = Repo.get_by!(DocsTreeNode, community_id: community.id, type: :page)
-    assert page.doc_id == first_doc_id
-
-    assert Repo.get_by(ArticleLifecycle, article_id: first_doc_id)
-    assert {:ok, queue} = Queue.read(community)
-
-    assert {:ok, _deleted} =
-             DeleteWorkspaceNode.execute(
-               community,
-               queue.tree_lock_version,
-               queue.queue_revision,
-               page.node_id,
-               nil,
-               actor,
-               Ecto.UUID.generate()
-             )
-
-    assert {:error, _} = CMS.doc_editor(community, first_doc_id, actor)
-
-    trash_action = Repo.get_by!(TrashAction, community_id: community.id, root_ref: page.node_id)
-
-    documents = [document("docs/start.md", "/start", "b")]
-    next_source_info = Map.put(source_info(), "commit", String.duplicate("d", 40))
-
-    assert {:ok, preview} =
-             DocValidator.preview(community, next_source_info, source_tree(documents))
-
-    assert get_in(preview.target_tree, [
-             "tabs",
-             Access.at(0),
-             "groups",
-             Access.at(0),
-             "pages",
-             Access.at(0),
-             "docId"
-           ]) == first_doc_id
-
-    assert {:ok, second_job} =
-             Jobs.create(community, actor, %{
-               bad_smells: [],
-               dataset_ref: "dset_#{System.unique_integer([:positive])}",
-               documents: confirm_overwrites(documents, preview),
-               preview_ref: "prv_#{System.unique_integer([:positive])}",
-               source_info: next_source_info,
-               target_revision: preview.target_revision,
-               target_tree: preview.target_tree
-             })
-
-    assert {:ok, %{status: :ready}} =
-             Staging.stage(community, second_job.job_ref, [
-               %{external_ref: "docs/start.md", body_bag: body_bag("Second version", "b")}
-             ])
-
-    assert {:ok, second_import} = Import.apply(community, second_job.job_ref)
-    assert second_import.first_imported_doc_id == first_doc_id
-
-    assert Repo.get_by!(DocTreeLog,
-             operation_ref: trash_action.hash_id,
-             action: :restored,
-             source: :worker
-           )
-
-    refute Repo.get(TrashAction, trash_action.id)
-
-    assert source_mapping_count(community) == 1
-
-    assert Repo.aggregate(
-             from(node in DocsTreeNode, where: node.community_id == ^community.id),
-             :count
-           ) == 3
-
-    assert {:ok, %{working_copy: draft}} = CMS.doc_editor(community, first_doc_id, actor)
-    assert CMS.Articles.Body.document(draft).plain_text == "Second version"
-  end
-
-  test "cancels an unfinished Job idempotently and deletes staged BodyBags" do
-    %{community: community, job: job} = create_job([document("docs/start.md", "/start")])
-
-    assert {:ok, %{status: :ready}} =
-             Staging.stage(community, job.job_ref, [
-               %{external_ref: "docs/start.md", body_bag: body_bag("Staged body", "a")}
-             ])
-
-    assert Repo.aggregate(Body, :count) == 1
-    assert {:ok, cancelled} = Jobs.cancel(community, job.job_ref)
-    assert cancelled.status == :cancelled
-    assert Repo.aggregate(Body, :count) == 0
-
-    assert {:ok, replayed} = Jobs.cancel(community, job.job_ref)
-    assert replayed.status == :cancelled
-
-    assert {:error,
-            %ErrorCat.Error{
-              reason: :import_job_not_ready,
-              details: :cancelled
-            }} =
-             Import.apply(community, job.job_ref)
-
-    assert {:error,
-            %ErrorCat.Error{
-              reason: :custom,
-              details: "ImportJob is not stageable from cancelled"
-            }} =
-             Staging.stage(community, job.job_ref, [
-               %{external_ref: "docs/start.md", body_bag: body_bag("Late body", "a")}
-             ])
-
-    assert {:ok, %{status: :cancelled}} =
-             Jobs.fail(community, job.job_ref, "late_failure", "must not revive the Job")
-  end
-
-  test "accepts an intentionally empty canonical Docs body beside a non-empty document" do
-    documents = [
-      document("docs/start.md", "/start"),
-      document("docs/empty.md", "/empty", "b")
-    ]
-
-    %{community: community, job: job} = create_job(documents)
-    invalid_body = %{body_bag("Ignored", "b") | plain_text: "", digest: ""}
-
-    assert {:ok, staged} =
-             Staging.stage(community, job.job_ref, [
-               %{
-                 external_ref: "docs/start.md",
-                 body_bag: body_bag("Published body content", "a")
-               },
-               %{external_ref: "docs/empty.md", body_bag: invalid_body}
-             ])
-
-    assert staged.status == :ready
-
-    assert staged.progress["bodies"] == %{
-             "failed" => 0,
-             "pending" => 0,
-             "ready" => 2,
-             "skipped" => 0,
-             "total" => 2
-           }
-
-    assert staged.progress["recentBatch"] == [
-             %{
-               "label" => "docs/start.md",
-               "ref" => "docs/start.md",
-               "state" => "completed"
-             },
-             %{
-               "label" => "docs/empty.md",
-               "ref" => "docs/empty.md",
-               "state" => "completed"
-             }
-           ]
-
-    assert staged.failed_items == []
-
-    assert {:ok, completed} = Import.apply(community, job.job_ref)
-    assert completed.status == :completed
-    assert completed.counts.pages == 2
-    assert completed.failed_items == staged.failed_items
-    assert Repo.aggregate(ImportSourceMapping, :count) == 2
-  end
-
-  test "persists a converter failure without rejecting valid documents in the batch" do
-    documents = [
-      document("docs/start.md", "/start"),
-      document("docs/broken.md", "/broken", "b")
-    ]
-
-    %{community: community, job: job} = create_job(documents)
-
-    assert {:ok, staged} =
-             Staging.stage(community, job.job_ref, [
-               %{
-                 external_ref: "docs/start.md",
-                 body_bag: body_bag("Published body content", "a")
-               },
-               %{
-                 external_ref: "docs/broken.md",
-                 failed: %{
-                   code: "unsupported_markdown",
-                   message: "Unsupported MDX expression in this document.",
-                   stage: "conversion"
-                 }
-               }
-             ])
-
-    assert staged.status == :ready
-
-    assert staged.failed_items == [
-             %{
-               "code" => "unsupported_markdown",
-               "externalRef" => "docs/broken.md",
-               "message" => "Unsupported MDX expression in this document.",
-               "stage" => "conversion"
-             }
-           ]
-
-    assert {:ok, completed} = Import.apply(community, job.job_ref)
-    assert completed.status == :completed
-    assert completed.counts.pages == 1
-    assert completed.failed_items == staged.failed_items
-  end
-
-  test "review binds overwrites to selected mappings and blocks unmapped title collisions" do
-    original = document("docs/start.md", "/start")
-    %{community: site, actor: actor, job: first} = create_job([original])
-
-    assert {:ok, _} =
-             Staging.stage(site, first.job_ref, [
-               %{external_ref: original["source_ref"], body_bag: body_bag("Existing", "a")}
-             ])
-
-    assert {:ok, completed} = Import.apply(site, first.job_ref)
-
-    # The old intent still replays after apply changed the workspace revision and added the mapping.
-    record = Repo.get_by!(Job, hash_id: first.job_ref)
-
-    replay = %{
-      dataset_ref: record.dataset_ref,
-      preview_ref: record.preview_ref,
-      source_info: source_info(),
-      target_tree: record.target_tree,
-      target_revision: record.target_revision,
-      documents: [original]
-    }
-
-    assert {:ok, %{status: :completed, job_ref: ref}} = Jobs.create(site, actor, replay)
-    assert ref == first.job_ref
-
-    assert {:error, %{reason: :import_intent_conflict}} =
-             Jobs.create(site, actor, %{
-               replay
-               | documents: [Map.put(original, "overwrite_confirmed", true)]
-             })
-
-    collision = document("other/start.md", "/other/start")
-    new_doc = document("docs/other.md", "/other")
-
-    assert {:ok, preview} =
-             DocValidator.preview(
-               site,
-               source_info(),
-               source_tree([original, collision, new_doc])
-             )
-
-    pages = DocValidator.page_targets(preview.target_tree)
-    assert pages["docs/start.md"]["disposition"] == "overwrite"
-    assert pages["other/start.md"]["disposition"] == "create"
-    assert pages["other/start.md"]["docId"] != completed.first_imported_doc_id
-
-    assert preview.conflicts == [
-             %{"sourceId" => "other/start.md", "code" => "target_identity_conflict"}
-           ]
-
-    input = %{
-      replay
-      | preview_ref: "prv_next",
-        target_tree: preview.target_tree,
-        target_revision: preview.target_revision
-    }
-
-    for docs <- [[original], [collision], [Map.put(new_doc, "overwrite_confirmed", true)]] do
-      assert {:error, %{reason: :import_intent_conflict}} =
-               Jobs.create(site, actor, %{input | documents: docs})
-    end
-
-    confirmed = Map.put(original, "overwrite_confirmed", true)
-    assert {:ok, next} = Jobs.create(site, actor, %{input | documents: [confirmed, new_doc]})
-
-    assert {:error, %{reason: :import_intent_conflict}} =
-             Jobs.create(site, actor, %{input | documents: [new_doc]})
-
-    assert {:ok, _} =
-             Staging.stage(site, next.job_ref, [
-               %{external_ref: original["source_ref"], body_bag: body_bag("Updated", "b")},
-               %{external_ref: new_doc["source_ref"], body_bag: body_bag("New", "c")}
-             ])
-
-    assert {:ok, %{counts: %{pages: 2}}} = Import.apply(site, next.job_ref)
-    refute Repo.get(Article, pages["other/start.md"]["docId"])
-  end
-
-  test "apply rechecks the confirmed source mapping before replacing a working copy" do
-    documents = [document("docs/start.md", "/start")]
-    %{community: site, actor: actor, job: first} = create_job(documents)
-    body = %{external_ref: "docs/start.md", body_bag: body_bag("Original", "a")}
-    assert {:ok, _} = Staging.stage(site, first.job_ref, [body])
-    assert {:ok, result} = Import.apply(site, first.job_ref)
-    %{job: next} = create_job(site, actor, documents)
-
-    assert {:ok, _} =
-             Staging.stage(site, next.job_ref, [%{body | body_bag: body_bag("Replacement", "b")}])
-
-    id = result.first_imported_doc_id
-    Repo.delete!(Repo.get_by!(ImportSourceMapping, thread_ref: id))
-    assert {:error, %{reason: :import_intent_conflict}} = Import.apply(site, next.job_ref)
-
-    assert CMS.Articles.Body.document(Repo.get_by!(ArticleWorkingCopy, article_id: id)).plain_text ==
-             "Original"
-
-    assert {:ok, %{status: :ready}} = Jobs.get(site, next.job_ref)
-  end
-
-  test "binds a previewRef to the original selected document hashes" do
-    %{actor: actor, community: community, job: job} =
-      create_job([document("docs/start.md", "/start")])
-
-    record = Repo.get_by!(Job, hash_id: job.job_ref)
-
-    assert {:error,
-            %ErrorCat.Error{
-              reason: :import_intent_conflict,
-              details: "previewRef is already bound to another intent"
-            }} =
-             Jobs.create(community, actor, %{
-               bad_smells: [],
-               dataset_ref: record.dataset_ref,
-               documents: [document("docs/start.md", "/start", "b")],
-               preview_ref: record.preview_ref,
-               source_info: record.source_info,
-               target_revision: record.target_revision,
-               target_tree: record.target_tree
-             })
-  end
-
-  test "binds a previewRef to the complete selected document intent" do
-    %{actor: actor, community: community, job: job} =
-      create_job([document("docs/start.md", "/start")])
-
-    record = Repo.get_by!(Job, hash_id: job.job_ref)
-    changed_document = Map.put(document("docs/start.md", "/start"), "title", "Renamed")
-
-    assert {:error,
-            %ErrorCat.Error{
-              reason: :import_intent_conflict,
-              details: "previewRef is already bound to another intent"
-            }} =
-             Jobs.create(community, actor, %{
-               bad_smells: [],
-               dataset_ref: record.dataset_ref,
-               documents: [changed_document],
-               preview_ref: record.preview_ref,
-               source_info: record.source_info,
-               target_revision: record.target_revision,
-               target_tree: record.target_tree
-             })
-  end
-
-  test "projects persisted JSON maps through the complete GraphQL Job query" do
-    %{actor: actor, community: community, job: job} =
-      create_job([document("docs/start.md", "/start")])
+  defp fixture do
+    {:ok, actor} = db_insert(:user)
+    {:ok, community} = mock_community(actor)
+    {:ok, site} = CMS.Docs.Collections.ensure_default(community)
 
     conn =
       simu_conn(:user, actor,
         passport: %{
           global: %{is_root: false, permissions: %{}},
-          communities: %{community.slug => %{permissions: %{"doc.import" => true}}},
+          communities: %{
+            site.slug => %{permissions: %{"doc.import" => true, "doc.queue.configure" => true}}
+          },
           community_permissions: %{}
         }
       )
 
-    queried =
-      gq_query(conn, @job_query, %{community: community.slug, jobRef: job.job_ref})
-
-    assert %{
-             "progress" => %{"completed" => 0, "total" => 1, "unit" => "DOCUMENT"},
-             "recentBatch" => [],
-             "stage" => "PREPARING",
-             "state" => "RUNNING",
-             "updatedAt" => updated_at
-           } = queried["process"]
-
-    assert {:ok, _datetime, 0} = DateTime.from_iso8601(updated_at)
-
-    assert Map.delete(queried, "process") == %{
-             "counts" => %{
-               "assets" => 0,
-               "groups" => 1,
-               "links" => 0,
-               "pages" => 1,
-               "tabs" => 1
-             },
-             "id" => job.job_ref,
-             "sourceInfo" => %{
-               "branch" => "main",
-               "commit" => String.duplicate("c", 40),
-               "configPaths" => [],
-               "contentRoot" => "docs",
-               "framework" => "vitepress",
-               "repo" => "acme/docs",
-               "repoUrl" => "https://github.com/acme/docs"
-             },
-             "status" => "STAGING"
-           }
+    {:ok, actor: actor, site: site, conn: conn}
   end
 
-  test "only content_too_large may skip and skipped pages are removed before apply" do
-    documents = [
-      document("docs/start.md", "/start"),
-      document("docs/large.md", "/large", "b")
-    ]
+  test "清单和签名绑定原始字节，重放只保留一份数据", ctx do
+    job = start(ctx.site, ctx.actor)
+    key = claim(job)
+    proof = receipt(key, dataset())
 
-    %{community: community, job: job} = create_job(documents)
+    assert {:error, :import_proof_invalid} =
+             CMS.complete_doc_import(principal(), %{proof | manifest: proof.manifest <> " "})
 
-    assert {:ok, %{status: :ready}} =
-             Staging.stage(community, job.job_ref, [
-               %{
-                 external_ref: "docs/start.md",
-                 body_bag: body_bag("Published body content", "a")
-               },
-               %{external_ref: "docs/large.md", skipped: %{code: "content_too_large"}}
-             ])
-
-    assert {:ok, completed} = Import.apply(community, job.job_ref)
-    assert completed.counts.pages == 1
-
-    assert completed.skipped == [
-             %{
-               "code" => "content_too_large",
-               "externalRef" => "docs/large.md",
-               "message" => "Document exceeds the import capacity limit.",
-               "stage" => "validation"
-             }
-           ]
-
-    assert get_in(completed.tree, ["tabs", Access.at(0), "groups", Access.at(0), "pages"])
-           |> Enum.map(& &1["sourceId"]) == ["docs/start.md"]
-
-    assert Repo.aggregate(ImportSourceMapping, :count) == 1
+    assert {:ok, %{status: :reviewing} = result} = CMS.complete_doc_import(principal(), proof)
+    assert {:ok, ^result} = CMS.complete_doc_import(principal(), proof)
+    changed = receipt(key, dataset(["other"]))
+    assert {:error, :import_intent_conflict} = CMS.complete_doc_import(principal(), changed)
+    assert [%{"sourceCollectionKey" => "manual"}] = result.source_collections
+    stored = row(job)
+    assert {:ok, {manifest, []}} = Datasets.read(stored)
+    assert manifest == dataset()
+    assert stored.dataset_digest == proof.dataset_digest
   end
 
-  test "an all-skipped Job fails and never enters the processing stage" do
-    %{community: community, job: job} = create_job([document("docs/large.md", "/large")])
+  test "改选保留前版，确认绑定完整决定和当前版本，重复请求只派发一次", ctx do
+    job = review(ctx.site, ctx.actor)
+    first = select(ctx.site, ctx.actor, job, [target(ctx.site)])
+    first_plan = frozen(first)
+    choices = [%{target_key: "desktop", content_key: "intro", action: "independentCopy"}]
+    next = select(ctx.site, ctx.actor, first, [target(ctx.site)], choices)
+    refute frozen(next).plan_digest == first_plan.plan_digest
+    assert length(Repo.all_by(Plan, job_id: row(job).id)) == 2
 
-    assert {:ok, failed} =
-             Staging.stage(community, job.job_ref, [
-               %{external_ref: "docs/large.md", skipped: %{code: "content_too_large"}}
-             ])
+    assert {:error, :import_attempt_stale} =
+             CMS.doc_import_plan(principal(), %{job_id: job.job_id, plan_revision: 1})
 
-    assert failed.status == :failed
-    assert failed.error_code == "no_importable_content"
+    input = confirmation(next, choices)
 
-    assert {:error,
-            %ErrorCat.Error{
-              reason: :import_job_not_ready,
-              details: :failed
-            }} =
-             Import.apply(community, job.job_ref)
+    for changed <- [%{input | plan_revision: 1}, %{input | decisions: []}] do
+      assert {:error, :import_intent_conflict} =
+               CMS.confirm_doc_import(ctx.site, job.job_id, ctx.actor, changed)
+    end
+
+    assert {:ok, %{status: :processing} = current} =
+             CMS.confirm_doc_import(ctx.site, job.job_id, ctx.actor, input)
+
+    assert {:ok, ^current} = CMS.confirm_doc_import(ctx.site, job.job_id, ctx.actor, input)
+    assert [%Attempt{attempt: 1}] = Repo.all_by(Attempt, job_id: row(job).id, phase: "apply")
+    assert [%Item{content_key: "intro"}] = Repo.all_by(Item, job_id: row(job).id)
   end
 
-  test "target revision conflicts roll back without consuming staged bodies" do
-    %{actor: actor, community: community, job: job} =
-      create_job([document("docs/start.md", "/start")])
+  test "GraphQL 回读冻结目标、来源集合、进度及计划", ctx do
+    job = review(ctx.site, ctx.actor)
+    selected = select(ctx.site, ctx.actor, job, [target(ctx.site)])
 
-    assert {:ok, %{status: :ready}} =
-             Staging.stage(community, job.job_ref, [
-               %{external_ref: "docs/start.md", body_bag: body_bag("Published body content", "a")}
-             ])
+    query = """
+    query ImportJob($community: String!, $jobId: ID!) {
+      importJob(community: $community, jobId: $jobId) {
+        jobId status planRevision expiresAt progress sourceCollections plan targets
+        errorCode retryable actions
+      }
+    }
+    """
 
-    assert {:ok, queue} = Queue.read(community)
+    result = gq_query(ctx.conn, query, %{community: ctx.site.slug, jobId: job.job_id})
+    assert result["jobId"] == job.job_id
+    assert result["status"] == "reviewing"
+    assert result["planRevision"] == 1
+    assert result["plan"] == selected.plan
+    assert result["sourceCollections"] == selected.source_collections
+    assert result["progress"] == selected.progress
+    assert [%{"existingCollectionId" => id}] = result["targets"]
+    assert id == ctx.site.docs_collection_id
+    assert {:ok, _, 0} = DateTime.from_iso8601(result["expiresAt"])
+  end
+
+  test "六篇分批暂存，重复结果幂等，原子写入草稿和映射并恢复提交回执", ctx do
+    keys = Enum.map(1..6, &"page-#{&1}")
+    bodies = Map.new(keys, &{&1, bag(&1)})
+    {job, key} = processing(ctx, bodies)
+    first = Enum.take(keys, 4)
+    assert {:ok, %{staged: ^first, replayed: []}} = stage(key, bodies, first)
+    assert {:ok, %{staged: [], replayed: ^first}} = stage(key, bodies, first)
+    assert length(staged(job)) == 4
+    assert {:error, :import_job_not_ready} = Import.apply(principal(), key)
+    assert mappings(ctx) == []
+    assert {:ok, %{pending_keys: pending}} = Staging.resume(principal(), key)
+    assert pending == Enum.drop(keys, 4)
+    assert {:ok, %{counts: %{"ready" => 6}}} = stage(key, bodies, pending)
+
+    assert {:error, :import_intent_conflict} =
+             Import.apply(principal(), %{key | plan_digest: Datasets.digest("other")})
+
+    assert {:error, %{reason: :import_service_principal_invalid}} = Import.apply(ctx.actor, key)
+    assert {:error, %{reason: :import_service_principal_invalid}} = Staging.resume(ctx.actor, key)
+    assert {:ok, receipt} = Import.apply(principal(), key)
+    assert {:ok, ^receipt} = Import.apply(principal(), key)
+    assert map_size(receipt["articles"]) == 6
+    assert row(job).status == :completed
+    assert staged(job) == []
+    assert {:error, :import_job_not_ready} = stage(key, bodies, first)
+
+    rows = mappings(ctx)
+    assert Enum.sort(Enum.map(rows, & &1.content_key)) == keys
+    assert length(Enum.uniq_by(rows, & &1.article_id)) == 6
+    assert {:ok, tree} = CMS.docs_workspace_tree(ctx.site, ctx.actor)
+    assert length(Enum.filter(tree.nodes, &(&1.type == :page))) == 6
+
+    for mapping <- rows do
+      assert mapping.baseline["sourceDigest"] == Datasets.digest(mapping.content_key)
+
+      assert mapping.baseline["normalizedContentDigest"] ==
+               Datasets.digest(bodies[mapping.content_key]["json"])
+
+      assert %BindingInstance{closed_at: nil} =
+               Repo.get_by!(BindingInstance, article_id: mapping.article_id)
+
+      assert {:ok, _} = CMS.doc_editor(ctx.site, mapping.article_id, ctx.actor)
+
+      assert [
+               %ArticleEvent{
+                 type: :create,
+                 source: :import,
+                 service_ref: "service:import",
+                 actor_id: actor
+               }
+             ] =
+               Repo.all_by(ArticleEvent, article_id: mapping.article_id)
+
+      assert actor == ctx.actor.id
+    end
+  end
+
+  test "空正文和非空正文可以同批，嵌套目录保留层级与标题", ctx do
+    bodies = %{"empty" => bag(""), "intro" => bag("A")}
+    data = manifest(bodies)
+    path = ["collections", Access.at(0), "tabs", Access.at(0), "groups", Access.at(0), "pages"]
+
+    nested = %{
+      "type" => "group",
+      "nodeKey" => "nested",
+      "title" => "Nested",
+      "pages" => get_in(data, path)
+    }
+
+    {job, key} = processing(ctx, bodies, put_in(data, path, [nested]))
+    assert {:ok, _} = stage(key, bodies, ~w(empty intro))
+    assert {:ok, _} = Import.apply(principal(), key)
+    assert row(job).status == :completed
+    assert {:ok, tree} = CMS.docs_workspace_tree(ctx.site, ctx.actor)
+
+    assert [outer, inner] =
+             Enum.filter(tree.nodes, &(&1.type == :group)) |> Enum.sort_by(& &1.title)
+
+    assert outer.title == "Guide"
+    assert inner.parent_node_id == outer.node_id
+    assert Enum.count(tree.nodes, &(&1.parent_node_id == inner.node_id)) == 2
+
+    for mapping <- mappings(ctx) do
+      work =
+        Repo.get_by!(ArticleWorkingCopy, article_id: mapping.article_id, scope_type: :default)
+
+      assert CMS.Articles.Body.document(work).plain_text ==
+               bodies[mapping.content_key]["plainText"]
+    end
+  end
+
+  test "共享创建只写一次，独立目标另行提交，失败重试不重放成功单元", ctx do
+    {:ok, cloud} = CMS.Docs.Collections.create(ctx.site, %{slug: "cloud", title: "Cloud"})
+    {:ok, sdk} = CMS.Docs.Collections.create(ctx.site, %{slug: "sdk", title: "SDK"})
+    bodies = %{"intro" => bag("Shared")}
+    reviewed = review(ctx.site, ctx.actor, manifest(bodies))
+    targets = [target(ctx.site), target(cloud, "cloud"), target(sdk, "sdk")]
+
+    choices =
+      for name <- ~w(desktop cloud) do
+        %{target_key: name, content_key: "intro", action: "share"}
+      end
+
+    selected = select(ctx.site, ctx.actor, reviewed, targets, choices)
+    job = confirm(ctx, selected, choices)
+    assert [shared, independent] = job.plan["units"]
+    assert shared["targetKeys"] == ~w(cloud desktop)
+    assert independent["targetKeys"] == ["sdk"]
+    shared_key = claim_unit(job, shared)
+    other_key = claim_unit(job, independent)
+    assert {:ok, _} = stage(shared_key, bodies, ["intro"])
+    assert {:ok, _} = stage(other_key, bodies, ["intro"])
+    assert {:ok, receipt} = Import.apply(principal(), shared_key)
+    assert map_size(receipt["articles"]) == 1
+    assert map_size(receipt["collections"]) == 2
+    assert [local] = mappings(ctx)
+
+    assert [%{article_id: id}] =
+             Repo.all_by(ContentMapping, collection_id: cloud.docs_collection_id)
+
+    assert local.article_id == id
+    assert Repo.all_by(ContentMapping, collection_id: sdk.docs_collection_id) == []
+    assert length(staged(job)) == 1
+
+    failure =
+      other_key
+      |> Map.drop([:dataset_digest, :plan_digest])
+      |> Map.merge(%{error_code: "network", retryable: true})
+
+    assert {:ok, %{status: :failed, retryable: true} = failed} =
+             CMS.fail_doc_import(principal(), failure)
+
+    command = Ecto.UUID.generate()
+
+    assert {:ok, %{status: :processing} = retry} =
+             CMS.retry_doc_import(
+               ctx.site,
+               job.job_id,
+               ctx.actor,
+               command,
+               failed.retry_generation
+             )
+
+    assert {:ok, ^retry} =
+             CMS.retry_doc_import(
+               ctx.site,
+               job.job_id,
+               ctx.actor,
+               command,
+               failed.retry_generation
+             )
+
+    assert {:error, :import_attempt_stale} = Import.apply(principal(), other_key)
+    assert {:ok, ^receipt} = Import.apply(principal(), shared_key)
+    assert length(Repo.all_by(Attempt, job_id: row(job).id, phase: "apply")) == 3
+    retry_key = claim_unit(job, independent, 2)
+    assert {:ok, %{pending_keys: []}} = Staging.resume(principal(), retry_key)
+    assert {:ok, second} = Import.apply(principal(), retry_key)
+    refute Map.has_key?(second["articles"], id)
+    assert row(job).status == :completed
+    assert staged(job) == []
+    assert length(Repo.all_by(ArticleEvent, article_id: id)) == 1
+  end
+
+  test "已选集合版本变化使整组回滚，另一目标新建集合和正文均不生效", ctx do
+    spec = %{name: "Cloud", slug: "cloud", request_key: Ecto.UUID.generate()}
+    fresh = %{target_key: "cloud", source_collection_keys: ["manual"], new_collection_spec: spec}
+    bodies = %{"intro" => bag("Shared")}
+    reviewed = review(ctx.site, ctx.actor, manifest(bodies))
+
+    choices =
+      for name <- ~w(desktop cloud) do
+        %{target_key: name, content_key: "intro", action: "share"}
+      end
+
+    selected = select(ctx.site, ctx.actor, reviewed, [target(ctx.site), fresh], choices)
+    job = confirm(ctx, selected, choices)
+    key = claim_unit(job, hd(job.plan["units"]))
+    assert {:ok, _} = stage(key, bodies, ["intro"])
+    assert {:ok, queue} = Queue.read(ctx.site)
 
     assert {:ok, _} =
-             CreateWorkspaceNode.execute(
-               community,
+             CMS.create_docs_workspace_node(
+               ctx.site,
                queue.tree_lock_version,
-               %{type: :tab, title: "Changed target"},
-               actor,
+               %{type: :tab, title: "Manual change"},
+               ctx.actor,
                Ecto.UUID.generate()
              )
 
-    assert {:error,
-            %ErrorCat.Error{
-              reason: :target_revision_conflict,
-              details: "The Docs target changed after Review"
-            }} =
-             Import.apply(community, job.job_ref)
+    assert {:error, :import_intent_conflict} = Import.apply(principal(), key)
+    assert length(staged(job)) == 1
+    assert mappings(ctx) == []
+    assert Repo.get_by(CMS.Model.DocsCollection, community_id: ctx.site.id, slug: "cloud") == nil
 
-    assert Repo.get_by!(Job, hash_id: job.job_ref).status == :ready
-    assert Repo.aggregate(Body, :count) == 1
-    assert Repo.aggregate(ImportSourceMapping, :count) == 0
+    assert Repo.all_by(DocsTreeNode, collection_id: ctx.site.docs_collection_id, type: :page) ==
+             []
 
-    assert {:ok, failed} =
-             Jobs.fail(
-               community,
-               job.job_ref,
-               "target_revision_conflict",
-               "The Docs target changed after Review"
-             )
-
-    assert failed.process.state == :failed
-    assert failed.process.stage == :applying
+    assert row(job).result["unitReceipts"] in [nil, %{}]
   end
 
-  test "rejects batches above the fixed count capacity before touching the Job" do
-    {:ok, community} = db_insert(:community)
+  test "暂存拒绝超限、异文和错误目标，转换失败与超限跳过保留已成功条目", ctx do
+    bodies = %{"intro" => bag("Text"), "large" => bag("Large"), "failed" => bag("Failed")}
+    {job, key} = processing(ctx, bodies)
+    first = item("intro", bodies["intro"])
+    assert {:error, :import_input_invalid} = batch(key, List.duplicate(first, 5))
+    assert {:error, :import_input_invalid} = batch(key, [%{first | content_key: "other"}])
 
-    items =
-      Enum.map(1..5, &%{external_ref: "docs/#{&1}.md", skipped: %{code: "content_too_large"}})
+    assert {:error, :import_intent_conflict} =
+             batch(key, [%{first | source_digest: Datasets.digest("different")}])
 
-    assert {:error, %ErrorCat.Error{reason: :custom, details: message}} =
-             Staging.stage(community, Ecto.UUID.generate(), items)
+    oversized = put_in(first, [:body_bag, "html"], String.duplicate("x", 5 * 1024 * 1024))
+    assert {:error, :import_input_invalid} = batch(key, [oversized])
+    assert staged(job) == []
 
-    assert message =~ "between 1 and 4"
-  end
+    failure = %{code: "converter_error", message: "failed", stage: "conversion"}
+    failed = %{content_key: "failed", source_digest: Datasets.digest("failed"), failed: failure}
 
-  test "skips a canonical BodyBag above 5 MiB without staging its payload" do
-    %{community: community, job: job} = create_job([document("docs/start.md", "/start")])
-    json_text = String.duplicate("x", 2 * 1024 * 1024 - 256)
-
-    oversized = %{
-      body_bag("Published body content", "a")
-      | json: Jason.encode!([%{"children" => [%{"text" => json_text}], "type" => "p"}]),
-        markdown: String.duplicate("m", 2 * 1024 * 1024 - 128),
-        html: String.duplicate("h", 1_300_000)
+    skip = %{
+      content_key: "large",
+      source_digest: Datasets.digest("large"),
+      skipped: %{code: "bad"}
     }
 
-    assert {:ok, _body_bag} = BodyBag.cast(oversized)
+    assert {:error, :import_input_invalid} = batch(key, [skip])
+    skip = %{skip | skipped: %{code: "content_too_large"}}
 
-    assert {:ok, failed} =
-             Staging.stage(community, job.job_ref, [
-               %{external_ref: "docs/start.md", body_bag: oversized}
-             ])
+    assert {:ok, %{counts: %{"failed" => 1, "skipped" => 1, "ready" => 1}}} =
+             batch(key, [first, skip, failed])
 
-    assert failed.status == :failed
-    assert failed.error_code == "no_importable_content"
+    assert [%Body{}] = staged(job)
 
-    assert failed.skipped == [
-             %{
-               "code" => "content_too_large",
-               "externalRef" => "docs/start.md",
-               "message" => "Document exceeds the import capacity limit.",
-               "stage" => "validation"
-             }
-           ]
+    assert %Item{
+             content_status: :failed,
+             error_stage: "conversion",
+             error_code: "converter_error"
+           } =
+             Repo.get_by!(Item, job_id: row(job).id, content_key: "failed")
 
-    assert Repo.aggregate(Body, :count) == 0
-    assert Repo.get_by!(Job, hash_id: job.job_ref).status == :failed
+    assert {:error, :import_job_not_ready} = Import.apply(principal(), key)
+    assert mappings(ctx) == []
+    assert {:error, :import_intent_conflict} = batch(key, [item("intro", bag("Changed"))])
+    assert length(staged(job)) == 1
   end
 
-  test "reads persisted import heading TOC through the editor GraphQL contract" do
-    %{actor: actor, community: community, job: job} =
-      create_job([document("docs/headings.md", "/headings")])
+  test "全部正文超限时不能提交空单元，失败回调不生成正文或映射", ctx do
+    {job, key} = processing(ctx, %{"intro" => bag("Too large")})
 
-    toc = [%{id: "import-heading", level: 2, title: "Import heading"}]
-    bag = Map.put(body_bag("Import heading body", "a"), :toc, toc)
+    skip = %{
+      content_key: "intro",
+      source_digest: Datasets.digest("intro"),
+      skipped: %{code: "content_too_large"}
+    }
 
-    assert {:ok, %{status: :ready}} =
-             Staging.stage(community, job.job_ref, [
-               %{external_ref: "docs/headings.md", body_bag: bag}
-             ])
+    assert {:ok, %{counts: %{"skipped" => 1}}} = batch(key, [skip])
+    assert {:error, :import_job_not_ready} = Import.apply(principal(), key)
+    failure = Map.drop(key, [:dataset_digest, :plan_digest])
+    failure = Map.merge(failure, %{error_code: "content_too_large", retryable: false})
+    assert {:ok, %{status: :failed, retryable: false}} = CMS.fail_doc_import(principal(), failure)
+    assert staged(job) == []
+    assert mappings(ctx) == []
+  end
 
-    assert {:ok, completed} = Import.apply(community, job.job_ref)
+  test "重复导入沿用映射，等价内容无新历史，变更只更新原 D", ctx do
+    first = commit(ctx, %{"intro" => bag("First")})
+    [mapping] = mappings(ctx)
+    id = mapping.article_id
+    assert Map.has_key?(first["articles"], id)
+    assert Repo.get_by(ArticleLifecycle, article_id: id)
+    instance = Repo.get_by!(BindingInstance, article_id: id)
+    same = commit(ctx, %{"intro" => bag("First")})
+    assert same["articles"] == %{}
+    assert length(Repo.all_by(ArticleEvent, article_id: id)) == 1
+    next = commit(ctx, %{"intro" => bag("Second version")})
+    assert Map.has_key?(next["articles"], id)
+    assert [updated] = mappings(ctx)
+    assert updated.article_id == id
+    assert updated.revision > mapping.revision
+
+    assert updated.baseline["normalizedContentDigest"] ==
+             Datasets.digest(bag("Second version")["json"])
+
+    assert Repo.get_by!(BindingInstance, article_id: id) == instance
+    assert [%DocsTreeNode{}] = Repo.all_by(DocsTreeNode, doc_id: id, stage: :draft)
+    assert {:ok, %{working_copy: draft}} = CMS.doc_editor(ctx.site, id, ctx.actor)
+    assert CMS.Articles.Body.document(draft).plain_text == "Second version"
+
+    assert [%ArticleEvent{type: :edit, source: :import, actor_id: actor} = edit] =
+             Repo.all_by(ArticleEvent, article_id: id, type: :edit)
+
+    assert actor == ctx.actor.id
+    assert edit.working_copy_id == next["articles"][id]["workingCopyId"]
+    assert edit.operation_ref != next["commandId"]
+    assert edit.before_snapshot_id != edit.after_snapshot_id
+  end
+
+  test "导入新 D 不覆盖 Q 和 P，发布旧 Q 后新 D 保留", ctx do
+    commit(ctx, %{"intro" => bag("Public")})
+    [mapping] = mappings(ctx)
+    id = mapping.article_id
+    first = draft(id)
+    queue = enqueue(ctx, first)
+
+    assert {:ok, _} =
+             ReleaseQueue.execute(ctx.site, queue.queue_revision, ctx.actor, Ecto.UUID.generate())
+
+    refute Repo.get(ArticleWorkingCopy, first.id)
+    public = Repo.get!(ArticlePublic, id)
+    commit(ctx, %{"intro" => bag("Queued")})
+    queued = draft(id)
+    refute queued.id == first.id
+    queue = enqueue(ctx, queued)
+    member = Repo.get_by!(DocsQueueArticle, queue_id: queue.id, article_id: id)
+    copy = Repo.get!(ArticleWorkingCopy, member.working_copy_id)
+    commit(ctx, %{"intro" => bag("New draft")})
+    assert Repo.get!(ArticlePublic, id) == public
+    assert Repo.get!(ArticleWorkingCopy, copy.id) == copy
+    assert Repo.get_by!(DocsQueueArticle, queue_id: queue.id, article_id: id) == member
+    assert {:ok, unchanged} = Queue.read(ctx.site)
+    assert unchanged.queue_revision == queue.queue_revision
+
+    assert {:ok, _} =
+             ReleaseQueue.execute(ctx.site, queue.queue_revision, ctx.actor, Ecto.UUID.generate())
+
+    assert CMS.Articles.Body.document(draft(id)).plain_text == "New draft"
+    assert Repo.get!(ArticlePublic, id).snapshot_id != public.snapshot_id
+  end
+
+  test "映射在确认后变化时拒绝覆盖，保留草稿和暂存内容", ctx do
+    commit(ctx, %{"intro" => bag("Original")})
+    [mapping] = mappings(ctx)
+    before = draft(mapping.article_id)
+    bodies = %{"intro" => bag("Replacement")}
+    {job, key} = processing(ctx, bodies)
+    assert {:ok, _} = stage(key, bodies, ["intro"])
+    changed = Repo.update!(Ecto.Changeset.change(mapping, revision: mapping.revision + 1))
+    assert {:error, :import_intent_conflict} = Import.apply(principal(), key)
+    assert mappings(ctx) == [changed]
+    assert draft(mapping.article_id) == before
+    assert length(staged(job)) == 1
+  end
+
+  test "已删除的映射位置需要人工处置，拒绝静默恢复或覆盖回收记录", ctx do
+    commit(ctx, %{"intro" => bag("Original")})
+    [mapping] = mappings(ctx)
+    page = Repo.get_by!(DocsTreeNode, doc_id: mapping.article_id, stage: :draft)
+    assert {:ok, queue} = Queue.read(ctx.site)
+
+    assert {:ok, _} =
+             DeleteWorkspaceNode.execute(
+               ctx.site,
+               queue.tree_lock_version,
+               queue.queue_revision,
+               page.node_id,
+               nil,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    trash = Repo.get_by!(TrashAction, community_id: ctx.site.id, root_ref: page.node_id)
+    assert {:error, _} = CMS.doc_editor(ctx.site, mapping.article_id, ctx.actor)
+    job = review(ctx.site, ctx.actor, manifest(%{"intro" => bag("Replacement")}))
+    input = selection(job, [target(ctx.site)])
+
+    assert {:error, :import_forbidden} =
+             CMS.select_doc_import_targets(ctx.site, job.job_id, ctx.actor, input)
+
+    assert row(job).plan_revision == 0
+
+    assert Repo.get!(TrashAction, trash.id) == trash
+    assert mappings(ctx) == [mapping]
+    assert staged(job) == []
+  end
+
+  test "取消未完成任务幂等，迟到暂存和提交拒绝", ctx do
+    bodies = %{"intro" => bag("Original")}
+    {job, key} = processing(ctx, bodies)
+    assert {:ok, _} = stage(key, bodies, ["intro"])
+    assert length(staged(job)) == 1
+
+    assert {:ok, %{status: :cancelled} = cancelled} =
+             CMS.cancel_doc_import(ctx.site, job.job_id, ctx.actor)
+
+    assert {:ok, ^cancelled} = CMS.cancel_doc_import(ctx.site, job.job_id, ctx.actor)
+    assert {:error, :import_attempt_stale} = stage(key, bodies, ["intro"])
+    assert {:error, :import_attempt_stale} = Import.apply(principal(), key)
+    assert mappings(ctx) == []
+    assert staged(job) == []
+  end
+
+  test "共享位置在确认后增加，旧计划拒绝覆盖，重新确认受众后才能写入", ctx do
+    commit(ctx, %{"intro" => bag("Original")})
+    [mapping] = mappings(ctx)
+    before = draft(mapping.article_id)
+    bodies = %{"intro" => bag("Updated")}
+    {job, key} = processing(ctx, bodies)
+    assert {:ok, _} = stage(key, bodies, ["intro"])
+    assert {:ok, peer} = CMS.Docs.Collections.create(ctx.site, %{slug: "cloud", title: "Cloud"})
+    add_import_peer_page(peer, mapping.article_id)
+    assert {:error, :import_intent_conflict} = Import.apply(principal(), key)
+    assert draft(mapping.article_id) == before
+    assert mappings(ctx) == [mapping]
+    assert length(staged(job)) == 1
+
+    reviewed = review(ctx.site, ctx.actor, manifest(bodies))
+    selected = select(ctx.site, ctx.actor, reviewed, [target(ctx.site)])
+    assert Enum.any?(selected.plan["conflicts"], &(&1["code"] == "sharedAudience"))
+    choices = [%{target_key: "desktop", content_key: "intro", action: "useSource"}]
+    confirmed = select(ctx.site, ctx.actor, selected, [target(ctx.site)], choices)
+    assert confirmed.plan["conflicts"] == []
+    ready = confirm(ctx, confirmed, choices)
+    next = claim_unit(ready, hd(ready.plan["units"]))
+    assert {:ok, _} = stage(next, bodies, ["intro"])
+    assert {:ok, receipt} = Import.apply(principal(), next)
+    assert Map.has_key?(receipt["articles"], mapping.article_id)
+    assert CMS.Articles.Body.document(draft(mapping.article_id)).plain_text == "Updated"
+  end
+
+  test "无正文权限和只读共同作者均不能借导入权限覆盖已有文章", ctx do
+    commit(ctx, %{"intro" => bag("Original")})
+    [mapping] = mappings(ctx)
+    original = draft(mapping.article_id)
+
+    for permissions <- [%{}, %{"article.read_draft" => true}] do
+      {:ok, actor} = db_insert(:user)
+      {:ok, author} = CMS.Articles.Persist.ensure_author_exists(actor)
+
+      Repo.insert!(
+        ArticleCoAuthor.changeset(%ArticleCoAuthor{}, %{
+          article_id: mapping.article_id,
+          author_id: author.id,
+          joined_at: DateTime.utc_now(:second),
+          permissions: permissions
+        })
+      )
+
+      simu_conn(:user, actor,
+        passport: %{
+          global: %{is_root: false, permissions: %{}},
+          communities: %{ctx.site.slug => %{permissions: %{"doc.import" => true}}},
+          community_permissions: %{}
+        }
+      )
+
+      reviewed = review(ctx.site, actor, manifest(%{"intro" => bag("New")}))
+      input = selection(reviewed, [target(ctx.site)])
+
+      assert {:error, :import_forbidden} =
+               CMS.select_doc_import_targets(ctx.site, reviewed.job_id, actor, input)
+
+      assert row(reviewed).plan_revision == 0
+      assert mappings(ctx) == [mapping]
+      assert draft(mapping.article_id) == original
+    end
+  end
+
+  test "无映射同名目录禁止覆盖，失败时保留暂存及原草稿树", ctx do
+    assert {:ok, queue} = Queue.read(ctx.site)
+
+    assert {:ok, _} =
+             CMS.create_docs_workspace_node(
+               ctx.site,
+               queue.tree_lock_version,
+               %{type: :tab, title: "Docs"},
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    original = Repo.all_by(DocsTreeNode, collection_id: ctx.site.docs_collection_id)
+    bodies = %{"intro" => bag("New")}
+    {job, key} = processing(ctx, bodies)
+    assert {:ok, _} = stage(key, bodies, ["intro"])
+    assert {:error, :duplicate_tree_identity} = Import.apply(principal(), key)
+    assert Repo.all_by(DocsTreeNode, collection_id: ctx.site.docs_collection_id) == original
+    assert mappings(ctx) == []
+    assert length(staged(job)) == 1
+  end
+
+  test "导入引用只在发布时进入提及捕获，重放不重复登记", ctx do
+    {target_community, article, _, _} = mock_article(:blog)
+    host = CMS.ArtimentMentions.Config.site_host()
+    url = "#{host}/#{target_community.slug}/blog/#{article_inner_id(article, target_community)}"
+
+    json =
+      Jason.encode!([
+        %{
+          "type" => "p",
+          "children" => [
+            %{"text" => "Imported reference "},
+            %{"type" => "a", "url" => url, "children" => [%{"text" => "Blog"}]}
+          ]
+        }
+      ])
+
+    body = Map.put(bag("Imported reference Blog"), "json", json)
+    commit(ctx, %{"mention" => body})
+    [mapping] = mappings(ctx)
+    id = mapping.article_id
+    refute Repo.get_by(CMS.Model.Mentions.Relation, source_article_id: id)
+    queue = enqueue(ctx, draft(id))
+    command = Ecto.UUID.generate()
+    assert {:ok, _} = ReleaseQueue.execute(ctx.site, queue.queue_revision, ctx.actor, command)
+    assert [edge] = Repo.all_by(CMS.Model.Mentions.Relation, source_article_id: id)
+    assert edge.target_article_id == article.id
+    events = Repo.aggregate(CMS.Outbox.Event, :count)
+    assert {:ok, _} = ReleaseQueue.execute(ctx.site, queue.queue_revision, ctx.actor, command)
+    assert Repo.aggregate(CMS.Outbox.Event, :count) == events
+    assert Repo.get!(CMS.Model.Mentions.Relation, edge.id) == edge
+    assert Repo.aggregate(GroupherServer.Messaging.Model.Mention, :count) == 0
+  end
+
+  test "编辑器 GraphQL 回读已导入的标题目录", ctx do
+    toc = [%{"id" => "import-heading", "level" => 2, "title" => "Import heading"}]
+    body = Map.put(bag("Import heading body"), "toc", toc)
+    commit(ctx, %{"headings" => body})
+    [mapping] = mappings(ctx)
 
     query = """
-    query ImportedDraftReadback($community: String!, $id: ID!) {
-      docsEditor(community: $community, articleId: $id) {
+    query ImportedDraftReadback($community: String!, $collectionId: ID!, $id: ID!) {
+      docsEditor(community: $community, collectionId: $collectionId, articleId: $id) {
         workingCopy { revision bodyJson bodyMarkdown bodyMarkdownToc }
       }
     }
@@ -991,234 +648,630 @@ defmodule GroupherServer.CMS.ImportFlowTest do
     assert {:ok, %{data: %{"docsEditor" => %{"workingCopy" => draft}}} = response} =
              Absinthe.run(query, GroupherServerWeb.Schema,
                variables: %{
-                 "community" => community.slug,
-                 "id" => completed.first_imported_doc_id
+                 "community" => ctx.site.slug,
+                 "collectionId" => ctx.site.docs_collection_id,
+                 "id" => mapping.article_id
                },
-               context: %{cur_user: actor}
+               context: %{cur_user: ctx.actor}
              )
 
     refute Map.has_key?(response, :errors)
-
-    assert draft["bodyMarkdownToc"]["items"] == [
-             %{"id" => "import-heading", "level" => 2, "title" => "Import heading"}
-           ]
+    assert draft["bodyMarkdownToc"]["items"] == toc
   end
 
-  for change <- [:directory, :body] do
-    @tag skip: System.get_env("TEST_REF_ISOLATED") != "1"
-    test "apply serializes with a concurrent #{change} edit and rejects stale Review" do
-      assert_concurrent_change(unquote(change))
+  test "本地 Group 改名后重导原包，保留目录且可重放", ctx do
+    bodies = %{"intro" => bag("Original")}
+    commit(ctx, bodies)
+    rename_navigation(ctx, :group, "Local group")
+    {job, key} = processing(ctx, bodies)
+
+    assert [%{"navigationDecision" => "keepLocal"}] =
+             Enum.filter(job.plan["operations"], &(&1["nodeKey"] == "group"))
+
+    assert {:ok, receipt} = Import.apply(principal(), key)
+    assert {:ok, ^receipt} = Import.apply(principal(), key)
+    assert navigation(ctx, :group).title == "Local group"
+    {repeat, retry} = processing(ctx, bodies)
+    assert repeat.plan["conflicts"] == []
+    assert {:ok, _} = Import.apply(principal(), retry)
+    assert navigation(ctx, :group).title == "Local group"
+
+    rename_navigation(ctx, :group, "Edited again")
+    reviewed = review(ctx.site, ctx.actor, manifest(bodies))
+    selected = select(ctx.site, ctx.actor, reviewed, [target(ctx.site)])
+    assert [%{"code" => "retainedChanged", "nodeKey" => "group"}] = selected.plan["conflicts"]
+  end
+
+  test "Tab 双方改名按稳定定位选择来源，正文仍独立更新", ctx do
+    commit(ctx, %{"intro" => bag("Original")})
+    rename_navigation(ctx, :tab, "Local tab")
+    bodies = %{"intro" => bag("Updated")}
+
+    data =
+      put_in(
+        manifest(bodies),
+        ["collections", Access.at(0), "tabs", Access.at(0), "title"],
+        "Source tab"
+      )
+
+    reviewed = review(ctx.site, ctx.actor, data)
+    selected = select(ctx.site, ctx.actor, reviewed, [target(ctx.site)])
+
+    assert [
+             %{
+               "code" => "divergentChanges",
+               "targetKey" => "desktop",
+               "sourceCollectionKey" => "manual",
+               "nodeKey" => "tab",
+               "contentKey" => nil
+             }
+           ] = selected.plan["conflicts"]
+
+    decision = %{
+      target_key: "desktop",
+      source_collection_key: "manual",
+      node_key: "tab",
+      action: "useSource"
+    }
+
+    selected = select(ctx.site, ctx.actor, selected, [target(ctx.site)], [decision])
+    assert selected.plan["conflicts"] == []
+    job = confirm(ctx, selected, [decision])
+    key = claim_unit(job, hd(job.plan["units"]))
+    assert {:ok, _} = stage(key, bodies, ["intro"])
+    assert {:ok, receipt} = Import.apply(principal(), key)
+    assert {:ok, ^receipt} = Import.apply(principal(), key)
+    assert navigation(ctx, :tab).title == "Source tab"
+    [mapping] = mappings(ctx)
+    assert CMS.Articles.Body.document(draft(mapping.article_id)).plain_text == "Updated"
+  end
+
+  test "Group 冲突选择保留本地，提交前再次改名拒绝旧计划", ctx do
+    bodies = %{"intro" => bag("Original")}
+    commit(ctx, bodies)
+    rename_navigation(ctx, :group, "Local group")
+
+    data =
+      put_in(
+        manifest(bodies),
+        ["collections", Access.at(0), "tabs", Access.at(0), "groups", Access.at(0), "title"],
+        "Source group"
+      )
+
+    reviewed = review(ctx.site, ctx.actor, data)
+    selected = select(ctx.site, ctx.actor, reviewed, [target(ctx.site)])
+    assert [%{"code" => "divergentChanges", "nodeKey" => "group"}] = selected.plan["conflicts"]
+
+    decision = %{
+      target_key: "desktop",
+      source_collection_key: "manual",
+      node_key: "group",
+      action: "keepLocal"
+    }
+
+    selected = select(ctx.site, ctx.actor, selected, [target(ctx.site)], [decision])
+    assert selected.plan["conflicts"] == []
+    job = confirm(ctx, selected, [decision])
+    key = claim_unit(job, hd(job.plan["units"]))
+    rename_navigation(ctx, :group, "Newer group")
+    assert {:error, :import_intent_conflict} = Import.apply(principal(), key)
+    assert navigation(ctx, :group).title == "Newer group"
+    assert row(job).status == :processing
+    refute row(job).result["unitReceipts"]
+  end
+
+  for {content_action, nav_action, content_decision, nav_decision} <- [
+        {nil, "useSource", "keepLocal", "update"},
+        {"useSource", nil, "update", "keepLocal"},
+        {"keepLocal", "useSource", "keepLocal", "update"},
+        {"useSource", "keepLocal", "update", "keepLocal"}
+      ] do
+    test "页面正文 #{content_action || "自动"} 与导航 #{nav_action || "自动"} 分别提交并回读", ctx do
+      check_page_actions(
+        ctx,
+        unquote(content_action),
+        unquote(nav_action),
+        unquote(content_decision),
+        unquote(nav_decision)
+      )
     end
   end
 
-  defp assert_concurrent_change(change) do
-    Sandbox.unboxed_run(Repo, fn ->
-      docs = [document("docs/start.md", "/start")]
-      %{community: site, actor: actor, job: first} = create_job(docs)
+  defp check_page_actions(ctx, body_action, navigation_action, content_decision, nav_decision) do
+    original = %{"intro" => bag("Original")}
+    commit(ctx, original)
+    [mapping] = mappings(ctx)
+    work = draft(mapping.article_id)
 
-      try do
-        stage = [%{external_ref: "docs/start.md", body_bag: body_bag("Initial", "a")}]
-        assert {:ok, _} = Staging.stage(site, first.job_ref, stage)
-        assert {:ok, result} = Import.apply(site, first.job_ref)
-        %{job: job} = create_job(site, actor, docs)
-        assert {:ok, _} = Staging.stage(site, job.job_ref, stage)
-        parent = self()
+    assert {:ok, _} =
+             CMS.Articles.save_working_copy(
+               Repo.get!(Article, mapping.article_id),
+               ctx.site,
+               work.id,
+               %{body_bag: mock_body_bag(mock_rich_text("Local body"))},
+               work.revision,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
 
-        {:ok, waiter} =
-          Repo.transaction(fn ->
-            case change do
-              :directory ->
-                Repo.one!(from(c in Community, where: c.id == ^site.id, lock: "FOR UPDATE"))
+    local = draft(mapping.article_id)
+    rename_navigation(ctx, :page, "Local page")
+    bodies = if body_action, do: %{"intro" => bag("Source body")}, else: original
+    data = manifest(bodies)
 
-              :body ->
-                article = Repo.get!(Article, result.first_imported_doc_id)
-                work = Repo.get_by!(CMS.Model.ArticleWorkingCopy, article_id: article.id)
+    data =
+      if navigation_action do
+        put_in(
+          data,
+          [
+            "collections",
+            Access.at(0),
+            "tabs",
+            Access.at(0),
+            "groups",
+            Access.at(0),
+            "pages",
+            Access.at(0),
+            "title"
+          ],
+          "Source page"
+        )
+      else
+        data
+      end
 
-                assert {:ok, _} =
-                         CMS.Articles.save_working_copy(
-                           article,
-                           site,
-                           work.id,
-                           %{title: "Concurrent edit"},
-                           work.revision,
-                           actor,
-                           Ecto.UUID.generate()
-                         )
-            end
+    reviewed = review(ctx.site, ctx.actor, data)
+    selected = select(ctx.site, ctx.actor, reviewed, [target(ctx.site)])
 
-            waiter =
-              Task.async(fn ->
-                Sandbox.unboxed_run(Repo, fn ->
-                  [[pid]] = Repo.query!("SELECT pg_backend_pid()").rows
-                  send(parent, {:apply_started, pid})
-                  Import.apply(site, job.job_ref)
-                end)
-              end)
+    choices =
+      [
+        body_action && %{target_key: "desktop", content_key: "intro", action: body_action},
+        navigation_action &&
+          %{
+            target_key: "desktop",
+            source_collection_key: "manual",
+            node_key: "intro",
+            action: navigation_action
+          }
+      ]
+      |> Enum.reject(&is_nil/1)
 
-            assert_receive {:apply_started, pid}, 5_000
+    selected = select(ctx.site, ctx.actor, selected, [target(ctx.site)], choices)
+    assert selected.plan["conflicts"] == []
 
-            assert Enum.reduce_while(1..200, false, fn _, _ ->
-                     case Repo.query!("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))", [
-                            pid
-                          ]).rows do
-                       [[true]] ->
-                         {:halt, true}
+    assert [%{"contentDecision" => ^content_decision, "navigationDecision" => ^nav_decision}] =
+             Enum.filter(selected.plan["operations"], &(&1["nodeKey"] == "intro"))
 
-                       _ ->
-                         Process.sleep(10)
-                         {:cont, false}
-                     end
+    job = confirm(ctx, selected, choices)
+    key = claim_unit(job, hd(job.plan["units"]))
+
+    if content_decision == "update" do
+      assert {:ok, _} = stage(key, bodies, ["intro"])
+    end
+
+    assert {:ok, receipt} = Import.apply(principal(), key)
+    assert {:ok, ^receipt} = Import.apply(principal(), key)
+
+    assert navigation(ctx, :page).title ==
+             if(nav_decision == "update", do: "Source page", else: "Local page")
+
+    persisted = draft(mapping.article_id)
+
+    if content_decision == "keepLocal" do
+      assert persisted == local
+    else
+      assert CMS.Articles.Body.document(persisted).plain_text == "Source body"
+    end
+
+    reviewed = review(ctx.site, ctx.actor, data)
+    repeated = select(ctx.site, ctx.actor, reviewed, [target(ctx.site)])
+    assert repeated.plan["conflicts"] == []
+    [page] = Enum.filter(repeated.plan["operations"], &(&1["nodeKey"] == "intro"))
+
+    assert page["contentDecision"] ==
+             if(content_decision == "keepLocal", do: "keepLocal", else: "skip")
+
+    assert page["navigationDecision"] ==
+             if(nav_decision == "keepLocal", do: "keepLocal", else: "skip")
+  end
+
+  defp navigation(ctx, type) do
+    Repo.get_by!(DocsTreeNode,
+      collection_id: ctx.site.docs_collection_id,
+      stage: :draft,
+      type: type
+    )
+  end
+
+  defp rename_navigation(ctx, type, title) do
+    assert {:ok, queue} = Queue.read(ctx.site)
+
+    assert {:ok, _} =
+             CMS.DocTree.Commands.UpdateWorkspaceNode.execute(
+               ctx.site,
+               queue.tree_lock_version,
+               navigation(ctx, type).node_id,
+               %{title: title},
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+  end
+
+  for change <- [:directory, :body] do
+    test "确认后 #{change} 发生变化，超时可以收尾但旧计划不能重试", ctx do
+      commit(ctx, %{"intro" => bag("Initial")})
+      [mapping] = mappings(ctx)
+      bodies = %{"intro" => bag("Replacement")}
+      {job, key} = processing(ctx, bodies)
+      assert {:ok, _} = stage(key, bodies, ["intro"])
+      edit(ctx, mapping.article_id, unquote(change))
+      local = draft(mapping.article_id)
+      assert {:ok, queue} = Queue.read(ctx.site)
+      [body] = staged(job)
+
+      attempt = Repo.get_by!(Attempt, job_id: row(job).id, unit_id: key.unit_id)
+      started = DateTime.add(DateTime.utc_now(:second), -1_300)
+      Repo.update!(Ecto.Changeset.change(attempt, inserted_at: started))
+
+      assert {:ok,
+              %{status: :failed, error_code: "import_execution_timeout", retryable: true} = failed} =
+               CMS.Import.Reconciliation.reconcile(ctx.site, job.job_id, ctx.actor)
+
+      assert {:error, :import_attempt_stale} = Import.apply(principal(), key)
+
+      assert {:error, :import_intent_conflict} =
+               CMS.retry_doc_import(
+                 ctx.site,
+                 job.job_id,
+                 ctx.actor,
+                 Ecto.UUID.generate(),
+                 failed.retry_generation
+               )
+
+      assert [%Attempt{attempt: 1, status: :failed}] =
+               Repo.all_by(Attempt, job_id: row(job).id, unit_id: key.unit_id)
+
+      assert row(job).status == :failed
+      assert draft(mapping.article_id) == local
+      assert {:ok, ^queue} = Queue.read(ctx.site)
+      assert mappings(ctx) == [mapping]
+      assert staged(job) == [body]
+    end
+
+    @tag :committed_fixture
+    test "并发 #{change} 修改与提交串行化，拒绝过期计划" do
+      Sandbox.unboxed_run(Repo, fn ->
+        {:ok, actor} = db_insert(:user)
+        community = committed_community(actor)
+        {:ok, site} = CMS.Docs.Collections.ensure_default(community)
+        ctx = %{site: site, actor: actor}
+
+        try do
+          simu_conn(:user, actor,
+            passport: %{
+              global: %{is_root: false, permissions: %{}},
+              communities: %{
+                site.slug => %{permissions: %{"doc.import" => true, "doc.queue.write" => true}}
+              },
+              community_permissions: %{}
+            }
+          )
+
+          commit(ctx, %{"intro" => bag("Initial")})
+          [mapping] = mappings(ctx)
+          bodies = %{"intro" => bag("Replacement")}
+          {job, key} = processing(ctx, bodies)
+          assert {:ok, _} = stage(key, bodies, ["intro"])
+          parent = self()
+
+          assert {:ok, waiter} =
+                   Repo.transaction(fn ->
+                     edit(ctx, mapping.article_id, unquote(change))
+
+                     waiter =
+                       Task.async(fn ->
+                         Sandbox.unboxed_run(Repo, fn ->
+                           pid =
+                             Repo.one!(
+                               from(p in fragment("pg_backend_pid()"), select: fragment("?", p))
+                             )
+
+                           send(parent, {:apply_started, pid})
+                           Import.apply(principal(), key)
+                         end)
+                       end)
+
+                     assert_receive {:apply_started, pid}, 5_000
+                     assert blocked?(pid)
+                     waiter
                    end)
 
-            if change == :directory do
-              {:ok, queue} = Queue.read(site)
+          assert {:error, :import_intent_conflict} = Task.await(waiter, 10_000)
+          assert row(job).status == :processing
+          assert length(staged(job)) == 1
+          assert mappings(ctx) == [mapping]
+          assert CMS.Articles.Body.document(draft(mapping.article_id)).plain_text == "Initial"
+        after
+          assert {:ok, :ok} = delete_committed_fixture(site)
+        end
+      end)
+    end
+  end
 
-              assert {:ok, _} =
-                       CreateWorkspaceNode.execute(
-                         site,
-                         queue.tree_lock_version,
-                         %{type: :tab, title: "New tab"},
-                         actor,
-                         Ecto.UUID.generate()
-                       )
-            end
+  @tag :committed_fixture
+  test "暂存等待条目行锁跨过执行期限，旧尝试不能写入正文或推进进度" do
+    Sandbox.unboxed_run(Repo, fn ->
+      {:ok, actor} = db_insert(:user)
+      community = committed_community(actor)
+      {:ok, site} = CMS.Docs.Collections.ensure_default(community)
+      ctx = %{site: site, actor: actor}
 
-            waiter
-          end)
+      try do
+        simu_conn(:user, actor,
+          passport: %{
+            global: %{is_root: false, permissions: %{}},
+            communities: %{
+              site.slug => %{permissions: %{"doc.import" => true, "doc.queue.write" => true}}
+            },
+            community_permissions: %{}
+          }
+        )
 
-        assert {:error, %{reason: :target_revision_conflict}} = Task.await(waiter, 10_000)
-        stored = Repo.get_by!(Job, hash_id: job.job_ref)
-        assert stored.status == :ready
-        assert Repo.exists?(from(b in Body, where: b.job_id == ^stored.id))
+        bodies = %{"intro" => bag("Pending")}
+        {job, key} = processing(ctx, bodies)
+        stored = row(job)
+        [entry] = Repo.all_by(Item, job_id: stored.id)
+        assert entry.content_status == :pending
+        assert staged(job) == []
+        attempt = Repo.get_by!(Attempt, job_id: stored.id, unit_id: key.unit_id)
+        started = DateTime.add(DateTime.utc_now(:second), 3 - Attempt.seconds("apply"))
+        attempt = Repo.update!(Ecto.Changeset.change(attempt, inserted_at: started))
+        parent = self()
+
+        assert {:ok, waiter} =
+                 Repo.transaction(fn ->
+                   Repo.one!(from(i in Item, where: i.id == ^entry.id, lock: "FOR UPDATE"))
+
+                   waiter =
+                     Task.async(fn ->
+                       Sandbox.unboxed_run(Repo, fn ->
+                         pid =
+                           Repo.one!(
+                             from(p in fragment("pg_backend_pid()"), select: fragment("?", p))
+                           )
+
+                         send(parent, {:staging_started, pid})
+                         stage(key, bodies, ["intro"])
+                       end)
+                     end)
+
+                   assert_receive {:staging_started, pid}, 5_000
+                   assert blocked?(pid)
+                   refute Attempt.due?(attempt)
+                   deadline = Attempt.deadline(attempt, stored)
+
+                   Process.sleep(
+                     max(DateTime.diff(deadline, DateTime.utc_now(), :millisecond), 0) + 1
+                   )
+
+                   assert Attempt.due?(attempt)
+                   assert blocked?(pid)
+                   waiter
+                 end)
+
+        assert {:error, :import_attempt_stale} = Task.await(waiter, 10_000)
+        assert Repo.get!(Item, entry.id) == entry
+        assert staged(job) == []
+        assert row(job).progress == stored.progress
+        assert row(job).status == :processing
       after
-        assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(site.slug)
+        assert {:ok, :ok} = delete_committed_fixture(site)
       end
     end)
   end
 
-  defp create_job(documents) do
-    {:ok, actor} = db_insert(:user)
-    {:ok, community} = db_insert(:community)
+  defp delete_committed_fixture(site) do
+    Repo.transact_result(fn ->
+      # 导航映射和保留决定由数据库级联删除，先解除集合及正文对连接的引用。
+      for schema <- [CollectionMapping, ContentMapping] do
+        Repo.delete_all(from(m in schema, where: m.community_id == ^site.id))
+      end
 
-    _conn =
-      simu_conn(:user, actor,
-        passport: %{
-          global: %{is_root: false, permissions: %{}},
-          communities: %{
-            community.slug => %{
-              permissions: %{
-                "community.article.trash.read" => true,
-                "doc.import" => true,
-                "doc.queue.publish" => true,
-                "doc.queue.write" => true,
-                "doc.restore" => true
-              }
-            }
-          },
-          community_permissions: %{}
-        }
-      )
-
-    create_job(community, actor, documents)
-  end
-
-  defp create_job(community, actor, documents) do
-    source_info = source_info()
-    source_tree = source_tree(documents)
-    assert {:ok, preview} = DocValidator.preview(community, source_info, source_tree)
-
-    assert {:ok, job} =
-             Jobs.create(community, actor, %{
-               bad_smells: [],
-               dataset_ref: "dset_#{System.unique_integer([:positive])}",
-               documents: confirm_overwrites(documents, preview),
-               preview_ref: "prv_#{System.unique_integer([:positive])}",
-               source_info: source_info,
-               target_revision: preview.target_revision,
-               target_tree: preview.target_tree
-             })
-
-    %{actor: actor, community: community, job: job}
-  end
-
-  defp confirm_overwrites(documents, preview) do
-    pages = DocValidator.page_targets(preview.target_tree)
-
-    Enum.map(documents, fn doc ->
-      confirmed = pages[doc["source_ref"]]["disposition"] == "overwrite"
-      Map.put(doc, "overwrite_confirmed", confirmed)
+      CMS.Seeds.FullCommunity.delete(site.slug)
     end)
   end
 
-  defp source_mapping_count(community) do
-    connection = Repo.get_by!(Connection, community_id: community.id)
+  defp edit(ctx, _, :directory) do
+    assert {:ok, queue} = Queue.read(ctx.site)
 
-    Repo.aggregate(
-      from(mapping in ImportSourceMapping, where: mapping.connection_id == ^connection.id),
-      :count
-    )
+    assert {:ok, _} =
+             CMS.create_docs_workspace_node(
+               ctx.site,
+               queue.tree_lock_version,
+               %{type: :tab, title: "New tab"},
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
   end
 
-  defp source_info do
-    %{
-      "branch" => "main",
-      "commit" => String.duplicate("c", 40),
-      "config_paths" => [],
-      "content_root" => "docs",
-      "framework" => "vitepress",
-      "repo" => "acme/docs",
-      "repo_url" => "https://github.com/acme/docs"
-    }
+  defp edit(ctx, id, :body) do
+    work = draft(id)
+
+    assert {:ok, _} =
+             CMS.Articles.save_working_copy(
+               Repo.get!(Article, id),
+               ctx.site,
+               work.id,
+               %{title: "Concurrent edit"},
+               work.revision,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
   end
 
-  defp source_tree(documents) do
-    pages =
-      Enum.map(documents, fn document ->
-        %{
-          "type" => "page",
-          "route" => document["route"],
-          "sourceId" => document["source_ref"],
-          "sourcePath" => document["source_path"],
-          "title" => document["title"]
-        }
+  defp blocked?(pid) do
+    Enum.reduce_while(1..200, false, fn _, _ ->
+      blocked =
+        Repo.exists?(
+          from(p in fragment("pg_blocking_pids(?::integer)", ^pid),
+            where: fragment("pg_backend_pid() = ANY(?)", p)
+          )
+        )
+
+      case blocked do
+        true ->
+          {:halt, true}
+
+        _ ->
+          Process.sleep(10)
+          {:cont, false}
+      end
+    end)
+  end
+
+  defp row(job), do: Repo.get_by!(Job, hash_id: job.job_id)
+  defp staged(job), do: Repo.all_by(Body, job_id: row(job).id)
+  defp mappings(ctx), do: Repo.all_by(ContentMapping, collection_id: ctx.site.docs_collection_id)
+  defp draft(id), do: Repo.get_by!(ArticleWorkingCopy, article_id: id, scope_type: :default)
+
+  defp manifest(bodies) do
+    source = dataset(Enum.sort(Map.keys(bodies)))
+
+    update_in(source["contents"], fn contents ->
+      Enum.map(contents, fn content ->
+        json = bodies[content["contentKey"]]["json"]
+        Map.put(content, "normalizedContentDigest", Datasets.digest(json))
       end)
+    end)
+  end
 
+  defp confirmation(job, decisions) do
+    %{command_id: Ecto.UUID.generate(), plan_revision: job.plan_revision, decisions: decisions}
+  end
+
+  defp confirm(ctx, job, decisions) do
+    input = confirmation(job, decisions)
+
+    assert {:ok, %{status: :processing} = current} =
+             CMS.confirm_doc_import(ctx.site, job.job_id, ctx.actor, input)
+
+    current
+  end
+
+  defp processing(ctx, bodies, data \\ nil) do
+    reviewed = review(ctx.site, ctx.actor, data || manifest(bodies))
+    selected = select(ctx.site, ctx.actor, reviewed, [target(ctx.site)])
+    assert selected.plan["conflicts"] == []
+    job = confirm(ctx, selected, [])
+    assert [unit] = job.plan["units"]
+    {job, claim_unit(job, unit)}
+  end
+
+  defp claim_unit(job, unit, attempt \\ 1) do
+    id = unit["unitId"]
+    revision = job.plan_revision
+
+    key = %{
+      job_id: job.job_id,
+      phase: "apply",
+      plan_revision: revision,
+      unit_id: id,
+      attempt: attempt,
+      instance_id: "import-#{job.job_id}-apply-#{attempt}-#{revision}-#{id}"
+    }
+
+    assert {:ok, %{claimed: true} = claim} = CMS.claim_doc_import(principal(), key)
+    assert {:ok, ^claim} = CMS.claim_doc_import(principal(), key)
+    Map.merge(key, Map.take(claim, [:dataset_digest, :plan_digest]))
+  end
+
+  defp commit(ctx, bodies) do
+    {job, key} = processing(ctx, bodies)
+
+    if job.progress["bodies"]["pending"] > 0 do
+      assert {:ok, _} = stage(key, bodies, Map.keys(bodies))
+    end
+
+    assert {:ok, result} = Import.apply(principal(), key)
+    assert {:ok, ^result} = Import.apply(principal(), key)
+    assert row(job).status == :completed
+    result
+  end
+
+  defp stage(key, bodies, keys) do
+    batch(key, Enum.map(keys, &item(&1, bodies[&1])))
+  end
+
+  defp item(key, bag) do
+    %{content_key: key, source_digest: Datasets.digest(key), body_bag: bag}
+  end
+
+  defp batch(key, items) do
+    input = Map.merge(key, %{items: items, request_bytes: byte_size(Jason.encode!(items))})
+    Staging.stage(principal(), input)
+  end
+
+  defp bag("") do
+    empty = BodyBag.empty_doc()
+
+    empty
+    |> Map.drop([:plain_text, :body_hash, :schema_version])
+    |> Map.merge(%{
+      plainText: "",
+      bodyHash: empty.body_hash,
+      schemaVersion: BodyBag.schema_version()
+    })
+    |> Jason.encode!()
+    |> Jason.decode!()
+  end
+
+  defp bag(text) do
     %{
-      "navigation" => [
-        %{
-          "pages" => pages,
-          "type" => "scope",
-          "sourceId" => "guide",
-          "title" => "Guide"
-        }
-      ],
-      "schemaVersion" => 2,
-      "source" => %{"configPaths" => [], "framework" => "vitepress", "root" => "docs"}
+      "bodyHash" => Datasets.digest(text),
+      "digest" => text,
+      "html" => "<p>#{text}</p>",
+      "json" => Jason.encode!([%{"children" => [%{"text" => text}], "type" => "p"}]),
+      "markdown" => text,
+      "plainText" => text,
+      "schemaVersion" => BodyBag.schema_version(),
+      "thumbnail" => %{"version" => 1, "blocks" => [%{"type" => "paragraph", "text" => text}]},
+      "toc" => []
     }
   end
 
-  defp document(source_ref, route, hash_seed \\ "a") do
-    %{
-      "content_hash" => "source-md-v1:" <> String.duplicate(hash_seed, 64),
-      "route" => route,
-      "size_bytes" => 32,
-      "source_path" => source_ref,
-      "source_ref" => source_ref,
-      "title" => source_ref |> Path.basename() |> Path.rootname() |> String.capitalize()
-    }
+  defp enqueue(ctx, work) do
+    assert {:ok, queue} = Queue.read(ctx.site)
+    entries = [%{article_id: work.article_id, default_revision: work.revision}]
+
+    assert {:ok, _} =
+             Enqueue.execute(
+               ctx.site,
+               queue.queue_revision,
+               entries,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, pending} = Queue.read(ctx.site)
+    pending
   end
 
-  defp body_bag(text, hash_seed) do
-    %{
-      body_hash: String.duplicate(hash_seed, 64),
-      digest: text,
-      html: "<p>#{text}</p>",
-      json: Jason.encode!([%{"children" => [%{"text" => text}], "type" => "p"}]),
-      markdown: text,
-      plain_text: text,
-      schema_version: BodyBag.schema_version(),
-      thumbnail: %{version: 1, blocks: [%{type: "paragraph", text: text}]},
-      toc: []
-    }
+  defp add_import_peer_page(peer, article_id) do
+    Enum.reduce([:tab, :group, :page], nil, fn type, parent ->
+      attrs = %{
+        community_id: peer.id,
+        collection_id: peer.docs_collection_id,
+        stage: :draft,
+        type: type,
+        node_id: Ecto.UUID.generate(),
+        parent_node_id: parent,
+        title: "Cloud",
+        index: 0,
+        doc_id: if(type == :page, do: article_id)
+      }
+
+      node = Repo.insert!(DocsTreeNode.changeset(%DocsTreeNode{}, attrs))
+      node.node_id
+    end)
   end
 end

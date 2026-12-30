@@ -16,4 +16,11 @@ export const createR2PreviewStore = (bucket: R2Bucket) =>
       adapter: r2({ binding: bucket }),
       prefix: 'import/previews',
     }),
+    async (key, body, contentType) => {
+      const result = await bucket.put('import/previews/' + key, body, {
+        onlyIf: { etagDoesNotMatch: '*' },
+        httpMetadata: { contentType },
+      })
+      return result !== null
+    },
   )

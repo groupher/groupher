@@ -94,28 +94,44 @@ defmodule GroupherServer.CMS.Review.Media do
 
   def article_snapshot_images(snapshot_id, status)
       when is_binary(snapshot_id) and status in [:active, :all] do
+    snapshot_images([snapshot_id], status)
+    |> Repo.all()
+    |> Enum.map(&elem(&1, 1))
+  end
+
+  def article_snapshot_images(_, _), do: []
+
+  @doc "按选版快照分组保留活跃图片的顺序及版本指纹。"
+  def article_snapshot_images_batch([]), do: {:ok, %{}}
+
+  def article_snapshot_images_batch(ids) when is_list(ids) do
+    images =
+      snapshot_images(ids, :active)
+      |> Repo.all()
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+    {:ok, images}
+  end
+
+  defp snapshot_images(ids, status) do
     query =
       from(ref in ArticleAssetRef,
         join: asset in CommunityAsset,
         on: asset.id == ref.asset_id,
         where:
-          ref.snapshot_id == ^snapshot_id and ref.usage in [:inline, :cover, :cover_dark] and
+          ref.snapshot_id in ^ids and ref.usage in [:inline, :cover, :cover_dark] and
             asset.asset_type == :image,
-        order_by: [asc: ref.position, asc: ref.id],
-        select: %{
-          asset_id: ref.asset_id,
-          immutable_version: fragment("COALESCE(?, ?)", asset.content_hash, asset.url_hash)
-        }
+        order_by: [asc: ref.snapshot_id, asc: ref.position, asc: ref.id],
+        select:
+          {ref.snapshot_id,
+           %{
+             asset_id: ref.asset_id,
+             immutable_version: fragment("COALESCE(?, ?)", asset.content_hash, asset.url_hash)
+           }}
       )
 
-    if status == :active do
-      Repo.all(where(query, [_ref, asset], asset.status == :active))
-    else
-      Repo.all(query)
-    end
+    if status == :active, do: where(query, [_ref, asset], asset.status == :active), else: query
   end
-
-  def article_snapshot_images(_, _), do: []
 
   @doc "Returns immutable image identities attached to one legacy Doc revision."
   def article_images(revision_id) when is_binary(revision_id) do

@@ -1,0 +1,326 @@
+[
+  {
+    "reason": "版本",
+    "path": "version",
+    "value": 1,
+    "stage": "schema"
+  },
+  {
+    "reason": "范围",
+    "path": "scope",
+    "value": "private",
+    "stage": "schema"
+  },
+  {
+    "reason": "旧顶层导航",
+    "path": "tabs",
+    "value": [],
+    "stage": "schema"
+  },
+  {
+    "reason": "空集合列表",
+    "path": "collections",
+    "value": [],
+    "stage": "schema"
+  },
+  {
+    "reason": "缺少集合键",
+    "path": "collections.0.sourceCollectionKey",
+    "value": null,
+    "stage": "schema"
+  },
+  {
+    "reason": "正文编码",
+    "path": "contents.0.codec",
+    "value": "markdown",
+    "stage": "schema"
+  },
+  {
+    "reason": "缺少摘要",
+    "path": "assets.0.digest",
+    "value": null,
+    "stage": "schema"
+  },
+  {
+    "reason": "缺少正文键",
+    "path": "collections.0.tabs.0.groups.0.pages.0.contentKey",
+    "value": null,
+    "stage": "schema"
+  },
+  {
+    "reason": "隐藏标志类型",
+    "path": "collections.0.tabs.0.groups.0.pages.0.hidden",
+    "value": "false",
+    "stage": "schema"
+  },
+  {
+    "reason": "缺少导航目标",
+    "path": "collections.0.tabs.0.groups.0.pages.2.target.nodeKey",
+    "value": null,
+    "stage": "schema"
+  },
+  {
+    "reason": "禁止凭据",
+    "path": "collections.0.token",
+    "value": "example",
+    "stage": "schema"
+  },
+  {
+    "reason": "资源路径",
+    "path": "assets.0.path",
+    "value": "../setup.png",
+    "stage": "schema"
+  },
+  {
+    "reason": "资源路径",
+    "path": "assets.0.path",
+    "value": "assets/../setup.png",
+    "stage": "schema"
+  },
+  {
+    "reason": "资源路径",
+    "path": "assets.0.path",
+    "value": "/setup.png",
+    "stage": "schema"
+  },
+  {
+    "reason": "资源路径",
+    "path": "assets.0.path",
+    "value": "C:/setup.png",
+    "stage": "schema"
+  },
+  {
+    "reason": "资源路径",
+    "path": "assets.0.path",
+    "value": "assets\\setup.png",
+    "stage": "schema"
+  },
+  {
+    "reason": "资源路径",
+    "path": "assets.0.path",
+    "value": "assets//setup.png",
+    "stage": "schema"
+  },
+  {
+    "reason": "资源路径",
+    "path": "assets.0.path",
+    "value": "assets/./setup.png",
+    "stage": "schema"
+  },
+  {
+    "reason": "资源路径",
+    "path": "assets.0.path",
+    "value": "assets/\u0000setup.png",
+    "stage": "schema"
+  },
+  {
+    "reason": "正文路径",
+    "path": "contents.0.path",
+    "value": "content/..",
+    "stage": "schema"
+  },
+  {
+    "reason": "重复集合键",
+    "path": "collections.1.sourceCollectionKey",
+    "value": "desktop",
+    "stage": "semantic"
+  },
+  {
+    "reason": "重复正文键",
+    "path": "contents.1.contentKey",
+    "value": "desktop-intro",
+    "stage": "semantic"
+  },
+  {
+    "reason": "重复节点键",
+    "path": "collections.0.tabs.0.groups.0.pages.1.pages.0.nodeKey",
+    "value": "guide",
+    "stage": "semantic"
+  },
+  {
+    "reason": "重复正式位置",
+    "path": "collections.0.tabs.0.groups.0.pages.1.pages.0.contentKey",
+    "value": "desktop-intro",
+    "stage": "semantic"
+  },
+  {
+    "reason": "缺失正文引用",
+    "path": "collections.0.tabs.0.groups.0.pages.0.contentKey",
+    "value": "missing",
+    "stage": "semantic"
+  },
+  {
+    "reason": "缺失图片引用",
+    "path": "assets.0.assetKey",
+    "value": "other",
+    "stage": "semantic"
+  },
+  {
+    "reason": "缺失 Pin 目标",
+    "path": "collections.0.pins.0.nodeKey",
+    "value": "missing",
+    "stage": "semantic"
+  },
+  {
+    "reason": "缺失 Link 目标",
+    "path": "collections.0.tabs.0.groups.0.pages.2.target.nodeKey",
+    "value": "missing",
+    "stage": "semantic"
+  },
+  {
+    "reason": "目标与正文不一致",
+    "path": "collections.0.tabs.0.groups.0.pages.2.target.contentKey",
+    "value": "desktop-intro",
+    "stage": "semantic"
+  },
+  {
+    "reason": "缺失跨集合正文链接",
+    "path": "0.children.1.target.nodeKey",
+    "value": "other",
+    "stage": "semantic",
+    "body": "desktop-intro"
+  },
+  {
+    "reason": "缺少正文文件",
+    "path": "contents.0.path",
+    "value": "content/missing.json",
+    "stage": "semantic"
+  },
+  {
+    "reason": "缺少资源文件",
+    "path": "assets.0.path",
+    "value": "assets/missing.png",
+    "stage": "semantic"
+  },
+  {
+    "reason": "正文摘要不符",
+    "path": "contents.0.digest",
+    "value": "0000000000000000000000000000000000000000000000000000000000000000",
+    "stage": "semantic"
+  },
+  {
+    "reason": "资源摘要不符",
+    "path": "assets.0.digest",
+    "value": "0000000000000000000000000000000000000000000000000000000000000000",
+    "stage": "semantic"
+  },
+  {
+    "reason": "重复资源键",
+    "path": "assets.1",
+    "value": {
+      "assetKey": "diagram",
+      "path": "assets/setup.png",
+      "digest": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460"
+    },
+    "stage": "semantic"
+  },
+  {
+    "reason": "缺失正文内容键链接",
+    "body": "desktop-intro",
+    "path": "0.children.2.target.contentKey",
+    "value": "unknown",
+    "stage": "semantic"
+  },
+  {
+    "reason": "目标与正文不一致",
+    "body": "desktop-intro",
+    "path": "0.children.1.target",
+    "value": {
+      "sourceCollectionKey": "cloud",
+      "nodeKey": "intro",
+      "contentKey": "desktop-intro"
+    },
+    "stage": "semantic"
+  },
+  {
+    "reason": "缺失跨集合正文链接",
+    "body": "desktop-intro",
+    "path": "0.children.1.target",
+    "value": {
+      "sourceCollectionKey": "missing",
+      "nodeKey": "intro",
+      "contentKey": "setup"
+    },
+    "stage": "semantic"
+  },
+  {
+    "reason": "正文链接目标无效",
+    "body": "desktop-intro",
+    "path": "0.children.1.target",
+    "value": null,
+    "stage": "semantic"
+  },
+  {
+    "reason": "正文链接目标无效",
+    "body": "desktop-intro",
+    "path": "0.children.1.target",
+    "value": {
+      "sourceCollectionKey": "cloud",
+      "contentKey": "setup"
+    },
+    "stage": "semantic"
+  },
+  {
+    "reason": "正文链接目标无效",
+    "body": "desktop-intro",
+    "path": "0.children.1.target",
+    "value": {
+      "nodeKey": "intro",
+      "contentKey": "setup"
+    },
+    "stage": "semantic"
+  },
+  {
+    "reason": "正文链接目标无效",
+    "body": "desktop-intro",
+    "path": "0.children.1.target",
+    "value": {
+      "contentKey": ""
+    },
+    "stage": "semantic"
+  },
+  {
+    "reason": "正文链接目标无效",
+    "body": "desktop-intro",
+    "path": "0.children.1.target",
+    "value": {
+      "sourceCollectionKey": "cloud",
+      "nodeKey": "intro",
+      "contentKey": 42
+    },
+    "stage": "semantic"
+  },
+  {
+    "path": "collections.0.tabs.0.groups.0.pages.2.anchor",
+    "value": "#setup",
+    "stage": "schema",
+    "reason": "链接锚点无效"
+  },
+  {
+    "path": "collections.0.tabs.0.groups.0.pages.2.target.anchor",
+    "value": "setup",
+    "stage": "schema",
+    "reason": "未知字段"
+  },
+  {
+    "path": "0.children.1.anchor",
+    "value": "bad anchor",
+    "stage": "semantic",
+    "reason": "链接锚点无效",
+    "body": "desktop-intro"
+  },
+  {
+    "path": "0.children.1.anchor",
+    "value": 42,
+    "stage": "semantic",
+    "reason": "链接锚点无效",
+    "body": "desktop-intro"
+  },
+  {
+    "path": "0.children.1.target.anchor",
+    "value": "intro",
+    "stage": "semantic",
+    "reason": "正文链接目标无效",
+    "body": "desktop-intro"
+  }
+]

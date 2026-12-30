@@ -52,7 +52,10 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
                fixtures = for _ <- 1..3, do: start()
                keys = Enum.map(fixtures, &article_key/1)
                first = hd(fixtures)
-               keys = [key(create_comment(first), first.binding) | Enum.reverse(keys)]
+               comment = create_comment(first)
+               keys = [key(comment, first.binding) | Enum.reverse(keys)]
+
+               before = shared_lock_keys()
 
                {{:ok, rows}, initial} =
                  SqlCapture.capture(first.article.id, "batch project", fn ->
@@ -64,19 +67,37 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
                    RevisionProjection.persist_current_in_transaction(keys, rows)
                  end)
 
-               counts =
-                 for capture <- [initial, confirmation] do
-                   scoped =
-                     Enum.count(
-                       capture.queries,
-                       &String.contains?(&1.normalizedSql, "pg_try_advisory_xact_lock_shared")
-                     )
-
-                   {scoped, SqlCapture.counts(capture.queries)["sql-count"]}
+               expected =
+                 for fixture <- fixtures,
+                     identity <- [
+                       "article_binding:#{fixture.article.id}:#{fixture.community.id}",
+                       MutationLock.key(fixture.community, :post, fixture.article.id)
+                     ],
+                     into: MapSet.new() do
+                   <<class_id::32, object_id::32, _::binary>> = :crypto.hash(:sha256, identity)
+                   {class_id, object_id}
                  end
 
-               IO.inspect(counts, label: "跨社区配对及 SQL")
-               assert [{3, _}, {3, _}] = counts
+               <<class_id::32, object_id::32, _::binary>> =
+                 :crypto.hash(:sha256, "comment_lifecycle:#{comment.id}")
+
+               expected = MapSet.put(expected, {class_id, object_id})
+               held = shared_lock_keys()
+               assert MapSet.subset?(expected, held)
+               assert MapSet.difference(held, before) == MapSet.difference(expected, before)
+
+               for capture <- [initial, confirmation] do
+                 assert [scoped] =
+                          Enum.filter(
+                            capture.queries,
+                            &String.contains?(
+                              &1.normalizedSql,
+                              "pg_try_advisory_xact_lock_shared"
+                            )
+                          )
+
+                 assert scoped.rows == length(fixtures)
+               end
 
                {:ok, :done}
              end)
@@ -1155,6 +1176,17 @@ defmodule GroupherServer.Test.CMS.SearchArtiments.RevisionsTest do
       end
 
     Enum.map(tasks, &Task.await(&1, 10_000))
+  end
+
+  defp shared_lock_keys do
+    Repo.all(
+      from(l in "pg_locks",
+        where: l.pid == fragment("pg_backend_pid()") and l.locktype == "advisory",
+        where: l.granted and l.mode == "ShareLock" and l.objsubid == 1,
+        select: {fragment("?::bigint", l.classid), fragment("?::bigint", l.objid)}
+      )
+    )
+    |> MapSet.new()
   end
 
   defp project_async(keys) do

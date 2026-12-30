@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 
+import type { DocCoverQuery } from '~/graphql/generated/graphql'
 import { graphqlQueryOptions } from '~/query'
 import type { TDocCoverLayout, TDocFAQLayout, TDocFaq } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import { useArticleUI } from '~/stores/article/hooks'
 import useCommunity from '~/stores/community/hooks'
 import useDsb from '~/stores/dsb/hooks'
@@ -10,10 +12,9 @@ import { DOC_COVER_VIEW } from '~/unit/DocCovers/constant'
 import S from '~/unit/DocCovers/schema'
 import type { TDocCovers } from '~/unit/DocCovers/spec'
 
-const EMPTY_DOC_COVERS: TDocCovers = {
-  cards: [],
-  pinnedDocs: [],
-}
+import { useDocCollection } from './collection'
+import { collectionCover } from './cover'
+import { collectionHref } from './helper'
 
 type TRet = {
   isFAQArticleLayout: boolean
@@ -31,14 +32,23 @@ export default function useLogic(): TRet {
   const dashboard = useDsb()
   const article$ = useArticleUI()
   const { slug: community } = useCommunity()
+  const { selected } = useDocCollection()
+  const collectionId = selected.id
   const navigate = useNavigate()
-  const { data } = useQuery(
-    graphqlQueryOptions<{ docCover?: TDocCovers }>(S.docCover, {
-      community,
-      view: DOC_COVER_VIEW.PUBLIC,
-    }),
-  )
-  const docCoversData = data?.docCover ?? EMPTY_DOC_COVERS
+  const { accountScope } = useAccount()
+  const query = useQuery({
+    ...graphqlQueryOptions<DocCoverQuery>(
+      S.docCover,
+      { community, collectionId, view: DOC_COVER_VIEW.PUBLIC },
+      accountScope ? { accountScope } : { publicOnly: true },
+    ),
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    retry: false,
+  })
+  const cover = query.isError ? undefined : query.data?.docCover
+  const docCoversData = collectionCover(cover, selected.slug)
 
   const gotoDetailLayout = (): void => {
     article$.commit({ isFAQArticleLayout: false })
@@ -49,7 +59,7 @@ export default function useLogic(): TRet {
   }
 
   const back2Layout = (): void => {
-    void navigate({ to: `/${community}/doc` as never })
+    void navigate({ to: collectionHref(`/${community}/doc`, selected.slug) as never })
   }
 
   return {

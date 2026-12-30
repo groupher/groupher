@@ -32,6 +32,7 @@ defmodule GroupherServer.CMS.Gate.PassportAccess do
 
   @doc "Loads Article facts for one authenticated actor and canonical Article."
   defdelegate article_scope(actor, article), to: Store
+  defdelegate article_scopes(actor, articles, global), to: Store
 
   @doc "在同一次读取中取得当前账号在文章及所属社区的三层权限事实。"
   defdelegate access_scopes(actor, community, article), to: Store

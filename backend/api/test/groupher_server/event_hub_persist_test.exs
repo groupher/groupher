@@ -92,6 +92,59 @@ defmodule GroupherServer.EventHubPersistTest do
     %{registry: registry, meta: meta, payload: payload}
   end
 
+  test "普通事件身份仍拒绝零和空字符串", context do
+    for ref <- [0, ""] do
+      assert {:error, :invalid_business_key} =
+               Repo.transact_result(fn ->
+                 EventHub.persist(
+                   context.registry,
+                   :bounded,
+                   1,
+                   %{ref: ref, value: "value", note: "note"},
+                   context.meta
+                 )
+               end)
+    end
+  end
+
+  test "同批重放保留首次事实和输入顺序，任一异文使整批回滚", ctx do
+    %{registry: registry, payload: payload, meta: meta} = ctx
+    assert {:ok, first} = publish(registry, payload, meta)
+    retry = %{meta | operation_ref: Ecto.UUID.generate()}
+    next = %{payload | revision: 2}
+
+    write = fn rows ->
+      Repo.transact_result(fn ->
+        EventHub.Persist.persist_many(registry, :published, 1, rows)
+      end)
+    end
+
+    rows = [{next, retry}, {Map.put(payload, :hint, "later"), retry}, {next, meta}]
+    assert {:ok, [second, ^first, duplicate]} = write.(rows)
+    assert second == duplicate
+    assert second.payload == next
+    assert second.meta == retry
+    assert Repo.get!(Model.Event, second.id).dispatch_status == :pending
+
+    assert [stored] =
+             Repo.all(from(e in Model.Event, where: e.operation_ref == ^retry.operation_ref))
+
+    assert stored.id == second.id
+
+    conflict = %{payload | snapshot: "different"}
+    fresh = %{payload | revision: 3}
+    assert {:error, :event_conflict} = write.([{fresh, retry}, {conflict, retry}])
+
+    assert {:error, :event_conflict} =
+             write.([{fresh, retry}, {%{fresh | snapshot: "s2"}, retry}])
+
+    assert {:error, :transaction_required} =
+             EventHub.Persist.persist_many(registry, :published, 1, rows)
+
+    assert [^stored] =
+             Repo.all(from(e in Model.Event, where: e.operation_ref == ^retry.operation_ref))
+  end
+
   test "只有提交的新事实计入发布信号", context do
     key = :event_hub_signals
     previous = Application.fetch_env(:groupher_server, key)

@@ -2,14 +2,18 @@ import useTwBelt from '~/hooks/useTwBelt'
 
 export { cn } from '~/css'
 
-export default function useSalon() {
+export default function useSalon(compactImport = false) {
   const { cn, fg, bg, br, fill, menu, sexyBorder, accent } = useTwBelt()
 
   return {
-    wrapper: 'row-center group',
+    wrapper: cn(
+      'row-center group',
+      compactImport && 'max-md:min-w-0 max-md:max-w-full max-md:flex-wrap',
+    ),
     logo: 'size-5',
     menuWrapper: cn(
       'row-center trans-all-200 h-8 w-auto rounded-lg border border-transparent pointer pl-2',
+      compactImport && 'max-md:max-w-full max-md:pl-0',
       `hover:${br('divider')}`,
       `hover:${bg('card')}`,
     ),

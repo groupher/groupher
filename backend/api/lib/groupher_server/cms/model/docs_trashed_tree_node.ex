@@ -20,6 +20,7 @@ defmodule GroupherServer.CMS.Model.DocsTrashedTreeNode do
     field(:hash_id, Ecto.UUID, autogenerate: true)
     belongs_to(:trash_action, TrashAction)
     belongs_to(:community, Community)
+    field(:collection_id, Ecto.UUID)
     field(:node_id, :string)
     field(:doc_id, Ecto.UUID)
     field(:type, Ecto.Enum, values: CMS.DocTree.Const.tree_node_type_values())
@@ -37,6 +38,7 @@ defmodule GroupherServer.CMS.Model.DocsTrashedTreeNode do
     |> cast(attrs, [
       :trash_action_id,
       :community_id,
+      :collection_id,
       :node_id,
       :doc_id,
       :type,
@@ -46,7 +48,15 @@ defmodule GroupherServer.CMS.Model.DocsTrashedTreeNode do
       :deleted_by_id,
       :deleted_at
     ])
-    |> validate_required([:trash_action_id, :community_id, :node_id, :type, :deleted_at])
+    |> validate_required([
+      :trash_action_id,
+      :community_id,
+      :collection_id,
+      :node_id,
+      :type,
+      :deleted_at
+    ])
+    |> foreign_key_constraint(:collection_id)
     |> validate_length(:node_id, min: 1, max: 80)
     |> validate_snapshot()
     |> unique_constraint(:hash_id)

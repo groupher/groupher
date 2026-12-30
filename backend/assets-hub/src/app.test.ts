@@ -38,7 +38,7 @@ const preflight = (path: string, method: string, origin = allowedOrigin) =>
 const base64Url = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64url')
 const base64UrlJson = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url')
 
-const serviceToken = async () => {
+const serviceToken = async (scope = 'assets:object:delete') => {
   const keyPair = await crypto.subtle.generateKey(
     {
       hash: 'SHA-256',
@@ -62,7 +62,7 @@ const serviceToken = async () => {
     iat: issuedAt,
     iss: localEnvironment.SERVICE_AUTH_ISSUER,
     jti: `test-${crypto.randomUUID()}`,
-    scope: 'assets:object:delete',
+    scope,
     sub: 'service:phoenix',
   })
   const signature = await crypto.subtle.sign(
@@ -76,6 +76,27 @@ const serviceToken = async () => {
     token: `${header}.${payload}.${base64Url(new Uint8Array(signature))}`,
   }
 }
+
+it('denies a private image request with an unrelated service scope', async () => {
+  const fixture = await serviceToken('assets:docs:get')
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(fixture.jwks)),
+  )
+  const app = createApp({
+    environment: {
+      ...localEnvironment,
+      SERVICE_AUTH_JWKS_URL: 'http://docs-image-auth.test/.well-known/jwks.json',
+    },
+  })
+  const url = '/internal/assets/docs-import/' + crypto.randomUUID()
+  const headers = { authorization: `Bearer ${fixture.token}`, 'content-type': 'image/png' }
+
+  expect((await app.request(url, { method: 'GET', headers })).status).toBe(400)
+  for (const method of ['PUT', 'DELETE']) {
+    expect((await app.request(url, { method, headers })).status).toBe(403)
+  }
+})
 
 afterEach(() => {
   vi.restoreAllMocks()

@@ -11,10 +11,14 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
 
   import Ecto.Query
 
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{CMS, Passport, Repo}
+  alias CMS.DocTree.{Unbind, WorkspaceTrashPurge}
+  alias CMS.Gate.Access.{Load, Policy}
 
   alias CMS.Model.{
     Article,
+    ArticleLifecycle,
+    BindingInstance,
     Community,
     DocsPublishQueue,
     DocsQueueTreeChange,
@@ -39,7 +43,7 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
              ORM.pagi(actions(community), pagi,
                for: TrashAction,
                surface: @surface,
-               query_fingerprint: "community:#{community.id}:doc",
+               query_fingerprint: "community:#{community.id}:doc:#{community.docs_collection_id}",
                cursor_value_func: fn row, fields -> Map.take(row, fields) end,
                order: %Helper.ORM.Pagi.Order{
                  fields: [:deleted_at, :id],
@@ -47,7 +51,7 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
                  cursor_fields: [:deleted_at, :id]
                }
              ),
-           {:ok, entries} <- project_many(community, page.entries) do
+           {:ok, entries} <- project_many(community, page.entries, actor) do
         {:ok, %{page | entries: entries}}
       end
     end)
@@ -61,7 +65,7 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
            {:ok, uuid} <- Ecto.UUID.cast(hash_id),
            %TrashAction{} = action <-
              Repo.one(from(a in actions(community), where: a.hash_id == ^uuid, limit: 1)),
-           {:ok, [item]} <- project_many(community, [action]) do
+           {:ok, [item]} <- project_many(community, [action], actor) do
         {:ok, item}
       else
         nil -> {:error, Gate.ErrorCat.resource_not_found()}
@@ -76,7 +80,10 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
   @doc "Validates the opaque Trash snapshot token while the caller holds the Queue lock."
   def validate_revision(%Community{} = community, hash_id, revision, queue)
       when is_binary(hash_id) and is_binary(revision) do
-    with {:ok, uuid} <- Ecto.UUID.cast(hash_id),
+    with true <- is_binary(community.docs_collection_id),
+         true <- queue.community_id == community.id,
+         true <- queue.collection_id == community.docs_collection_id,
+         {:ok, uuid} <- Ecto.UUID.cast(hash_id),
          %TrashAction{} = action <-
            Repo.one(from(a in actions(community), where: a.hash_id == ^uuid, limit: 1)),
          expected <-
@@ -103,10 +110,15 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
            {:ok, uuid} <- Ecto.UUID.cast(hash_id),
            %TrashAction{} = action <-
              Repo.one(from(a in actions(community), where: a.hash_id == ^uuid, limit: 1)),
-           queue <- Repo.get_by(DocsPublishQueue, community_id: community.id),
+           queue <- queue_for(community),
            {:ok, :pass} <-
-             validate_revision(community, action.hash_id, revision, queue || empty_queue()),
-           {:ok, page} <- members_page(community, action, pagi, queue) do
+             validate_revision(
+               community,
+               action.hash_id,
+               revision,
+               queue || empty_queue(community)
+             ),
+           {:ok, page} <- members_page(community, action, pagi, queue, actor) do
         {:ok, page}
       else
         nil -> {:error, Gate.ErrorCat.resource_not_found()}
@@ -118,32 +130,41 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
 
   def members(_, _, _, _, _), do: {:error, Gate.ErrorCat.resource_not_found()}
 
-  defp members_page(community, action, pagi, queue) do
+  defp members_page(community, action, pagi, queue, actor) do
     query =
       from(member in DocsTrashedArticle,
+        join: instance in BindingInstance,
+        on: instance.id == member.binding_instance_id,
         join: node in DocsTrashedTreeNode,
         on:
           node.trash_action_id == member.trash_action_id and
-            node.community_id == member.community_id and node.doc_id == member.article_id,
-        where: member.trash_action_id == ^action.id and member.community_id == ^community.id,
-        select: {member, node}
+            node.community_id == member.community_id and node.doc_id == member.article_id and
+            node.collection_id == ^community.docs_collection_id,
+        where:
+          member.trash_action_id == ^action.id and member.community_id == ^community.id and
+            member.collection_id == ^community.docs_collection_id,
+        select: {member, node, is_nil(instance.closed_at)}
       )
 
     with {:ok, page} <-
            ORM.pagi(query, pagi,
              for: DocsTrashedArticle,
              surface: @members_surface,
-             query_fingerprint: "community:#{community.id}:doc:#{action.hash_id}",
-             cursor_value_func: fn {member, _node}, fields -> Map.take(member, fields) end,
+             query_fingerprint:
+               "community:#{community.id}:doc:#{community.docs_collection_id}:#{action.hash_id}",
+             cursor_value_func: fn {member, _node, _active}, fields ->
+               Map.take(member, fields)
+             end,
              order: %Helper.ORM.Pagi.Order{
                fields: [:inserted_at, :id],
                directions: [:asc, :asc],
                cursor_fields: [:inserted_at, :id]
              }
            ) do
-      member_ids = Enum.map(page.entries, fn {member, _node} -> member.article_id end)
+      member_ids = Enum.map(page.entries, fn {member, _node, _active} -> member.article_id end)
 
-      public_tree_ids = public_tree_ids(community, member_ids)
+      public_tree_ids = tree_ids(community, member_ids, :public)
+      removable = removable_members(community, actor, member_ids)
 
       pending_nodes =
         if queue do
@@ -151,6 +172,7 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
             from(change in DocsQueueTreeChange,
               where:
                 change.queue_id == ^queue.id and change.community_id == ^community.id and
+                  change.collection_id == ^community.docs_collection_id and
                   change.change_type == :delete,
               select: change.node_id
             )
@@ -161,13 +183,16 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
         end
 
       entries =
-        Enum.map(page.entries, fn {member, node} ->
+        Enum.map(page.entries, fn {member, node, active} ->
           snapshot = node.draft_snapshot || node.public_snapshot || node.queue_snapshot || %{}
           pending? = MapSet.member?(pending_nodes, node.node_id)
 
           %{
             id: member.hash_id,
             article_id: member.article_id,
+            binding_instance_id: member.binding_instance_id,
+            binding_active: active,
+            can_unbind: active and MapSet.member?(removable, member.id),
             title: snapshot["title"],
             deletion_status: if(pending?, do: :pending, else: :effective),
             removed_from_public:
@@ -177,6 +202,18 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
         end)
 
       {:ok, %{page | entries: entries}}
+    end
+  end
+
+  defp removable_members(_community, _actor, []), do: MapSet.new()
+
+  defp removable_members(community, actor, ids) do
+    with {:ok, context} <- Load.community_snapshot(actor, community),
+         true <- Unbind.target_allowed?(actor, context) do
+      query = Unbind.removable_members(community, ids)
+      Repo.all(from(d in query, select: d.id)) |> MapSet.new()
+    else
+      _ -> MapSet.new()
     end
   end
 
@@ -196,8 +233,15 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
     end
   end
 
-  defp empty_queue do
-    %DocsPublishQueue{tree_lock_version: 0, queue_revision: 0}
+  defp queue_for(community) do
+    Repo.get_by(DocsPublishQueue,
+      community_id: community.id,
+      collection_id: community.docs_collection_id
+    )
+  end
+
+  defp empty_queue(community) do
+    %DocsPublishQueue{community_id: community.id, collection_id: community.docs_collection_id}
   end
 
   defp public_doc_ids(_community, []), do: MapSet.new()
@@ -209,7 +253,9 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
     community_public_pages =
       from(node in DocsTreeNode,
         where:
-          node.community_id == ^community.id and node.stage == :public and node.type == :page,
+          node.community_id == ^community.id and
+            node.collection_id == ^community.docs_collection_id and node.stage == :public and
+            node.type == :page,
         select: node.doc_id
       )
 
@@ -229,45 +275,57 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
     end
   end
 
-  defp public_tree_ids(_community, []), do: MapSet.new()
+  defp tree_ids(_community, [], _stage), do: MapSet.new()
 
-  defp public_tree_ids(community, article_ids) do
+  defp tree_ids(community, ids, stage) do
     Repo.all(
-      from(node in DocsTreeNode,
+      from(n in DocsTreeNode,
         where:
-          node.community_id == ^community.id and node.stage == :public and node.type == :page and
-            node.doc_id in ^article_ids,
-        select: node.doc_id
+          n.community_id == ^community.id and n.collection_id == ^community.docs_collection_id and
+            n.stage == ^stage and n.type == :page and n.doc_id in ^ids,
+        select: n.doc_id
       )
     )
     |> MapSet.new()
   end
 
   defp actions(community) do
+    roots =
+      from(node in DocsTrashedTreeNode,
+        where:
+          node.community_id == ^community.id and
+            node.collection_id == ^community.docs_collection_id,
+        select: node.trash_action_id
+      )
+
     from(a in TrashAction,
-      where: a.community_id == ^community.id and a.root_type == "doc_tree_node"
+      where: a.community_id == ^community.id and a.root_type == "doc_tree_node",
+      where: a.id in subquery(roots)
     )
   end
 
   defp authorize(community, actor) do
     with {:ok, _community} <-
-           Gate.community_snapshot_check(actor, :community_article_trash_read, community) do
+           Gate.community_snapshot_check(actor, :community_article_trash_read, community),
+         {:ok, _} <- CMS.Docs.Collections.target(community, community.docs_collection_id) do
       {:ok, :pass}
     else
       _ -> {:error, Gate.ErrorCat.permission_denied()}
     end
   end
 
-  defp project_many(_community, []), do: {:ok, []}
+  defp project_many(_community, [], _actor), do: {:ok, []}
 
-  defp project_many(community, actions) do
+  defp project_many(community, actions, actor) do
     action_ids = Enum.map(actions, & &1.id)
     root_ids = Map.new(actions, &{&1.id, &1.root_ref})
 
     nodes =
       Repo.all(
         from(n in DocsTrashedTreeNode,
-          where: n.trash_action_id in ^action_ids and n.community_id == ^community.id,
+          where:
+            n.trash_action_id in ^action_ids and n.community_id == ^community.id and
+              n.collection_id == ^community.docs_collection_id,
           order_by: [asc: n.trash_action_id, asc: n.node_id]
         )
       )
@@ -275,8 +333,14 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
     docs =
       Repo.all(
         from(d in DocsTrashedArticle,
-          where: d.trash_action_id in ^action_ids and d.community_id == ^community.id,
-          select: {d.trash_action_id, d.article_id}
+          join: instance in BindingInstance,
+          on: instance.id == d.binding_instance_id,
+          left_join: lifecycle in ArticleLifecycle,
+          on: lifecycle.article_id == d.article_id and lifecycle.thread == :doc,
+          where:
+            d.trash_action_id in ^action_ids and d.community_id == ^community.id and
+              d.collection_id == ^community.docs_collection_id,
+          select: {d.trash_action_id, d.article_id, is_nil(instance.closed_at), lifecycle.state}
         )
       )
 
@@ -287,9 +351,10 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
       |> Enum.uniq()
 
     public_ids = public_doc_ids(community, page_docs)
-    public_tree_ids = public_tree_ids(community, page_docs)
+    public_tree_ids = tree_ids(community, page_docs, :public)
+    draft_ids = tree_ids(community, page_docs, :draft)
 
-    queue = Repo.get_by(DocsPublishQueue, community_id: community.id)
+    queue = queue_for(community)
 
     queue_changes =
       if queue do
@@ -297,6 +362,7 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
           from(change in DocsQueueTreeChange,
             where:
               change.queue_id == ^queue.id and change.community_id == ^community.id and
+                change.collection_id == ^community.docs_collection_id and
                 change.change_type == :delete,
             select: change.node_id
           )
@@ -307,7 +373,9 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
       end
 
     nodes_by_action = Enum.group_by(nodes, & &1.trash_action_id)
-    docs_by_action = Enum.group_by(docs, &elem(&1, 0), &elem(&1, 1))
+    docs_by_action = Enum.group_by(docs, &elem(&1, 0))
+    permissions = action_permissions(community, actor)
+    blocked = WorkspaceTrashPurge.blocked_actions(community, action_ids, permissions.purge)
     tree_revision = if queue, do: queue.tree_lock_version, else: 0
     queue_revision = if queue, do: queue.queue_revision, else: 0
 
@@ -319,7 +387,18 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
           {:halt, {:error, :invalid_trash_action}}
 
         root ->
-          action_docs = Map.get(docs_by_action, action.id, []) |> MapSet.new()
+          members = Map.get(docs_by_action, action.id, [])
+          action_docs = MapSet.new(members, &elem(&1, 1))
+          active = Enum.all?(members, &elem(&1, 2))
+
+          can_restore =
+            active and permissions.restore and MapSet.disjoint?(draft_ids, action_docs) and
+              Enum.all?(members, &(elem(&1, 3) in [:draft, :published, :archived, :deleted]))
+
+          can_purge =
+            active and permissions.purge and not MapSet.member?(blocked, action.id) and
+              Enum.all?(members, &(elem(&1, 3) in [:draft, :published, :deleted]))
+
           page_nodes = Enum.filter(action_nodes, &(&1.type == :page and &1.doc_id in action_docs))
           pending_nodes = Enum.filter(page_nodes, &MapSet.member?(queue_changes, &1.node_id))
           pending_docs = Enum.map(pending_nodes, & &1.doc_id) |> Enum.uniq()
@@ -341,6 +420,7 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
             __typename: "CommunityDocTreeTrashItem",
             id: action.hash_id,
             community_id: community.id,
+            collection_id: community.docs_collection_id,
             community: community,
             thread: :doc,
             status: status,
@@ -348,6 +428,8 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
             record_revision: revision_token(community, action, tree_revision, queue_revision),
             created_at: action.deleted_at,
             tree_path: tree_path,
+            can_restore: can_restore and (pending_count == 0 or permissions.queue_write),
+            can_purge: can_purge,
             pending_member_count: pending_count,
             removed_member_count: removed_count,
             title: snapshot["title"],
@@ -366,6 +448,24 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
     |> case do
       {:ok, result} -> {:ok, Enum.reverse(result)}
       error -> error
+    end
+  end
+
+  defp action_permissions(community, actor) do
+    with {:ok, context} <- Load.community_snapshot(actor, community),
+         {:ok, :pass} <- Policy.community(actor, :manage_docs, context.community, context) do
+      scope = context.community_passport_scope
+
+      %{
+        restore:
+          Passport.allowed?(actor, scope, Passport.GateAction.doc_restore(), :doc) == {:ok, true},
+        purge:
+          Policy.community(actor, :docs_trash_purge, context.community, context) == {:ok, :pass},
+        queue_write:
+          Policy.community(actor, :docs_queue_write, context.community, context) == {:ok, :pass}
+      }
+    else
+      _ -> %{restore: false, purge: false, queue_write: false}
     end
   end
 
@@ -399,7 +499,8 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
   defp revision_token(community, action, tree_revision, queue_revision) do
     payload =
       :erlang.term_to_binary(
-        {:community_doc_trash_v1, community.id, action.hash_id, tree_revision, queue_revision},
+        {:community_doc_trash_v2, community.id, community.docs_collection_id, action.hash_id,
+         tree_revision, queue_revision},
         [:deterministic]
       )
 

@@ -14,6 +14,7 @@ defmodule GroupherServer.CMS do
   require GroupherServer.CMS.Dashboard.KanbanBoards
 
   alias __MODULE__.{ArticlePath, Comments, EmotionFormatter, ErrorCat, Insights, Query}
+  alias __MODULE__.Import
   alias __MODULE__.Import.ServicePrincipal
 
   @doc """
@@ -2704,8 +2705,35 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.DocCover,
     as: :update_pinned_doc_appearance
 
-  @doc "Delegates GroupherServer.CMS.DocTree.read_public/1 through the CMS Context boundary."
-  defdelegate public_doc_tree(arg1), to: GroupherServer.CMS.DocTree, as: :read_public
+  @doc "创建社区内独立管理的文档集合。"
+  defdelegate create_docs_collection(community, attrs, actor, command_id),
+    to: GroupherServer.CMS.Docs.Commands.CreateCollection,
+    as: :execute
+
+  @doc "设置社区默认文档入口，不改变原集合及其历史。"
+  defdelegate set_default_docs_collection(community, collection_id, actor, command_id),
+    to: GroupherServer.CMS.Docs.Commands.SetDefaultCollection,
+    as: :execute
+
+  @doc "解析社区内显式选择的文档集合。"
+  defdelegate docs_collection_target(community, id),
+    to: GroupherServer.CMS.Docs.Collections,
+    as: :target
+
+  @doc "列出公开文档入口及其默认集合。"
+  defdelegate docs_collections(community, actor \\ nil),
+    to: GroupherServer.CMS.Docs.Collections,
+    as: :navigation
+
+  @doc "Delegates GroupherServer.CMS.DocTree.read_public/2 through the CMS Context boundary."
+  defdelegate public_doc_tree(arg1, actor \\ nil),
+    to: GroupherServer.CMS.DocTree,
+    as: :read_public
+
+  @doc "按已选集合及逻辑节点读取公开 Page。"
+  defdelegate public_doc_node(community, node_id, actor \\ nil),
+    to: GroupherServer.CMS.DocTree,
+    as: :read_public_node
 
   @doc "Reads an authorized Docs publication queue."
   defdelegate save_docs_queue_copy(
@@ -2904,8 +2932,29 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.DocTree.Publish.QueueRead,
     as: :read
 
-  @doc "Publishes the complete Docs queue under its expected revision."
-  defdelegate release_docs_queue(community, revision, actor, command_id),
+  @doc "为当前队列生成发布影响与确认凭据。"
+  defdelegate docs_impact(community, actor), to: GroupherServer.CMS.Docs.Impact, as: :preview
+
+  @doc "查询指定文档已有的镜像范围。"
+  defdelegate docs_article_impact(community, ids, actor),
+    to: GroupherServer.CMS.Docs.Impact,
+    as: :for_articles
+
+  @doc "在目标目录中建立共享文章的镜像。"
+  defdelegate mirror_docs_page(community, revision, attrs, actor, command_id),
+    to: GroupherServer.CMS.Docs.Commands.MirrorPage,
+    as: :execute
+
+  @doc "明确解除已撤下的社区绑定，保留共享正文及历史。"
+  defdelegate unbind_docs_page(community, attrs, actor, command_id),
+    to: GroupherServer.CMS.DocTree.Commands.UnbindPage,
+    as: :execute
+
+  @doc "发布范围有变化时要求重新确认。"
+  defdelegate docs_impact_confirmation_required(), to: GroupherServer.CMS.ErrorCat
+
+  @doc "按队列版本和确认的受众范围发布文档。"
+  defdelegate release_docs_queue(community, revision, actor, command_id, impact_token),
     to: GroupherServer.CMS.DocTree.Commands.ReleaseQueue,
     as: :execute
 
@@ -3669,11 +3718,6 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Gate.ErrorCat,
     as: :throttle_day
 
-  @doc "Plans a read-only Docs import."
-  defdelegate preview_doc_import(community, source_info, tree),
-    to: GroupherServer.CMS.Import.Entry,
-    as: :preview
-
   @doc "Builds the typed service principal accepted by Import CMS entry points."
   def build_import_service_principal(claims), do: ServicePrincipal.new(claims)
 
@@ -3712,35 +3756,125 @@ defmodule GroupherServer.CMS do
     to: GroupherServer.CMS.Dashboard.ThirdPartyAnalytics,
     as: :enabled_valid_configs
 
-  @doc "Starts or resumes an Import Job."
-  defdelegate start_doc_import(community, actor, input),
-    to: GroupherServer.CMS.Import.Entry,
-    as: :start
+  @doc "发起或恢复社区级导入任务。"
+  defdelegate start_doc_import(community, actor, input), to: Import.Entry, as: :start
 
-  @doc "Reads a community Import Job."
-  defdelegate doc_import_job(community, job_ref, actor),
-    to: GroupherServer.CMS.Import.Entry,
-    as: :get
+  @doc "读取当前用户的导入任务。"
+  defdelegate doc_import_job(community, job_id, actor), to: Import.Entry, as: :get
 
-  @doc "Stages an Import batch."
-  defdelegate stage_doc_import_bodies(community, job_ref, principal, items),
-    to: GroupherServer.CMS.Import.Entry,
-    as: :stage
+  @doc "取消尚未提交的导入任务。"
+  defdelegate cancel_doc_import(community, job_id, actor), to: Import.Entry, as: :cancel
 
-  @doc "Applies an Import Job."
-  defdelegate apply_doc_import(community, job_ref, principal),
-    to: GroupherServer.CMS.Import.Entry,
+  @doc "按新命令重试可恢复的导入失败。"
+  defdelegate retry_doc_import(community, job_id, actor, command_id, generation),
+    to: Import.Entry,
+    as: :retry
+
+  @doc "管理人员读取待复核的历史映射及当前文章证据。"
+  defdelegate review_doc_import_mapping(community, actor, input),
+    to: Import.MappingDetachment,
+    as: :review
+
+  @doc "显式解除单条历史映射并保存可重放的人工审计回执。"
+  defdelegate detach_doc_import_mapping(community, actor, input),
+    to: Import.MappingDetachment,
+    as: :detach
+
+  @doc "保存新版本的目标选择。"
+  defdelegate select_doc_import_targets(community, job_id, actor, targets),
+    to: Import.Entry,
+    as: :select_targets
+
+  @doc "确认当前计划和逐项决定。"
+  defdelegate confirm_doc_import(community, job_id, actor, input),
+    to: Import.Confirmation,
+    as: :confirm
+
+  @doc "登记由 Worker 验证的社区归档。"
+  defdelegate register_doc_import_archive(principal, input),
+    to: Import.Entry,
+    as: :register_archive
+
+  @doc "读取当前权威计划供 Worker 保存不可变预览。"
+  defdelegate doc_import_plan(principal, input), to: Import.Entry, as: :plan
+
+  @doc "由已授权的 Worker 领取导入尝试。"
+  defdelegate claim_doc_import(principal, input), to: Import.Entry, as: :claim
+
+  @doc "核验分析完成凭据并转入审核。"
+  defdelegate complete_doc_import(principal, input), to: Import.Entry, as: :complete
+
+  @doc "记录当前导入尝试的失败。"
+  defdelegate fail_doc_import(principal, input), to: Import.Entry, as: :fail
+
+  @doc "读取当前计划中唯一操作的正文、导航和资源三方差异。"
+  defdelegate doc_import_difference(community, job_id, actor, input),
+    to: Import.Difference,
+    as: :read
+
+  @doc "列出当前操作者可访问的导入来源和集合映射。"
+  defdelegate doc_import_sources(community, actor), to: Import.Sources, as: :list
+
+  @doc "按来源版本和命令发起 GitHub 更新检查。"
+  defdelegate check_doc_import_source(community, actor, input), to: Import.Sources, as: :start
+
+  @doc "在权限和在途任务复核后停用导入连接。"
+  defdelegate disconnect_doc_import_source(community, actor, input),
+    to: Import.Sources,
+    as: :disconnect
+
+  @doc "按执行键恢复单元暂存进度及待提交正文键。"
+  defdelegate resume_doc_import(principal, input), to: Import.Staging, as: :resume
+
+  @doc "校验并暂存一批正文，已保存的同一结果可重放。"
+  defdelegate stage_doc_import(principal, input), to: Import.Staging, as: :stage
+
+  @doc "在单元事务中提交草稿或重放已保存的回执。"
+  defdelegate apply_doc_import(principal, input),
+    to: GroupherServer.CMS.DocTree.Workflows.Import,
     as: :apply
 
-  @doc "Records an Import failure."
-  defdelegate fail_doc_import(community, job_ref, principal, code, message),
-    to: GroupherServer.CMS.Import.Entry,
-    as: :fail
+  @doc "在读取图片字节前校验当前单元及资源上传权限。"
+  defdelegate authorize_doc_import_asset_upload(principal, input),
+    to: Import.DocAssets,
+    as: :authorize_upload
 
-  @doc "Cancels an Import Job."
-  defdelegate cancel_doc_import(community, job_ref, principal),
-    to: GroupherServer.CMS.Import.Entry,
-    as: :cancel
+  @doc "核对来源摘要并暂存私有图片，返回稳定引用。"
+  defdelegate stage_doc_import_asset(principal, input, bytes), to: Import.DocAssets, as: :stage
+
+  @doc "按文章、版本和图片引用读取已授权原图。"
+  defdelegate read_doc_image(site, actor, article_id, version, ref),
+    to: GroupherServer.CMS.Assets.DocImageRead,
+    as: :read
+
+  @doc "解析导入请求中的原始 JSON，拒绝重复属性和非法结构。"
+  defdelegate decode_doc_import_json(bytes, path), to: Import.NativePackage.JSON, as: :decode
+
+  @doc "核验导出范围并生成预览及可用的下载令牌。"
+  defdelegate prepare_doc_export(community, actor, input), to: Import.Export, as: :prepare
+
+  @doc "重新授权后按导出凭据生成文件集合。"
+  defdelegate doc_export_package(community, actor, token), to: Import.Export, as: :package
+
+  @doc "交付文件前复核导出权限和选择指纹。"
+  defdelegate authorize_doc_export_download(community, actor, token),
+    to: Import.Export,
+    as: :authorize_download
+
+  @doc "巡查待确认的导入尝试并清理过期暂存图片。"
+  defdelegate reconcile_doc_imports(), to: Import.Reconciliation, as: :run
+
+  @doc "将选定导航节点加入当前集合的发布队列。"
+  defdelegate enqueue_docs_navigation(
+                community,
+                tree_revision,
+                queue_revision,
+                ids,
+                actor,
+                command_id
+              ),
+              to: GroupherServer.CMS.DocTree.Commands.EnqueueNavigation,
+              as: :execute
 
   @doc "Delegates CMS.Dashboard.Fields.macro_schema/1 through the CMS Context boundary."
   defdelegate dashboard_field_macro_schema(arg1),

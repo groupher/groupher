@@ -31,6 +31,34 @@ describe('direct editor Loader admission', () => {
     expect(mocks.fetchGraphQL).not.toHaveBeenCalled()
   })
 
+  it('keeps independent reviewers out of the working tree', async () => {
+    mocks.getAuthToken.mockReturnValue('token')
+    mocks.checkWorkspaceAccess.mockResolvedValue({
+      facts: {
+        membership: { isLord: false, permissions: ['DOC_QUEUE_PREVIEW', 'DOC_QUEUE_APPROVE'] },
+      },
+    })
+    await expect(
+      loadDocEditorData({
+        data: { community: 'home', collectionId: 'cloud', docId: 'private' },
+      }),
+    ).resolves.toEqual({ reviewOnly: true, accessDenied: false, activeDocId: null })
+    expect(mocks.fetchGraphQL).not.toHaveBeenCalled()
+  })
+
+  it('denies approval without preview before requesting any working tree data', async () => {
+    mocks.getAuthToken.mockReturnValue('token')
+    mocks.checkWorkspaceAccess.mockResolvedValue({
+      facts: { membership: { isLord: false, permissions: ['DOC_QUEUE_APPROVE'] } },
+    })
+    await expect(
+      loadDocEditorData({
+        data: { community: 'home', collectionId: 'cloud', docId: 'private' },
+      }),
+    ).resolves.toEqual({ missingPreview: true, accessDenied: true, activeDocId: null })
+    expect(mocks.fetchGraphQL).not.toHaveBeenCalled()
+  })
+
   it('checks Docs page access before fetching the restricted tree', async () => {
     mocks.getAuthToken.mockReturnValue('token')
     mocks.checkWorkspaceAccess.mockRejectedValue(new Error('permission_denied'))

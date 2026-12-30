@@ -577,6 +577,46 @@ defmodule GroupherServer.Search.SourceJointTest do
     assert %{state: :active, title: "新版搜索证据", article_revision: 3} = document(doc, :article)
   end
 
+  test "单站撤下 Doc 只刷新本站绑定，不撤下其他镜像的文章修订" do
+    {site, doc, _, actor} = mock_article(:doc)
+    {:ok, peer} = mock_community(actor)
+    GroupherServer.Test.DocsPublicReadFixture.publish_peer(doc, peer)
+    binding = Repo.get_by!(BindingInstance, article_id: doc.id, community_id: site.id)
+    before_events = events(doc.id)
+    published = Enum.max_by(before_events, & &1.payload["article_revision"])
+
+    node =
+      Repo.get_by!(CMS.Model.DocsTreeNode, community_id: site.id, stage: :draft, doc_id: doc.id)
+
+    assert {:ok, queue} = CMS.DocTree.Publish.Queue.read(site)
+
+    assert {:ok, _} =
+             CMS.DocTree.Commands.DeleteWorkspaceNode.execute(
+               site,
+               queue.tree_lock_version,
+               queue.queue_revision,
+               node.node_id,
+               nil,
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    assert {:ok, pending} = CMS.DocTree.Publish.Queue.read(site)
+
+    assert {:ok, _} =
+             CMS.DocTree.Commands.ReleaseQueue.execute(
+               site,
+               pending.queue_revision,
+               actor,
+               Ecto.UUID.generate()
+             )
+
+    assert [changed] = events(doc.id) -- before_events
+    assert changed.payload["scope_ref"] == binding.id
+    assert changed.payload["article_revision"] == published.payload["article_revision"]
+    assert changed.payload["binding_revision"] > published.payload["binding_revision"]
+  end
+
   test "Doc 移除与清除按原实例交付终局，迟到发布不能复活", %{registry: registry} do
     {site, doc, _, actor} = mock_article(:doc)
     [_, published] = events(doc.id)

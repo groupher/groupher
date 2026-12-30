@@ -24,6 +24,8 @@ defmodule GroupherServer.CMS.Import.ImportSourceMapping do
   ]
 
   @row_fields [
+    :collection_id,
+    :community_id,
     :connection_id,
     :external_ref,
     :groupher_hash,
@@ -52,13 +54,13 @@ defmodule GroupherServer.CMS.Import.ImportSourceMapping do
     "doc-sync-v1:" <> digest
   end
 
-  @doc "Upserts the last successful mapping for one connection/thread/externalRef identity."
+  @doc "Upserts the last successful mapping for one connection/collection/thread/externalRef identity."
   @spec upsert(map()) :: {:ok, ImportSourceMapping.t()} | {:error, Ecto.Changeset.t()}
   def upsert(attrs) do
     %ImportSourceMapping{}
     |> ImportSourceMapping.changeset(attrs)
     |> Repo.insert(
-      conflict_target: [:connection_id, :thread, :external_ref],
+      conflict_target: [:connection_id, :collection_id, :thread, :external_ref],
       on_conflict: {:replace, @replace_fields},
       returning: true
     )
@@ -73,7 +75,7 @@ defmodule GroupherServer.CMS.Import.ImportSourceMapping do
 
     with {:ok, rows} <- rows(attrs_list, now) do
       Repo.insert_all(ImportSourceMapping, rows,
-        conflict_target: [:connection_id, :thread, :external_ref],
+        conflict_target: [:connection_id, :collection_id, :thread, :external_ref],
         on_conflict: {:replace, @replace_fields}
       )
 

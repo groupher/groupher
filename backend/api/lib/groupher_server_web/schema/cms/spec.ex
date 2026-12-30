@@ -129,6 +129,10 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:pending_member_count, non_null(:integer))
     @desc "Number of subtree members already removed."
     field(:removed_member_count, non_null(:integer))
+    @desc "整条回收操作的原实例均有效，且当前用户有恢复资格。"
+    field(:can_restore, non_null(:boolean))
+    @desc "整条回收操作可清理，且当前用户有永久删除资格。"
+    field(:can_purge, non_null(:boolean))
 
     field :paged_members, non_null(:community_doc_trash_member_page) do
       pagi()
@@ -153,6 +157,11 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
 
   object :community_doc_trash_member do
     field(:id, non_null(:id))
+    field(:article_id, non_null(:id))
+    field(:binding_instance_id, non_null(:id))
+    field(:binding_active, non_null(:boolean))
+    @desc "当前实例已无本地有效引用且目标权限满足。提交时另行校验来源。"
+    field(:can_unbind, non_null(:boolean))
     field(:title, :string)
     field(:deletion_status, non_null(:community_article_trash_status))
     field(:removed_from_public, non_null(:boolean))
@@ -1751,6 +1760,17 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:appearance, :marker_appearance_input)
   end
 
+  object :docs_collection do
+    field(:id, non_null(:id))
+    field(:slug, non_null(:string))
+    field(:title, non_null(:string))
+  end
+
+  object :docs_collections do
+    field(:default_collection_id, non_null(:id))
+    field(:collections, non_null(list_of(non_null(:docs_collection))))
+  end
+
   object :doc_public_tree_node do
     meta(:restricted, true)
     @desc "Stable logical `node_id`; the physical database row id is not exposed."
@@ -1772,12 +1792,22 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:marker, :marker)
     @desc "Badge text displayed beside the label."
     field(:badge, :string)
+    @desc "Page 是否未列出。公开导航只包含列出的页面。"
+    field(:unlisted, non_null(:boolean))
     @desc "Child groups under this node."
     field(:groups, list_of(:doc_public_tree_node), meta: [visibility: :public])
     @desc "Page entries under this node."
     field(:pages, list_of(:doc_public_tree_node), meta: [visibility: :public])
     @desc "Pinned entries under this node."
     field(:pins, list_of(:doc_public_tree_node), meta: [visibility: :public])
+  end
+
+  object :doc_public_node do
+    field(:id, non_null(:id))
+    field(:doc_id, non_null(:id))
+    field(:type, non_null(:doc_tree_node_type))
+    field(:href, non_null(:string))
+    field(:unlisted, non_null(:boolean))
   end
 
   object :doc_public_tree do
@@ -1813,6 +1843,9 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
   end
 
   object :docs_publish_queue do
+    field(:collection_id, non_null(:id))
+    @desc "The queue is created on its first write."
+    field(:queue_id, :id)
     @desc "Revision identifying the current queue contents."
     field(:revision, non_null(:integer))
     @desc "Whether release requires queue approval."
@@ -1843,6 +1876,15 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     value(:approved)
     @desc "Changes have invalidated a previous approval."
     value(:needs_reapproval)
+  end
+
+  object :docs_impact do
+    field(:token, :string)
+    field(:public, non_null(:boolean))
+    field(:will_be_public, non_null(:boolean))
+    field(:public_article_ids, non_null(list_of(non_null(:id))))
+    field(:article_ids, non_null(list_of(non_null(:id))))
+    field(:locations, non_null(list_of(non_null(:string))))
   end
 
   object :docs_queue_release_result do
@@ -2027,6 +2069,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:badge, :string)
     @desc "Whether to hide the node from navigation."
     field(:hidden, :boolean)
+    @desc "仅 Page 可设为未列出。保留已授权的直达访问。"
+    field(:unlisted, :boolean)
   end
 
   object :docs_workspace_node_result do
@@ -2060,6 +2104,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:badge, :string)
     @desc "Whether to hide the node from navigation."
     field(:hidden, :boolean)
+    @desc "仅 Page 可设为未列出。保留已授权的直达访问。"
+    field(:unlisted, :boolean)
   end
 
   object :docs_workspace_node do
@@ -2083,6 +2129,8 @@ defmodule GroupherServerWeb.Schema.CMS.Spec do
     field(:badge, :string)
     @desc "Whether the node is hidden from navigation."
     field(:hidden, non_null(:boolean))
+    @desc "Page 是否从导航中移除并保留已授权的直达访问。"
+    field(:unlisted, non_null(:boolean))
     @desc "Whether the node has been published."
     field(:published, non_null(:boolean))
     @desc "ID of the associated editable copy."

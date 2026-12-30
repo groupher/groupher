@@ -75,7 +75,8 @@ defmodule GroupherServer.CMS.Widgets.Content do
   end
 
   defp items(community, :doc) do
-    with {:ok, %{tabs: tabs}} <- CMS.DocTree.read_public(community) do
+    with {:ok, site} <- CMS.Docs.Collections.default(community),
+         {:ok, %{tabs: tabs}} <- CMS.DocTree.read_public(site) do
       items = tabs |> doc_items(0) |> Enum.take(30)
       {:ok, items}
     end

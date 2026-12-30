@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react'
 import { browserGraphQLRequest } from '~/graphql/client'
 import { executeCommand } from '~/query/mutation/optimistic/execute'
 
+import useCollectionId from '../../Editor/collection'
 import * as S from './schema'
 import type {
   ArticleEventDetail,
@@ -21,6 +22,7 @@ export type Tab = 'preview' | 'diff' | 'history' | 'settings'
 export type Detail = { id: number; nodes: Preview['nodes']; page: Preview['page'] }
 /** Keeps navigation on one server-checked version and discards late read results. */
 export default function usePublication(community: string) {
+  const collectionId = useCollectionId()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [data, setData] = useState<
@@ -63,8 +65,9 @@ export default function usePublication(community: string) {
       if (!appendContributors) setData(null)
       try {
         const variables = {
-          community,
           ...options,
+          community,
+          collectionId,
           actorId: options.actorId,
           cursor: options.cursor ? JSON.stringify(options.cursor) : undefined,
           before: options.beforeSnapshotId
@@ -137,7 +140,7 @@ export default function usePublication(community: string) {
         if (current === sequence.current) setBusy(false)
       }
     },
-    [community],
+    [community, collectionId],
   )
   const mutate = useCallback(
     async (action: 'approve' | 'configure' | 'restore', variables: Record<string, unknown>) => {
@@ -151,7 +154,7 @@ export default function usePublication(community: string) {
               action === 'approve' ? S.approve : action === 'restore' ? S.restore : S.configure,
               input,
             ),
-          variables: { community, ...variables },
+          variables: { ...variables, community, collectionId },
         })
         if (current !== sequence.current) return false
         versions.current = null
@@ -164,7 +167,7 @@ export default function usePublication(community: string) {
         if (current === sequence.current) setBusy(false)
       }
     },
-    [community],
+    [community, collectionId],
   )
   const cancel = useCallback(() => {
     ++sequence.current

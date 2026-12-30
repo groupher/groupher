@@ -13,5 +13,11 @@
     "resolveJsonModule": true
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["dist", "node_modules", "src/**/*.worker.test.ts"]
+  "exclude": [
+    "dist",
+    "node_modules",
+    "src/**/*.worker.test.ts",
+    "src/importApply.test.ts",
+    "src/lib/import/archive.test.ts"
+  ]
 }

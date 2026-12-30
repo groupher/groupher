@@ -170,6 +170,40 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Query do
      )}
   end
 
+  @doc "Indexes Doc fields by owner and Article, and ordered tags by owner."
+  def doc_fields_batch(_type, []), do: {:ok, %{fields: %{}, tags: %{}}}
+
+  def doc_fields_batch(type, ids) when type in [:working_copy, :snapshot] do
+    {model, owner_key, fields} = typed_extension(type, :doc)
+
+    {owner_model, tag_model} =
+      case type do
+        :working_copy -> {ArticleWorkingCopy, ArticleWorkingCopyTag}
+        :snapshot -> {ArticleSnapshot, ArticleSnapshotTag}
+      end
+
+    typed =
+      from(row in model,
+        join: owner in ^owner_model,
+        on: owner.id == field(row, ^owner_key),
+        where: owner.id in ^ids,
+        select: {{owner.id, owner.article_id}, map(row, ^fields)}
+      )
+      |> Repo.all()
+      |> Map.new()
+
+    tags =
+      from(tag in tag_model,
+        where: field(tag, ^owner_key) in ^ids,
+        order_by: [asc: tag.tag_id],
+        select: {field(tag, ^owner_key), tag.tag_id}
+      )
+      |> Repo.all()
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+    {:ok, %{fields: typed, tags: tags}}
+  end
+
   defp fetch_article(article_id) do
     case Repo.get(Article, article_id) do
       %Article{} = article -> {:ok, article}

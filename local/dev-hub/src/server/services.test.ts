@@ -589,9 +589,31 @@ test('Import identity and environment contracts agree across managed services', 
   assert.deepEqual(importer?.localEnvironment?.serviceAuth?.allowedScopes, ['import:write'])
   assert.equal(importer?.localEnvironment?.serviceAuth?.serviceName, 'import')
   assert.equal(importer?.localEnvironment?.secrets?.IMPORT_PREVIEW_SECRET, 'import:preview-secret')
+  const phoenix = SERVICE_DEFINITIONS.find((definition) => definition.id === 'phoenix')
+  assert.equal(
+    importer?.localEnvironment?.secrets?.IMPORT_COMPLETION_SECRET,
+    'import:completion-secret',
+  )
+  assert.equal(
+    phoenix?.localEnvironment?.secrets?.IMPORT_COMPLETION_SECRET,
+    'import:completion-secret',
+  )
+  assert.ok(phoenix?.localEnvironment?.serviceAuth?.allowedScopes.includes('import:dispatch'))
+  assert.equal(
+    phoenix?.localEnvironment?.env?.ASSETS_HUB_DOCS_ENDPOINT,
+    LOCAL_SERVICE_ENDPOINTS.assetsHub,
+  )
+  for (const scope of ['assets:docs:put', 'assets:docs:get', 'assets:docs:delete']) {
+    assert.ok(phoenix?.localEnvironment?.serviceAuth?.allowedScopes.includes(scope))
+  }
+  assert.ok(phoenix?.localEnvironment?.serviceAuth?.allowedAudiences.includes('worker:import-api'))
   const resources = auth?.localEnvironment?.authResources ?? {}
   assert.equal(resources['https://api.groupher.com/import'], 'phoenix:import-api')
   assert.equal(resources['https://import.groupher.com/internal'], 'import:internal-api')
+  assert.equal(
+    resources['https://import.groupher.com/internal/import/dispatch'],
+    'worker:import-api',
+  )
   assert.equal(resources['https://api.groupher.com/content-import'], undefined)
   assert.ok(Object.keys(env).every((key) => !key.startsWith('CONTENT_IMPORT_')))
 })

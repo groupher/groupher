@@ -5,6 +5,7 @@ import { executeCommand } from '~/query/mutation/optimistic/execute'
 import useCommunity from '~/stores/community/hooks'
 import S from '~/unit/DsbThread/schema/docs'
 
+import useCollectionId from '../../collection'
 import useDocsEditorCommands from '../../commands/hooks'
 import { composeWorkingCopySession } from '../helper'
 import type { TDocEditorSource } from '../spec'
@@ -13,6 +14,7 @@ import type { TDraftEditorState } from './useDraftEditorState'
 /** Explicitly opens a new editing session; neither reads nor stale saves recreate D. */
 export default function useBeginDocEdit(state: TDraftEditorState) {
   const { slug: community } = useCommunity()
+  const collectionId = useCollectionId()
   const { reloadSideTree } = useDocsEditorCommands()
   const [starting, setStarting] = useState(false)
   const latest = useRef(state)
@@ -37,10 +39,16 @@ export default function useBeginDocEdit(state: TDraftEditorState) {
     try {
       const result = await executeCommand({
         request: (variables) => browserGraphQLRequest(S.beginDocsEdit, variables),
-        variables: { community, articleId, publicSnapshotId: current.publicSnapshotId },
+        variables: {
+          community,
+          collectionId,
+          articleId,
+          publicSnapshotId: current.publicSnapshotId,
+        },
       })
       const data = await browserGraphQLRequest<{ docsEditor: TDocEditorSource }>(S.docsEditor, {
         community,
+        collectionId,
         articleId,
       })
       if (
@@ -62,7 +70,7 @@ export default function useBeginDocEdit(state: TDraftEditorState) {
       inFlight.current = false
       setStarting(false)
     }
-  }, [community, reloadSideTree])
+  }, [community, collectionId, reloadSideTree])
 
   return { beginEdit, starting }
 }

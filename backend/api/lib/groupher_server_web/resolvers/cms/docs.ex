@@ -6,8 +6,43 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
   """
 
   alias GroupherServer.CMS
+  alias GroupherServerWeb.GraphQL.PublicAdmission
 
   alias CMS.Model.Community
+
+  @doc "创建社区文档集合。"
+  def create_docs_collection(
+        _root,
+        %{
+          community: community,
+          slug: slug,
+          title: title,
+          cur_user: actor,
+          command_id: command_id
+        },
+        _info
+      ) do
+    CMS.create_docs_collection(community, %{slug: slug, title: title}, actor, command_id)
+    |> collection_result()
+  end
+
+  @doc "设置默认文档集合。目标身份由命令在管理权限校验后复核。"
+  def set_default_docs_collection(
+        _root,
+        %{community: community, collection_id: id, cur_user: actor, command_id: command_id},
+        _info
+      ) do
+    CMS.set_default_docs_collection(community, id, actor, command_id)
+    |> collection_result()
+  end
+
+  defp collection_result({:error, %Ecto.Changeset{}}), do: {:error, CMS.invalid_body_error()}
+
+  defp collection_result({:error, :invalid_docs_collection}) do
+    {:error, CMS.invalid_body_error()}
+  end
+
+  defp collection_result(result), do: result
 
   @doc "Approves the specified queue revision, mapping stale revisions and disallowed approvals to Docs errors."
   def approve_docs_queue(
@@ -193,32 +228,28 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
     end
   end
 
-  @doc "Reads the public document tree, resolving a community reference without counting a view."
-  def doc_public_tree(_root, %{community: %Community{} = community}, %{context: context}) do
-    public_tree(community, context)
+  @doc "读取社区的公开文档集合及默认入口。"
+  def docs_collections(_root, %{community: %Community{} = community}, info) do
+    publication_read_result(CMS.docs_collections(community, PublicAdmission.viewer(info)))
   end
 
-  def doc_public_tree(_root, %{community: community}, %{context: context}) do
-    with {:ok, community} <- CMS.fetch_community(community, inc_views: false) do
-      public_tree(community, context)
+  @doc "读取选定集合的公开文档树。"
+  def doc_public_tree(_root, %{community: %Community{} = community}, info) do
+    with {:ok, tree} <- CMS.public_doc_tree(community, PublicAdmission.viewer(info)) do
+      GroupherServerWeb.GraphQL.PublicResult.tree(tree, info.context)
     end
   end
 
-  def doc_cover(
-        _root,
-        %{community: %Community{} = community} = args,
-        %{context: context}
-      ) do
-    cover(community, args, context)
+  @doc "只定位已公开且有权读取的页面，不从其他集合回退。"
+  def doc_public_node(_root, %{community: %Community{} = community, node_id: node_id}, info) do
+    CMS.public_doc_node(community, node_id, PublicAdmission.viewer(info))
   end
 
-  def doc_cover(
-        _root,
-        %{community: community} = args,
-        %{context: context}
-      ) do
-    with {:ok, community} <- CMS.fetch_community(community, inc_views: false) do
-      cover(community, args, context)
+  @doc "读取选定集合的文档封面。"
+  def doc_cover(_root, %{community: %Community{} = community} = args, %{context: context} = info) do
+    with {:ok, cover} <-
+           CMS.doc_cover(community, doc_cover_view(args), PublicAdmission.viewer(info)) do
+      GroupherServerWeb.GraphQL.PublicResult.cover(cover, context)
     end
   end
 
@@ -392,6 +423,22 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
     {:error, CMS.docs_trash_in_use()}
   end
 
+  defp workspace_result({:error, reason})
+       when reason in [:docs_mirror_already_exists, :docs_binding_in_use, :binding_scope_mismatch] do
+    {:error, CMS.docs_state_conflict()}
+  end
+
+  defp workspace_result({:error, reason})
+       when reason in [
+              :invalid_docs_mirror,
+              :invalid_docs_unbind,
+              :invalid_doc_identity,
+              :invalid_tree_input,
+              :invalid_docs_collection
+            ] do
+    {:error, CMS.invalid_body_error()}
+  end
+
   defp workspace_result(result), do: result
 
   @doc "Removes selected articles from the specified queue revision with optional discard confirmation."
@@ -522,6 +569,77 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
     CMS.enqueue_docs(community, revision, entries, actor, command_id)
   end
 
+  @navigation_conflicts [
+    :docs_navigation_already_queued,
+    :docs_navigation_parent_missing,
+    :docs_navigation_order_conflict,
+    :docs_navigation_target_missing
+  ]
+
+  @doc "只将明确选中的导航节点加入当前集合的发布队列。"
+  def enqueue_docs_navigation(_root, args, _info) do
+    CMS.enqueue_docs_navigation(
+      args.community,
+      args.tree_revision,
+      args.queue_revision,
+      args.node_ids,
+      args.cur_user,
+      args.command_id
+    )
+    |> navigation_result()
+  end
+
+  defp navigation_result({:error, reason}) when reason in @navigation_conflicts do
+    {:error, [message: message, extensions: extensions]} =
+      GroupherServerWeb.ErrorResponse.format_error(CMS.docs_state_conflict())
+
+    {:error,
+     %{message: message, extensions: Map.put(extensions, :reasonCode, Atom.to_string(reason))}}
+  end
+
+  defp navigation_result(result), do: workspace_result(result)
+
+  @doc "返回当前用户可见的镜像范围。"
+  def docs_impact(_root, %{community: community} = args, %{context: %{cur_user: actor}}) do
+    case args[:article_ids] do
+      nil -> CMS.docs_impact(community, actor)
+      ids -> CMS.docs_article_impact(community, ids, actor)
+    end
+    |> workspace_result()
+  end
+
+  @doc "明确解除已撤下的社区绑定。实例 ID 必须与原回收成员一致。"
+  def unbind_docs_page(_root, args, _info) do
+    case Integer.parse(args.binding_instance_id) do
+      {id, ""} when id > 0 ->
+        attrs =
+          args
+          |> Map.take([:article_id, :source_community, :source_collection_id])
+          |> Map.put(:binding_instance_id, id)
+
+        CMS.unbind_docs_page(args.community, attrs, args.cur_user, args.command_id)
+        |> workspace_result()
+
+      _ ->
+        {:error, CMS.invalid_body_error()}
+    end
+  end
+
+  @doc "将已发布的文档加入目标集合。"
+  def mirror_docs_page(_root, args, _info) do
+    attrs =
+      Map.take(args, [:article_id, :source_community, :source_collection_id, :parent_node_id])
+
+    CMS.mirror_docs_page(
+      args.community,
+      args.tree_revision,
+      attrs,
+      args.cur_user,
+      args.command_id
+    )
+    |> workspace_result()
+  end
+
   @doc "Releases the specified queue revision, distinguishing missing approval from a stale queue."
   def release_docs_queue(
         _root,
@@ -530,13 +648,24 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
           queue_revision: revision,
           command_id: command_id,
           cur_user: actor
-        },
+        } = args,
         _info
       ) do
-    case CMS.release_docs_queue(community, revision, actor, command_id) do
-      {:error, :docs_approval_required} -> {:error, CMS.docs_approval_required()}
-      {:error, {:queue_version_conflict, _, _}} -> {:error, CMS.docs_state_conflict()}
-      result -> result
+    case CMS.release_docs_queue(community, revision, actor, command_id, args[:impact_token]) do
+      {:error, :docs_impact_confirmation_required} ->
+        {:error, CMS.docs_impact_confirmation_required()}
+
+      {:error, :public_conflict} ->
+        {:error, CMS.docs_state_conflict()}
+
+      {:error, :docs_approval_required} ->
+        {:error, CMS.docs_approval_required()}
+
+      {:error, {:queue_version_conflict, _, _}} ->
+        {:error, CMS.docs_state_conflict()}
+
+      result ->
+        result
     end
   end
 
@@ -610,18 +739,6 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
         %{context: %{cur_user: user}}
       ) do
     CMS.update_pinned_doc_appearance(community, node_id, appearance, user, command_id)
-  end
-
-  defp public_tree(community, context) do
-    with {:ok, tree} <- CMS.public_doc_tree(community) do
-      GroupherServerWeb.GraphQL.PublicResult.tree(tree, context)
-    end
-  end
-
-  defp cover(community, args, context) do
-    with {:ok, cover} <- CMS.doc_cover(community, doc_cover_view(args), args[:cur_user]) do
-      GroupherServerWeb.GraphQL.PublicResult.cover(cover, context)
-    end
   end
 
   defp doc_cover_view(args) do

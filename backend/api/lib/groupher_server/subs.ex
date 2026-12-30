@@ -133,6 +133,11 @@ defmodule GroupherServer.Subs do
     to: Subs.ResourceEvents,
     as: :register_doc
 
+  @doc "按发布成员原顺序登记同一社区的订阅扫描。"
+  defdelegate register_doc_resources_in_transaction(release, members, domain, operation),
+    to: Subs.ResourceEvents,
+    as: :register_docs
+
   @doc "按收件人和原 Ticket 发生复核订阅依据。"
   defdelegate verify_ticket_reads_in_transaction(recipient, anchors),
     to: Subs.ResourceEvents,

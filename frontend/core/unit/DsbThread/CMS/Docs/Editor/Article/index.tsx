@@ -17,6 +17,7 @@ import useCover from './Cover/useCover'
 import Footer from './Footer'
 import useLogic from './hooks/useLogic'
 import LocalDraftHistoryNotice from './LocalDraftHistoryNotice'
+import PublicMirrorNotice from './PublicMirrorNotice'
 import useSalon from './salon'
 import Title from './Title'
 import Subtitle from './Title/Subtitle'
@@ -40,6 +41,7 @@ const Article: FC<TProps> = ({ sideTree }) => {
     bodyValue,
     editable,
     editorDocId,
+    imageScope,
     error,
     loading,
     localDraftHistory,
@@ -102,6 +104,7 @@ const Article: FC<TProps> = ({ sideTree }) => {
           docId={docId}
           title={title}
         />
+        {editorReady && editable ? <PublicMirrorNotice articleId={docId} /> : null}
         <Title
           value={title}
           disabled={controlsDisabled}
@@ -113,7 +116,8 @@ const Article: FC<TProps> = ({ sideTree }) => {
         {editorReady ? (
           <Body
             ref={editorRef}
-            editorKey={editorDocId}
+            editorKey={`${editorDocId}:${localDraftHistory.restoreCount}`}
+            imageScope={imageScope}
             value={bodyValue}
             mode={mode}
             disabled={editorDisabled}

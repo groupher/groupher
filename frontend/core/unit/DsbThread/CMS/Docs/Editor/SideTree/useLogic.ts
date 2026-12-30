@@ -12,6 +12,7 @@ import useCommunity from '~/stores/community/hooks'
 import { toast } from '~/ui/Toaster'
 import S from '~/unit/DsbThread/schema/docs'
 
+import useCollectionId from '../collection'
 import { reloadDocsPublishQueue } from '../helper'
 import { deriveDocSaveStatus } from '../store'
 import { useDocsEditorStore } from '../store/hooks'
@@ -122,6 +123,7 @@ export default function useLogic(initialData?: TDocTreeInitialData): TSideTreeCo
   saveStatusRef.current = saveStatus
   const { currentDocId, syncDocIdToUrl } = useDocEditorUrl()
   const { slug: community } = useCommunity()
+  const collectionId = useCollectionId()
   const { accountScope } = useAccount()
   const { data, refetch: reload } = useQuery(
     graphqlQueryOptions<{
@@ -130,9 +132,9 @@ export default function useLogic(initialData?: TDocTreeInitialData): TSideTreeCo
         queueRevision: number
         nodes: TWorkspaceNode[]
       }
-    }>(S.docsWorkspaceTree, { community }, { accountScope }),
+    }>(S.docsWorkspaceTree, { community, collectionId }, { accountScope }),
   )
-  const trashPosition = usePagiPosition(`${community}:doc-trash`)
+  const trashPosition = usePagiPosition(`${community}:${collectionId}:doc-trash`)
   const {
     data: trashData,
     error: trashError,
@@ -143,6 +145,7 @@ export default function useLogic(initialData?: TDocTreeInitialData): TSideTreeCo
       S.communityDocTrashItems,
       {
         communityRef: community,
+        collectionId,
         thread: 'DOC',
         pagi: trashPosition.input,
       },
@@ -218,7 +221,13 @@ export default function useLogic(initialData?: TDocTreeInitialData): TSideTreeCo
           requiresConfirmation: boolean
           confirmation?: { formatVersion: number; hash: string } | null
         } | null
-      }>(S.docsWorkspaceDeletePreview, { community, treeRevision, queueRevision, nodeId })
+      }>(S.docsWorkspaceDeletePreview, {
+        community,
+        collectionId,
+        treeRevision,
+        queueRevision,
+        nodeId,
+      })
       const preview = data?.docsWorkspaceDeletePreview
       if (!preview || (preview.requiresConfirmation && !preview.confirmation))
         throw new Error('Unable to check deletion')
@@ -246,6 +255,7 @@ export default function useLogic(initialData?: TDocTreeInitialData): TSideTreeCo
           }>(S.deleteDocsWorkspaceNode, variables),
         variables: {
           community,
+          collectionId,
           treeRevision,
           queueRevision,
           nodeId,
@@ -416,7 +426,7 @@ export default function useLogic(initialData?: TDocTreeInitialData): TSideTreeCo
             treeRevision: number
           } | null
         }>(S.createDocsWorkspaceNode, args),
-      variables: { community, treeRevision: revisionRef.current, ...attrs },
+      variables: { ...attrs, community, collectionId, treeRevision: revisionRef.current },
     })
       .then(async (data) => {
         const created = data?.createDocsWorkspaceNode
@@ -437,7 +447,7 @@ export default function useLogic(initialData?: TDocTreeInitialData): TSideTreeCo
         if (createState.deleteRequested) {
           const latest = await browserGraphQLRequest<{
             docsWorkspaceTree?: { treeRevision: number; queueRevision: number } | null
-          }>(S.docsWorkspaceTree, { community })
+          }>(S.docsWorkspaceTree, { community, collectionId })
           if (!latest?.docsWorkspaceTree) throw new Error('Unable to load directory state')
           revisionRef.current = latest.docsWorkspaceTree.treeRevision
           queueRevisionRef.current = latest.docsWorkspaceTree.queueRevision
@@ -947,7 +957,7 @@ export default function useLogic(initialData?: TDocTreeInitialData): TSideTreeCo
     if (revisionRef.current === null) return
     executeCommand({
       request: (variables) => browserGraphQLRequest(S.duplicateDocsWorkspaceNode, variables),
-      variables: { community, treeRevision: revisionRef.current, nodeId: childId },
+      variables: { community, collectionId, treeRevision: revisionRef.current, nodeId: childId },
     })
       .then(() => {
         reloadDocsPublishQueue()
@@ -994,7 +1004,7 @@ export default function useLogic(initialData?: TDocTreeInitialData): TSideTreeCo
       executeCommand({
         request: (variables) =>
           browserGraphQLRequest(pinning ? S.pinDocToCover : S.unpinDocFromCover, variables),
-        variables: { community, nodeId: childId },
+        variables: { community, collectionId, nodeId: childId },
       })
         .then(() => {
           const current = findChild(readGroups(), childId)
@@ -1103,6 +1113,7 @@ export default function useLogic(initialData?: TDocTreeInitialData): TSideTreeCo
         }>(S.createDocsWorkspaceNode, args),
       variables: {
         community,
+        collectionId,
         treeRevision: revisionRef.current,
         input: { type: DOC_TREE_NODE_TYPE_WIRE.TAB, title, index: tabs.length },
       },

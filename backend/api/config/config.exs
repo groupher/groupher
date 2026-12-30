@@ -213,6 +213,15 @@ config :groupher_server, GroupherServerWeb.Gettext, default_locale: "zh_CN", loc
 config :groupher_server, :cloud_assets,
   static_icon: "https://cps-oss.oss-cn-shanghai.aliyuncs.com/icons/static"
 
+# 仅在排空在途导入后调整。每次尝试从登记时刻起算，领取和回调不续期。
+config :groupher_server, :docs_import_execution,
+  analyze_seconds: 900,
+  apply_seconds: 1200
+
+config :groupher_server, :docs_import_http,
+  assets: [receive_timeout: 10_000, connect_options: [timeout: 3_000]],
+  dispatch: [receive_timeout: 5_000, connect_options: [timeout: 3_000]]
+
 config :groupher_server, :site_favicon_adapter, Helper.SiteFavicon
 
 # Search 单次请求的总时限，单位为毫秒。领域查询沿用 Repo 配置。

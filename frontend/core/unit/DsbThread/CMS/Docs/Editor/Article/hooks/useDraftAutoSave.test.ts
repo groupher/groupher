@@ -2,12 +2,14 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ContentPublishError } from '~/lib/contentPublisher'
+import S from '~/unit/DsbThread/schema/docs'
 
 import { SIDE_TREE_NODE_TYPE } from '../../SideTree/constant'
 import useDraftAutoSave from './useDraftAutoSave'
 import type { TDraftEditorState } from './useDraftEditorState'
 
 const mocks = vi.hoisted(() => ({
+  account: vi.fn(),
   applySaved: vi.fn(),
   registerSaveDocDraft: vi.fn(),
   patchSideTreeChild: vi.fn(),
@@ -22,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   isCmdIntentRetryable: vi.fn(() => true),
 }))
 
+vi.mock('../../collection', () => ({ default: () => 'collection-a' }))
 vi.mock('~/lib/artimentPublisher', () => ({
   saveDocWorkingCopy: mocks.saveDocWorkingCopy,
 }))
@@ -31,7 +34,7 @@ vi.mock('~/stores/community/hooks', () => ({
   default: () => ({ slug: 'home' }),
 }))
 vi.mock('~/stores/account/hooks', () => ({
-  default: () => ({ accountScope: 'user:test' }),
+  default: mocks.account,
 }))
 vi.mock('~/query/mutation/cmdIntent', () => ({
   createCmdIntent: mocks.createCmdIntent,
@@ -79,6 +82,7 @@ const createDraftState = (): TDraftEditorState =>
 describe('useDraftAutoSave', () => {
   beforeEach(() => {
     for (const mock of Object.values(mocks)) mock.mockReset()
+    mocks.account.mockReturnValue({ accountScope: 'user:test' })
     mocks.saveDocWorkingCopy.mockResolvedValue({
       articleId: 'doc-a',
       slug: 'guide',
@@ -152,8 +156,13 @@ describe('useDraftAutoSave', () => {
       commandId: 'cmd-a',
       accountScope: 'user:test',
       operation: 'doc.save_working_copy',
-      targetKey: 'community:home:doc-a:copy-a',
-      target: { community: 'home', articleId: 'doc-a', workingCopyId: 'copy-a' },
+      targetKey: 'community:home:collection-a:doc-a:copy-a',
+      target: {
+        community: 'home',
+        collectionId: 'collection-a',
+        articleId: 'doc-a',
+        workingCopyId: 'copy-a',
+      },
       input: { value: null, slug: 'guide', subtitle: '', title: 'Guide', revision: 3 },
       schemaVersion: 1,
       status: 'pending',
@@ -181,7 +190,7 @@ describe('useDraftAutoSave', () => {
     const createdWith = mocks.createCmdIntent.mock.calls[0][0]
     const commandId = createdWith.commandId
     expect(createdWith.operation).toBe('doc.save_working_copy')
-    expect(createdWith.targetKey).toBe('community:home:doc-a:copy-a')
+    expect(createdWith.targetKey).toBe('community:home:collection-a:doc-a:copy-a')
     expect(mocks.sendCmdIntent).toHaveBeenCalledOnce()
     expect(mocks.sendCmdIntent).toHaveBeenCalledWith(commandId, 'user:test', expect.any(Function))
     expect(mocks.saveDocWorkingCopy).toHaveBeenCalledWith(expect.objectContaining({ commandId }))
@@ -192,8 +201,13 @@ describe('useDraftAutoSave', () => {
       commandId: 'recovered-cmd',
       accountScope: 'user:test',
       operation: 'doc.save_working_copy',
-      targetKey: 'community:home:doc-a:copy-a',
-      target: { community: 'home', articleId: 'doc-a', workingCopyId: 'copy-a' },
+      targetKey: 'community:home:collection-a:doc-a:copy-a',
+      target: {
+        community: 'home',
+        collectionId: 'collection-a',
+        articleId: 'doc-a',
+        workingCopyId: 'copy-a',
+      },
       input: {
         value: [{ type: 'p', children: [{ text: 'Draft' }] }],
         slug: 'guide',
@@ -547,8 +561,8 @@ describe('useDraftAutoSave', () => {
         new ContentPublishError('conflict', { code, status: 422 }),
       )
       mocks.browserGraphQLRequest.mockResolvedValueOnce({
-        articleWorkingCopies: [
-          {
+        docsEditor: {
+          workingCopy: {
             bodyJson: '[{"type":"p","children":[{"text":"Server"}]}]',
             articleId: 'doc-a',
             id: 'copy-a',
@@ -558,7 +572,7 @@ describe('useDraftAutoSave', () => {
             title: 'Guide',
             revision: 4,
           },
-        ],
+        },
       })
       const state = createDraftState()
       const view = renderHook(
@@ -570,6 +584,11 @@ describe('useDraftAutoSave', () => {
       await act(async () => view.result.current.save())
 
       expect(mocks.browserGraphQLRequest).toHaveBeenCalledOnce()
+      expect(mocks.browserGraphQLRequest).toHaveBeenCalledWith(S.docsEditor, {
+        community: 'home',
+        collectionId: 'collection-a',
+        articleId: 'doc-a',
+      })
       expect(mocks.reconcileConflict).toHaveBeenCalledWith(expect.objectContaining({ version: 4 }))
       expect(mocks.setSaveError).toHaveBeenCalledWith(
         code === 'revision_conflict'
@@ -582,12 +601,52 @@ describe('useDraftAutoSave', () => {
       expect(mocks.saveDocWorkingCopy).toHaveBeenCalledOnce()
     },
   )
-  it('pauses without saving again when recovery cannot reload the working copy', async () => {
+  it('preserves the second author’s local edits when the first author saves a newer revision', async () => {
+    const first = createDraftState()
+    const second = createDraftState()
+    second.draft.title = 'Second author'
+    const local = structuredClone(second.draft)
+    const author = (state: TDraftEditorState) =>
+      renderHook(() => useDraftAutoSave(state, { patchSideTreeChild: mocks.patchSideTreeChild }))
+    mocks.account.mockReturnValueOnce({ accountScope: 'user:first' })
+    const firstView = author(first)
+    mocks.account.mockReturnValueOnce({ accountScope: 'user:second' })
+    const secondView = author(second)
+    await act(() => firstView.result.current.save())
+    mocks.saveDocWorkingCopy.mockRejectedValueOnce(
+      new ContentPublishError('conflict', { code: 'revision_conflict', status: 409 }),
+    )
+    mocks.browserGraphQLRequest.mockResolvedValueOnce({
+      docsEditor: {
+        workingCopy: {
+          articleId: 'doc-a',
+          id: 'copy-a',
+          scopeType: 'default',
+          revision: 4,
+          title: 'First author',
+          bodyJson: first.draft.bodyJson,
+        },
+      },
+    })
+    await act(() => secondView.result.current.save())
+    expect(mocks.reconcileConflict).toHaveBeenCalledWith(
+      expect.objectContaining({ version: 4, title: 'First author' }),
+    )
+    expect(mocks.sendCmdIntent.mock.calls.map((call) => call[1])).toEqual([
+      'user:first',
+      'user:second',
+    ])
+    expect(second.draft).toEqual(local)
+    expect(mocks.applySaved).toHaveBeenCalledOnce()
+    expect(mocks.saveDocWorkingCopy).toHaveBeenCalledTimes(2)
+  })
+
+  it('pauses without saving again when draft access is revoked during recovery', async () => {
     vi.useFakeTimers()
     mocks.saveDocWorkingCopy.mockRejectedValueOnce(
-      new ContentPublishError('expired', { code: 'command_result_expired', status: 422 }),
+      new ContentPublishError('conflict', { code: 'revision_conflict', status: 409 }),
     )
-    mocks.browserGraphQLRequest.mockRejectedValueOnce(new Error('read unavailable'))
+    mocks.browserGraphQLRequest.mockRejectedValueOnce(new Error('permission_denied'))
     const state = createDraftState()
     const view = renderHook(
       ({ current }) => useDraftAutoSave(current, { patchSideTreeChild: mocks.patchSideTreeChild }),
@@ -627,7 +686,9 @@ describe('useDraftAutoSave', () => {
       new ContentPublishError('Revision conflict', { code: 'revision_conflict', status: 409 }),
     )
     mocks.browserGraphQLRequest.mockResolvedValueOnce({
-      articleWorkingCopies: [{ id: 'replacement', scopeType: 'default', revision: 1 }],
+      docsEditor: {
+        workingCopy: { id: 'replacement', articleId: 'doc-a', scopeType: 'default', revision: 1 },
+      },
     })
     const view = renderHook(() =>
       useDraftAutoSave(createDraftState(), { patchSideTreeChild: mocks.patchSideTreeChild }),
@@ -643,7 +704,7 @@ describe('useDraftAutoSave', () => {
     mocks.saveDocWorkingCopy.mockRejectedValueOnce(
       new ContentPublishError('Revision conflict', { code: 'revision_conflict', status: 409 }),
     )
-    let resolveRead!: (value: { articleWorkingCopies: unknown[] }) => void
+    let resolveRead!: (value: { docsEditor: { workingCopy: null } }) => void
     mocks.browserGraphQLRequest.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -662,7 +723,7 @@ describe('useDraftAutoSave', () => {
     expect(mocks.browserGraphQLRequest).toHaveBeenCalledOnce()
     view.rerender({ current: { ...state, workingCopyId: 'new-session', dirty: false } })
     await act(async () => {
-      resolveRead({ articleWorkingCopies: [] })
+      resolveRead({ docsEditor: { workingCopy: null } })
       await pending
     })
     expect(mocks.reconcileConflict).not.toHaveBeenCalled()

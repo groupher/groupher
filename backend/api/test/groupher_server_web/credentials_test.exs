@@ -189,7 +189,7 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     operations = Schema.PublicContract.operations(Schema)
     roots = Enum.reject(operations, fn {_, operation} -> operation.experiment end)
-    assert length(roots) == 59
+    assert length(roots) == 60
 
     for {{root, name}, operation} <- roots do
       field = Absinthe.Schema.lookup_type(Schema, root).fields[name]
@@ -1709,6 +1709,93 @@ defmodule GroupherServerWeb.CredentialsTest do
     end
   end
 
+  test "私有文档仅允许有效浏览器成员，公开 API 凭据不继承成员权限",
+       ~m(community owner)a do
+    alias CMS.Model.DocsTreeNode
+    alias GroupherServer.Repo
+
+    {site, doc, _, _} = mock_article(:doc, community, owner)
+    page = Repo.get_by!(DocsTreeNode, doc_id: doc.id, stage: :public)
+    {:ok, member} = db_insert(:user)
+    {:ok, session} = BrowserSessions.create(member)
+    browser = put_req_cookie(build_conn(), "groupher-auth.token", session.access_token)
+
+    {:ok, %{token: token}} =
+      Accounts.create_credential(
+        :api,
+        owner,
+        "Docs read",
+        [%{community_id: site.id, permissions: @public_reads}],
+        DateTime.add(DateTime.utc_now(), 3600),
+        Ecto.UUID.generate()
+      )
+
+    api = put_req_header(build_conn(), "authorization", "Bearer #{token}")
+    vars = %{community: site.slug, collectionId: site.docs_collection_id}
+
+    requests = [
+      {"docsCollections", Map.take(vars, [:community]), selection("docsCollections")},
+      {"docPublicTree", vars, selection("docPublicTree")},
+      {"docCover", vars, selection("docCover")},
+      {"docPublicNode", Map.put(vars, :nodeId, page.node_id), "id docId"}
+    ]
+
+    read = fn conn, {root, variables, fields} ->
+      body = %{query: public_document(root, variables, fields), variables: variables}
+      conn |> post("/graphql", body) |> json_response(200)
+    end
+
+    for {root, _, _} = request <- Enum.take(requests, 3) do
+      assert %{"data" => %{^root => payload}} = read.(api, request)
+      assert is_map(payload)
+    end
+
+    Repo.insert_all(
+      "private_communities",
+      [%{community_id: site.id, boundary: 1, operation_ref: Ecto.UUID.bingenerate()}],
+      prefix: "cms"
+    )
+
+    Repo.insert_all(
+      "private_community_members",
+      [
+        %{
+          community_id: site.id,
+          user_id: member.id,
+          opened_boundary: 1,
+          opened_operation_ref: Ecto.UUID.bingenerate()
+        }
+      ],
+      prefix: "cms"
+    )
+
+    for {root, _, _} = request <- requests do
+      assert %{"data" => %{^root => payload}} = read.(browser, request)
+      assert is_map(payload)
+
+      for denied <- [build_conn(), api] do
+        response = read.(denied, request)
+        assert is_nil(get_in(response, ["data", root]))
+        assert response["errors"] != nil or response["data"] == %{root => nil}
+      end
+    end
+
+    assert {1, nil} =
+             Repo.update_all(
+               from(m in "private_community_members",
+                 prefix: "cms",
+                 where: m.community_id == ^site.id and m.user_id == ^member.id
+               ),
+               set: [closed_boundary: 2, closed_operation_ref: Ecto.UUID.bingenerate()]
+             )
+
+    for {root, _, _} = request <- requests do
+      response = read.(browser, request)
+      assert is_nil(get_in(response, ["data", root]))
+      assert response["errors"] != nil or response["data"] == %{root => nil}
+    end
+  end
+
   test "MCP Docs reads only published navigation in the granted community",
        ~m(community owner)a do
     alias CMS.Model.{CommunityTag, CommunityTagGroup, DocCoverCard, DocsTreeNode}
@@ -1717,13 +1804,21 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     {_, doc, _, _} = mock_article(:doc, community, owner)
     {:ok, peer} = mock_community(owner)
+    {:ok, peer} = CMS.Docs.Collections.ensure_default(peer)
     binding = DocsPublicReadFixture.publish_peer(doc, peer)
 
-    group = Repo.get_by!(DocsTreeNode, community_id: peer.id, stage: :public, type: :group)
+    group =
+      Repo.get_by!(DocsTreeNode,
+        community_id: peer.id,
+        collection_id: peer.docs_collection_id,
+        stage: :public,
+        type: :group
+      )
 
     Repo.insert!(
       DocCoverCard.changeset(%DocCoverCard{}, %{
         community_id: peer.id,
+        collection_id: peer.docs_collection_id,
         group_node_id: group.id,
         index: 0,
         appearance: %{"private_fixture" => true}
@@ -1763,6 +1858,13 @@ defmodule GroupherServerWeb.CredentialsTest do
       )
 
     for {operation, field, variables, expected} <- [
+          {"docsCollections", "docsCollections", %{},
+           %{
+             "defaultCollectionId" => peer.docs_collection_id,
+             "collections" => [
+               %{"id" => peer.docs_collection_id, "slug" => "docs", "title" => "Docs"}
+             ]
+           }},
           {"communityTagGroups", "communityTagGroups", %{thread: "DOC"},
            [
              %{
@@ -1789,14 +1891,13 @@ defmodule GroupherServerWeb.CredentialsTest do
              )
     end
 
-    for {name, root} <- [{"docPublicTree", "docPublicTree"}, {"docCover", "docCover"}] do
-      request = %{
-        query: public_document(root, %{community: peer.slug}, selection(root)),
-        variables: %{community: peer.slug}
-      }
+    variables = %{community: peer.slug, collectionId: peer.docs_collection_id}
+
+    for root <- ["docPublicTree", "docCover"] do
+      request = %{query: public_document(root, variables, selection(root)), variables: variables}
 
       assert %{"data" => %{^root => payload}} =
-               measure_graphql_sql(name, fn -> mcp_request(token, request) end)
+               measure_graphql_sql(root, fn -> mcp_request(token, request) end)
                |> json_response(200)
 
       path = "/#{peer.slug}/doc/#{binding.inner_id}"
@@ -1980,11 +2081,11 @@ defmodule GroupherServerWeb.CredentialsTest do
     assert mcp_request(mcp, request) |> json_response(403)
   end
 
-  test "43 个正式查询使用生成工具默认选集，API 与手动 MCP 返回一致", ~m(community owner)a do
+  test "44 个正式查询使用生成工具默认选集，API 与手动 MCP 返回一致", ~m(community owner)a do
     catalog = Path.expand("../../../../packages/contracts/mcp/tools.contract.json", __DIR__)
     tools = catalog |> File.read!() |> Jason.decode!() |> Map.fetch!("tools")
     reads = Enum.filter(tools, &(&1["effect"] == "read"))
-    assert length(reads) == 43
+    assert length(reads) == 44
 
     permissions = Map.new(Enum.flat_map(reads, & &1["requiredActions"]), &{&1, true})
 
@@ -2009,6 +2110,7 @@ defmodule GroupherServerWeb.CredentialsTest do
         {to_string(thread), article}
       end
 
+    {:ok, site} = CMS.Docs.Collections.default(community)
     post = articles["post"]
     {:ok, tag} = db_insert(:community_tag, %{community: community, thread: :post})
 
@@ -2068,6 +2170,7 @@ defmodule GroupherServerWeb.CredentialsTest do
         end
 
       params = %{
+        "collectionId" => site.docs_collection_id,
         "community" => community.slug,
         "slug" => if(name == "community", do: community.slug, else: tag.slug),
         "thread" => "POST",
@@ -3489,6 +3592,8 @@ defmodule GroupherServerWeb.CredentialsTest do
   defp selection("community"), do: "slug title threads"
   defp selection("communityTagGroups"), do: "title tags { slug title }"
   defp selection("communityTagStats"), do: "contentsCount todayContentsCount"
+
+  defp selection("docsCollections"), do: "defaultCollectionId collections { id slug title }"
 
   defp selection("docPublicTree") do
     "tabs { id groups { id parentNodeId pages { parentNodeId href } } }"

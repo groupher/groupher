@@ -209,7 +209,9 @@ defmodule GroupherServer.CMS.Articles.MutationLock do
   end
 
   defp acquire_admission(ids, _entries, :exclusive) do
-    Enum.each(ids, &AdvisoryLock.acquire!(article_key(&1), :exclusive))
+    ids
+    |> Enum.map(&article_key/1)
+    |> AdvisoryLock.acquire_batch!(:exclusive)
   end
 
   defp acquire_admission(ids, entries, mode) do
@@ -219,11 +221,21 @@ defmodule GroupherServer.CMS.Articles.MutationLock do
     acquire_shared_articles(ids, pairs, binding_mode)
   end
 
-  defp acquire_shared_articles(ids, pairs, binding_mode) do
+  defp acquire_shared_articles(ids, pairs, :shared) do
+    pairs
+    |> Enum.map(fn {id, community_id} ->
+      {"article_binding:#{id}:#{community_id}", article_key(id)}
+    end)
+    |> AdvisoryLock.acquire_shared_scoped_batch!()
+
+    ids |> Enum.map(&article_key/1) |> AdvisoryLock.acquire_batch!(:shared)
+  end
+
+  defp acquire_shared_articles(ids, pairs, :exclusive) do
     Enum.each(pairs, fn {id, community_id} ->
       AdvisoryLock.acquire_scoped!(
         "article_binding:#{id}:#{community_id}",
-        binding_mode,
+        :exclusive,
         article_key(id)
       )
     end)

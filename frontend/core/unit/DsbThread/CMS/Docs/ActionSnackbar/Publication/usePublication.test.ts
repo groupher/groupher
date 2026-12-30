@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import usePublication from './usePublication'
 const mocks = vi.hoisted(() => ({ request: vi.fn(), execute: vi.fn() }))
+vi.mock('../../Editor/collection', () => ({ default: () => 'collection-a' }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.request }))
 vi.mock('~/query/mutation/optimistic/execute', () => ({ executeCommand: mocks.execute }))
 vi.mock('./schema', () => ({
@@ -19,6 +20,7 @@ vi.mock('./schema', () => ({
   configure: 'configure',
 }))
 const versions = {
+  collection_id: 'collection-a',
   public_release_id: 1,
   queue_revision: 3,
   public_presentation_revision: 4,
@@ -83,6 +85,7 @@ describe('publication view consistency', () => {
     await act(() => view.result.current.mutate('approve', { queueRevision: 3 }))
     expect(mocks.execute.mock.calls[0][0].variables).toEqual({
       community: 'home',
+      collectionId: 'collection-a',
       queueRevision: 3,
     })
   })

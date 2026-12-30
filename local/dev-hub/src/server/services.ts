@@ -224,6 +224,7 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
         'https://api.groupher.com/content-publisher': 'phoenix:content-publisher-api',
         'https://api.groupher.com/press': 'phoenix:press-api',
         'https://import.groupher.com/internal': 'import:internal-api',
+        'https://import.groupher.com/internal/import/dispatch': 'worker:import-api',
       },
       serviceAuth: {
         allowedAudiences: ['phoenix:auth-api'],
@@ -513,8 +514,11 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
         DB_PASSWORD: 'postgres',
         DB_POOL_SIZE: '10',
         MCP_PRODUCER_HEALTH_ENDPOINT: 'http://127.0.0.1:8795/_internal/monitor/producer-health',
+        IMPORT_APP_ENDPOINT: LOCAL_SERVICE_ENDPOINTS.import,
+        EVENT_HUB_LIVE_SCOPES: 'doc_import',
         ASSETS_HUB_BATCH_ENDPOINT: LOCAL_SERVICE_ENDPOINTS.assetsHubRead,
         ASSETS_HUB_DELETE_ENDPOINT: LOCAL_SERVICE_ENDPOINTS.assetsHubRead,
+        ASSETS_HUB_DOCS_ENDPOINT: LOCAL_SERVICE_ENDPOINTS.assetsHub,
         ASSETS_PUBLIC_ENDPOINT: 'https://assets.groupher.localhost',
         SERVICE_AUTH_ISSUER: LOCAL_SERVICE_AUTH_ISSUER,
         SERVICE_AUTH_JWKS_URL: `${LOCAL_SERVICE_ENDPOINTS.auth}/.well-known/jwks.json`,
@@ -523,14 +527,19 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
       secrets: {
         PHX_JWT_SECRET: 'phoenix:jwt-secret',
         ASSETS_HUB_CAPABILITY_SECRET: 'assets-hub:capability-secret',
+        IMPORT_COMPLETION_SECRET: 'import:completion-secret',
       },
       serviceAuth: {
-        allowedAudiences: ['assets-hub:internal-api', 'mcp:monitor-health'],
+        allowedAudiences: ['assets-hub:internal-api', 'mcp:monitor-health', 'worker:import-api'],
         allowedScopes: [
           'mcp:health:read',
+          'import:dispatch',
           'assets:generated-batch:claim',
           'assets:generated-batch:cleanup',
           'assets:object:delete',
+          'assets:docs:put',
+          'assets:docs:get',
+          'assets:docs:delete',
         ],
         clientId: 'phoenix-development',
         clientRef: 'client_local_phoenix',
@@ -570,7 +579,10 @@ export const SERVICE_DEFINITIONS: TServiceDefinition[] = [
         IMPORT_SERVICE_AUTH_AUDIENCE: 'import:internal-api',
         SERVICE_AUTH_PHOENIX_RESOURCE: 'https://api.groupher.com/import',
       },
-      secrets: { IMPORT_PREVIEW_SECRET: 'import:preview-secret' },
+      secrets: {
+        IMPORT_PREVIEW_SECRET: 'import:preview-secret',
+        IMPORT_COMPLETION_SECRET: 'import:completion-secret',
+      },
       serviceAuth: {
         allowedAudiences: ['phoenix:import-api'],
         allowedScopes: ['import:write'],

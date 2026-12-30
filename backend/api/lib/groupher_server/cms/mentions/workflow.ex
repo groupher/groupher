@@ -7,6 +7,8 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
   """
 
   alias GroupherServer.{CMS, Repo}
+  alias CMS.Articles.BindingInstances
+  alias CMS.Model.ArticleBinding
   alias CMS.Mentions.{Effects, Persist, Projection, Query}
 
   def capture_article_in_transaction(public, snapshot, binding, operation_ref) do
@@ -17,6 +19,83 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
     with {:ok, scope} <- Query.active_scope(binding),
          {:ok, selection} <- Projection.article(public, snapshot, scope, operation_ref) do
       capture_in_transaction(selection, mode)
+    end
+  end
+
+  def capture_articles_in_transaction([], _, _) do
+    if Repo.in_transaction?() do
+      {:ok, :captured}
+    else
+      {:error, :mention_capture_requires_transaction}
+    end
+  end
+
+  def capture_articles_in_transaction(entries, operation_ref, actor_id) do
+    with true <- Repo.in_transaction?(),
+         true <-
+           Enum.all?(entries, fn
+             {_, _, %ArticleBinding{thread: :doc}, type} -> type in [:publication, :edit]
+             _ -> false
+           end),
+         bindings = Enum.map(entries, &elem(&1, 2)),
+         true <- length(Enum.uniq_by(bindings, & &1.article_id)) == length(bindings),
+         {:ok, instances} <- BindingInstances.resolve_active_scopes_in_transaction(bindings),
+         {:ok, selections} <- project_docs(entries, instances, operation_ref),
+         {:ok, sources, prior} <- Query.lock_docs(selections),
+         {:ok, changes} <- prepare_docs(selections, sources, prior, actor_id),
+         {:ok, results} <- Persist.sync_many(changes) do
+      Enum.reduce_while(results, {:ok, :captured}, fn {selection, source, current, result, mode},
+                                                      acc ->
+        case effects(selection, source, current, result, mode) do
+          {:ok, _} -> {:cont, acc}
+          error -> {:halt, error}
+        end
+      end)
+    else
+      false -> {:error, :invalid_mention_selection}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp project_docs(entries, instances, operation_ref) do
+    by_binding = Map.new(instances, &{&1.physical_binding_id, &1.id})
+
+    Enum.reduce_while(entries, {:ok, []}, fn {public, snapshot, binding, type}, {:ok, acc} ->
+      scope = %{binding: binding, instance_id: by_binding[binding.id]}
+
+      case Projection.article(public, snapshot, scope, operation_ref) do
+        {:ok, selection} -> {:cont, {:ok, [{selection, type} | acc]}}
+        error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, rows} -> {:ok, Enum.reverse(rows)}
+      error -> error
+    end
+  end
+
+  defp prepare_docs(selections, sources, prior, actor) do
+    Enum.reduce_while(selections, {:ok, []}, fn {selection, type}, {:ok, acc} ->
+      {_, id, scope, _} = selection.selection_key
+      source = sources[id]
+
+      current =
+        Enum.filter(Map.get(prior, id, []), fn row ->
+          is_nil(row.source_binding_ref) or row.source_binding_ref == scope.instance_id
+        end)
+
+      mode = {type, actor}
+
+      with {:ok, _} <- verify_selection(selection, source),
+           {:ok, targets} <- Query.targets(selection, source, mode) do
+        {:cont, {:ok, [{selection, source, current, targets, mode} | acc]}}
+      else
+        error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, rows} -> {:ok, Enum.reverse(rows)}
+      error -> error
     end
   end
 
@@ -42,7 +121,18 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
          {:ok, current} <- Query.current(key),
          {:ok, targets} <- Query.targets(selection, source, mode),
          {:ok, result} <- Persist.sync(selection, current, targets),
-         {:ok, _} <-
+         {:ok, response} <- effects(selection, source, current, result, mode) do
+      {:ok, response}
+    else
+      false -> {:error, :mention_capture_requires_transaction}
+      {:error, _} = error -> error
+    end
+  end
+
+  def capture_in_transaction(_, _), do: {:error, :invalid_mention_selection}
+
+  defp effects(selection, source, current, result, mode) do
+    with {:ok, _} <-
            CMS.Mentions.SubscriptionSource.capture(
              selection,
              source,
@@ -56,12 +146,9 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
          {:ok, notice} <- notification(selection, source, current, result, mode) do
       {:ok, Map.put(result, :notice, notice)}
     else
-      false -> {:error, :mention_capture_requires_transaction}
       {:error, _} = error -> error
     end
   end
-
-  def capture_in_transaction(_, _), do: {:error, :invalid_mention_selection}
 
   defp notification(selection, source, prior, result, {:publication, actor}) do
     CMS.Articles.EditMention.capture(selection, source, prior, result, actor, :publication)

@@ -16,6 +16,7 @@ export type TSourceFile = {
 
 export type TSourceWorkspace = {
   files: readonly TSourceFile[]
+  readImage?: (path: string) => Promise<Uint8Array | null>
   readText: (path: string) => Promise<string>
   revision: string
 }

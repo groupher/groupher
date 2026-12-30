@@ -1,127 +1,141 @@
-import type { TImportProcess } from '../../Import/ProcessLog/spec'
-import type { PHASE } from './constant'
-
-export type TImportPhase = (typeof PHASE)[keyof typeof PHASE]
-
-export type TImportTreeLeaf = {
-  sourceId: string
-  disposition?: 'create' | 'overwrite'
-  sourcePath?: string
-  title: string
-  type: 'link' | 'page'
-}
-
-export type TImportTreeGroup = {
-  pages: TImportTreeNode[]
-  sourceId: string
-  title: string
-  type: 'group'
-}
-
-export type TImportTreeNode = TImportTreeGroup | TImportTreeLeaf
-
-export type TImportTreeTab = {
-  groups: TImportTreeGroup[]
-  sourceId: string
-  title: string
-}
-
-export type TImportSourceNode = {
-  pages?: TImportSourceNode[]
-  draft?: boolean
-  type: 'link' | 'page' | 'scope' | 'section'
-  navigationStatus?: 'unlisted'
-  sizeBytes?: number
-  sourceId: string
-}
-
-export type TDocImportSourceInfo = {
-  branch: string
-  commit: string
-  configPaths: string[]
-  contentRoot: string
-  framework: string
+export type TGitHubSource = {
+  platform: 'github'
   repo: string
-  repoUrl: string
+  branch: string
+  contentRoot: string
 }
 
-export type TDocImportCounts = {
-  assets: number
-  groups: number
-  links: number
-  pages: number
-  tabs: number
+export type TImportSource =
+  | TGitHubSource
+  | { platform: 'archive'; sourceKey: string; artifactRef: string }
+
+export type TSourceCollection = {
+  sourceCollectionKey: string
+  title: string
+  slug: string
 }
 
-export type TDocImportBadSmell = {
-  code: string
-  level: 'error' | 'warning'
-  message: string
-  path?: string
-  sourceRef?: string
+export type TImportTarget = {
+  sourceCollectionKeys: string[]
+  targetKey: string
+  existingCollectionId?: string | null
+  newCollectionSpec?: { name: string; slug: string; requestKey: string } | null
 }
 
-export type TImportIssue = {
-  code: string
-  externalRef: string
-  message: string
-  stage: 'source' | 'conversion' | 'validation'
+export const DECISIONS = [
+  'keepLocal',
+  'useSource',
+  'skip',
+  'independentCopy',
+  'share',
+  'confirmMapping',
+  'confirmMappingKeepLocal',
+  'confirmMappingUseSource',
+] as const
+
+export type TNavigationDecision = {
+  targetKey: string
+  sourceCollectionKey: string
+  nodeKey: string
+  contentKey?: never
+  action: 'keepLocal' | 'useSource'
 }
 
-export type TDocImportPreview = {
-  attemptRef?: string
-  conflicts: Array<{ sourceId: string; code: string }>
-  counts: TDocImportCounts
-  badSmells: TDocImportBadSmell[]
-  expiresAt: string
-  previewRef: string
-  sourceInfo: TDocImportSourceInfo
-  targetRevision: string
-  targetTree: { tabs: TImportTreeTab[] }
-  tree: { navigation: TImportSourceNode[] }
+export type TImportDecision =
+  | TNavigationDecision
+  | {
+      targetKey: string
+      contentKey: string
+      action: (typeof DECISIONS)[number]
+    }
+
+export type TReview = Pick<TImportJob, 'jobId' | 'planRevision' | 'expiresAt'>
+
+export type TComparison = Record<
+  'body' | 'navigation' | 'assets',
+  {
+    base: string | null
+    source: string | null
+    local: string | null
+  }
+>
+
+export type TImportOperation = {
+  comparison?: TComparison
+  retained?: { contentDecision: string | null; navigationDecision: string | null }
+  nodeType?: string
+  parentKey?: string | null
+  index?: number
+  mappingConfirmation?: boolean
+  shared?: boolean
+  orderNormalized?: boolean
+  pinSkipped?: boolean
+  targetKey: string
+  sourceCollectionKey: string
+  nodeKey: string
+  contentKey: string | null
+  operation: string
+  decision: string | null
+  contentDecision: string | null
+  navigationDecision: string | null
+}
+
+export type TImportUnit = {
+  unitId: string
+  dependencies?: {
+    fromTargetKey: string
+    toTargetKey: string
+    dependencyType: 'link' | 'content'
+    key: string
+  }[]
+  targetKeys: string[]
+}
+
+export type TImportPlan = {
+  units: TImportUnit[]
+  operations: TImportOperation[]
+  warnings?: {
+    reason?: string
+    code: string
+    path?: string
+    targetKey?: string
+    sourceCollectionKey?: string
+    nodeKey?: string
+  }[]
+  conflicts: {
+    dimension?: 'content' | 'navigation'
+    targetKey: string | null
+    contentKey: string | null
+    code: string
+    path?: string
+    sourceCollectionKey?: string
+    nodeKey?: string
+    unitId?: string
+    reference?: { sourceCollectionKey?: string; nodeKey?: string; contentKey?: string }
+    resolution?: 'skip' | 'fixSource'
+  }[]
+  decisions: TImportDecision[]
+}
+
+export type TUnitCounts = {
+  total: number
+  pending: number
+  ready: number
+  failed: number
+  skipped: number
 }
 
 export type TImportJob = {
-  id: string
-  status: 'ready' | 'applying' | 'completed' | 'failed' | string
-  progress: {
-    bodies?: {
-      failed?: number
-      pending?: number
-      ready?: number
-      skipped?: number
-      total?: number
-    }
-  }
-  process: TImportProcess
-  errorCode?: string | null
-  errorMessage?: string | null
-  sourceInfo: {
-    branch: string
-    commit?: string | null
-    configPaths: string[]
-    contentRoot?: string | null
-    framework?: string | null
-    repo: string
-    repoUrl: string
-  }
-  counts: {
-    assets: number
-    groups: number
-    links: number
-    pages: number
-    tabs: number
-  }
-  tree: { tabs: TImportTreeTab[] }
-  badSmells: Array<{ code?: string; level?: string; message?: string }>
-  firstImportedDocId?: string | null
-  failedItems: TImportIssue[]
-  skipped: TImportIssue[]
-}
-
-export type { TImportProcess } from '../../Import/ProcessLog/spec'
-
-export type TImportApplyResult = {
-  jobRef: string
+  sourceCollections: TSourceCollection[]
+  plan: TImportPlan | null
+  jobId: string
   status: string
+  planRevision: number
+  expiresAt: string
+  progress: { units?: Record<string, TUnitCounts>; bodies?: TUnitCounts }
+  targets: TImportTarget[]
+  errorCode?: string | null
+  retryable: boolean
+  retryGeneration?: string | null
+  actions: string[]
 }

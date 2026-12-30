@@ -19,6 +19,7 @@ export default function SubMenuContentLayout({ children }: TProps) {
   const s = useSalon()
   const { submenuCollapsed } = useDsbShellUi()
   const { pathname } = useLocation()
+  const importing = pathname.replace(/\/$/, '').endsWith('/doc/import')
   const isSettings = menuViewForPath(pathname) === MENU_VIEW.SETTINGS
 
   return (
@@ -26,7 +27,11 @@ export default function SubMenuContentLayout({ children }: TProps) {
       className={cn(
         s.content,
         'w-full min-w-0 transition-all duration-150 ease-out',
-        submenuCollapsed && !isSettings ? COLLAPSED_CONTENT_INLINE_INSET : CONTENT_INLINE_INSET,
+        submenuCollapsed && !isSettings
+          ? COLLAPSED_CONTENT_INLINE_INSET
+          : importing
+            ? 'md:pl-10'
+            : CONTENT_INLINE_INSET,
       )}
     >
       {children}

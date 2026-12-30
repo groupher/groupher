@@ -1,173 +1,127 @@
 defmodule GroupherServer.CMS.Import.Entry do
   @moduledoc """
-  Validates Import entry arguments before invoking the job and planning workflows.
+  校验登录用户与服务回调的输入，分离任务操作和 Worker 执行权限。
 
-      CMS facade -> argument validation -> Import job or planning workflow
+      用户命令或服务回调 -> 校验身份和参数 -> 任务、尝试或计划入口
   """
 
   alias GroupherServer.{Accounts, CMS}
   alias Accounts.Model.User
-  alias CMS.DocTree.Workflows.Import
-  alias CMS.ErrorCat
-  alias CMS.Import.{DocValidator, Jobs, ServicePrincipal, Staging}
+  alias CMS.Import.{Archives, Attempts, Jobs, Plans, ServicePrincipal, Targets}
   alias CMS.Model.Community
 
-  def preview(community, source_info, tree) do
-    with {:ok, :pass} <- community_shape(community),
-         {:ok, :pass} <- require_input(plain_map?(source_info), [:source_info]),
-         {:ok, :pass} <- require_input(plain_map?(tree), [:source_tree]) do
-      DocValidator.preview(community, source_info, tree)
+  def start(community, actor, %{command_id: command_id, source: source} = input)
+      when map_size(input) == 2 do
+    with {:ok, :pass} <- user_scope(community, actor),
+         {:ok, command_id} <- uuid(command_id),
+         {:ok, source} <- source(source) do
+      Jobs.create(community, actor, command_id, source)
     end
   end
 
-  def start(community, actor, input) do
-    with {:ok, :pass} <- actor_shape(actor),
-         {:ok, :pass} <- community_shape(community),
-         {:ok, :pass} <- start_input(input) do
-      Jobs.create(community, actor, input)
+  def start(_, _, _), do: {:error, :import_input_invalid}
+
+  def get(community, job_id, actor) do
+    with {:ok, :pass} <- user_scope(community, actor),
+         {:ok, id} <- uuid(job_id) do
+      Jobs.get(community, id, actor)
     end
   end
 
-  def get(community, job_ref, actor) do
-    with {:ok, :pass} <- actor_shape(actor),
-         {:ok, :pass} <- community_shape(community),
-         {:ok, ref} <- cast_ref(job_ref) do
-      Jobs.get(community, ref, actor)
+  def cancel(community, job_id, actor) do
+    with {:ok, :pass} <- user_scope(community, actor),
+         {:ok, id} <- uuid(job_id) do
+      Jobs.cancel(community, id, actor)
     end
   end
 
-  def stage(community, job_ref, principal, items) do
-    with {:ok, ref} <- service_ref(principal, community, job_ref),
-         {:ok, _refs} <- stage_input(items) do
-      Staging.stage(community, ref, items)
+  def retry(community, job_id, actor, command_id, generation) do
+    with {:ok, :pass} <- user_scope(community, actor),
+         {:ok, id} <- uuid(job_id),
+         {:ok, command} <- uuid(command_id),
+         true <- is_binary(generation) and Regex.match?(~r/\A[0-9a-f]{64}\z/, generation) do
+      Jobs.retry(community, id, actor, command, generation)
+    else
+      false -> {:error, :import_input_invalid}
+      {:error, _} = error -> error
     end
   end
 
-  def apply(community, job_ref, principal) do
-    with {:ok, ref} <- service_ref(principal, community, job_ref) do
-      Import.apply(community, ref)
+  def select_targets(community, job_id, actor, targets) do
+    with {:ok, :pass} <- user_scope(community, actor),
+         {:ok, id} <- uuid(job_id),
+         {:ok, targets} <- Targets.validate(targets) do
+      Jobs.select_targets(community, id, actor, targets)
     end
   end
 
-  def fail(community, job_ref, principal, code, message) do
-    with {:ok, ref} <- service_ref(principal, community, job_ref),
-         {:ok, :pass} <- require_input(utf8?(code), [:code]),
-         {:ok, :pass} <- require_input(utf8?(message), [:message]) do
-      Jobs.fail(community, ref, code, message)
+  def register_archive(principal, input) do
+    with {:ok, _} <- ServicePrincipal.authorize_import(principal) do
+      Archives.register(input)
     end
   end
 
-  def cancel(community, job_ref, principal) do
-    with {:ok, ref} <- service_ref(principal, community, job_ref) do
-      Jobs.cancel(community, ref)
+  def plan(principal, %{job_id: id, plan_revision: revision} = input)
+      when map_size(input) == 2 and is_integer(revision) and revision > 0 do
+    with {:ok, principal} <- ServicePrincipal.authorize_import(principal),
+         {:ok, id} <- uuid(id) do
+      Plans.read(principal, id, revision)
     end
   end
 
-  defp service_ref(principal, community, job_ref) do
-    with {:ok, _} <- ServicePrincipal.authorize_import(principal),
-         {:ok, :pass} <- community_shape(community) do
-      cast_ref(job_ref)
+  def plan(_, _), do: {:error, :import_input_invalid}
+
+  def claim(principal, input), do: callback(principal, input, :claim)
+  def complete(principal, input), do: callback(principal, input, :complete)
+  def fail(principal, input), do: callback(principal, input, :fail)
+
+  defp callback(principal, input, operation) do
+    with {:ok, principal} <- ServicePrincipal.authorize_import(principal),
+         {:ok, key} <- Attempts.validate(input, operation) do
+      Attempts.receive_callback(principal, key, operation)
     end
   end
 
-  defp actor_shape(%User{id: id}) when is_integer(id) and id > 0, do: {:ok, :pass}
-  defp actor_shape(_), do: {:error, ErrorCat.import_actor_not_found()}
+  defp user_scope(%Community{id: c}, %User{id: a})
+       when is_integer(c) and c > 0 and is_integer(a) and a > 0 do
+    {:ok, :pass}
+  end
 
-  defp community_shape(%Community{id: id}) when is_integer(id) and id > 0, do: {:ok, :pass}
-  defp community_shape(_), do: {:error, ErrorCat.import_community_invalid()}
+  defp user_scope(_, _), do: {:error, :import_input_invalid}
 
-  defp cast_ref(uuid) when is_binary(uuid) and byte_size(uuid) == 36 do
-    case Ecto.UUID.cast(uuid) do
-      {:ok, _} = result -> result
-      :error -> invalid([:job_ref])
+  defp uuid(id) when is_binary(id) and byte_size(id) == 36 do
+    case Ecto.UUID.cast(id) do
+      {:ok, uuid} -> {:ok, uuid}
+      :error -> {:error, :import_input_invalid}
     end
   end
 
-  defp cast_ref(_), do: invalid([:job_ref])
+  defp uuid(_), do: {:error, :import_input_invalid}
 
-  defp start_input(input) when is_map(input) and not is_struct(input) do
-    with {:ok, :pass} <- require_input(bounded?(input[:preview_ref], 128), [:preview_ref]),
-         {:ok, :pass} <- require_input(bounded?(input[:dataset_ref], 128), [:dataset_ref]),
-         {:ok, :pass} <-
-           require_input(plain_map?(input[:source_info]), [:source_info]),
-         {:ok, :pass} <-
-           require_input(plain_map?(input[:target_tree]), [:target_tree]),
-         {:ok, :pass} <-
-           require_input(bounded?(input[:target_revision], 2_000_000), [:target_revision]),
-         {:ok, :pass} <-
-           require_input(input[:documents] != [] and plain_maps?(input[:documents]), [:documents]) do
-      require_input(plain_maps?(Map.get(input, :bad_smells, [])), [:bad_smells])
+  def source(%{platform: platform, repo: repo, branch: branch, content_root: root} = input)
+      when platform in ["github", :github] and map_size(input) == 4 and
+             is_binary(repo) and is_binary(branch) and is_binary(root) do
+    with true <- byte_size(repo) <= 256 and byte_size(branch) <= 255 and byte_size(root) <= 512,
+         true <- Regex.match?(~r/\A[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+\z/, repo),
+         true <- Regex.match?(~r/\A[A-Za-z0-9_\/-][A-Za-z0-9_.\/-]*\z/, branch),
+         true <- safe_path?(branch),
+         true <- root == "." or safe_path?(root) do
+      {:ok,
+       %{platform: "github", repo: String.downcase(repo), branch: branch, content_root: root}}
+    else
+      _ -> {:error, :import_input_invalid}
     end
   end
 
-  defp start_input(_), do: invalid([:input])
-
-  defp stage_input(items) when is_list(items) and length(items) in 1..4 do
-    items
-    |> Enum.with_index()
-    |> Enum.reduce_while({:ok, MapSet.new()}, fn {item, index}, {:ok, refs} ->
-      case stage_item(item, index, refs) do
-        {:ok, ref} -> {:cont, {:ok, MapSet.put(refs, ref)}}
-        {:error, _} = error -> {:halt, error}
-      end
-    end)
+  def source(%{platform: "archive", source_key: key, artifact_ref: ref} = input)
+      when map_size(input) == 3 do
+    Archives.source(key, ref)
   end
 
-  defp stage_input(_) do
-    {:error,
-     ErrorCat.import_input_invalid(%{
-       field: [:items],
-       message: "BodyBag batch must contain between 1 and 4 items"
-     })}
+  def source(_), do: {:error, :import_input_invalid}
+
+  defp safe_path?(value) do
+    String.valid?(value) and not String.contains?(value, ["\\", <<0>>]) and
+      Enum.all?(String.split(value, "/"), &(&1 not in ["", ".", ".."]))
   end
-
-  defp stage_item(item, index, refs) when is_map(item) do
-    ref = value(item, :external_ref)
-    path = [:items, index]
-
-    with {:ok, :pass} <-
-           require_input(
-             utf8?(ref) and ref != "" and not MapSet.member?(refs, ref),
-             path ++ [:external_ref]
-           ),
-         {:ok, :pass} <- stage_variant(item, path) do
-      {:ok, ref}
-    end
-  end
-
-  defp stage_item(_, index, _), do: invalid([:items, index])
-
-  defp stage_variant(item, path) do
-    case Enum.reject(
-           Enum.map([:body_bag, :skipped, :failed], &{&1, value(item, &1)}),
-           &is_nil(elem(&1, 1))
-         ) do
-      [{:body_bag, attrs}] when is_map(attrs) ->
-        {:ok, :pass}
-
-      [{:skipped, attrs}] when is_map(attrs) ->
-        require_input(utf8?(value(attrs, :code)), path ++ [:skipped, :code])
-
-      [{:failed, attrs}] when is_map(attrs) ->
-        with {:ok, :pass} <- require_input(utf8?(value(attrs, :code)), path ++ [:failed, :code]),
-             {:ok, :pass} <-
-               require_input(utf8?(value(attrs, :message)), path ++ [:failed, :message]) do
-          require_input(utf8?(value(attrs, :stage)), path ++ [:failed, :stage])
-        end
-
-      _ ->
-        invalid(path)
-    end
-  end
-
-  defp value(map, key), do: Map.get(map, Atom.to_string(key), Map.get(map, key))
-  defp plain_map?(value), do: is_map(value) and not is_struct(value)
-  defp plain_maps?([]), do: true
-  defp plain_maps?([value | rest]), do: plain_map?(value) and plain_maps?(rest)
-  defp plain_maps?(_), do: false
-  defp utf8?(value), do: is_binary(value) and String.valid?(value)
-  defp bounded?(value, max), do: utf8?(value) and String.length(value) in 1..max
-  defp require_input(true, _), do: {:ok, :pass}
-  defp require_input(false, path), do: invalid(path)
-  defp invalid(path), do: {:error, ErrorCat.import_input_invalid(%{field: path})}
 end

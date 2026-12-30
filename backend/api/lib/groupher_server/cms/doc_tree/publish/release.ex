@@ -14,7 +14,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
 
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
-  alias CMS.DocTree.Publish.{Approval, ApprovalStatus, Queue, TreeCodec, TreeOperations}
+  alias CMS.DocTree.Publish.{Affected, Approval, ApprovalStatus, Queue, TreeCodec, TreeOperations}
 
   alias CMS.Model.{
     ArticleBinding,
@@ -34,7 +34,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
 
   @doc "Records and seals one verified plan and its actual publication members."
   def record(
-        %Community{} = community,
+        %Community{docs_collection_id: collection_id} = community,
         %DocsPublishQueue{} = queue,
         revision,
         plan,
@@ -44,7 +44,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
         %User{id: user_id} = actor,
         %DateTime{} = published_at
       )
-      when is_integer(revision) and revision >= 0 and is_map(plan) and is_list(publications) and
+      when is_binary(collection_id) and is_integer(revision) and revision >= 0 and
+             is_map(plan) and is_list(publications) and
              is_list(deletions) and (is_nil(approval_id) or is_binary(approval_id)) and
              is_integer(user_id) and user_id > 0 and published_at.utc_offset == 0 and
              published_at.std_offset == 0 do
@@ -56,11 +57,13 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
          {:ok, :pass} <- validate_approval(queue, plan, publications, approval_id),
          {:ok, :pass} <- validate_members(community, queue, plan, publications, deletions),
          {:ok, tree_json} <- TreeCodec.encode(plan.target),
+         {:ok, versions} <- page_versions(community, plan.target, publications),
          {:ok, tree} <-
            %DocsReleaseTreeSnapshot{}
            |> DocsReleaseTreeSnapshot.changeset(%{
              community_id: community.id,
-             tree_json: tree_json,
+             collection_id: community.docs_collection_id,
+             tree_json: Map.put(tree_json, "page_snapshots", versions),
              created_at: published_at
            })
            |> Repo.insert(),
@@ -68,6 +71,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
            %DocsRelease{}
            |> DocsRelease.changeset(%{
              community_id: community.id,
+             collection_id: community.docs_collection_id,
              tree_snapshot_id: tree.id,
              queue_revision: revision,
              base_release_id: queue.public_release_id,
@@ -91,7 +95,13 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
   def record(_, _, _, _, _, _, _, _, _), do: {:error, :invalid_docs_release}
 
   @doc "Verifies that the release's captured approval matches the Queue policy, plan, and publications."
-  def validate_approval(%DocsPublishQueue{approval_required: false}, _plan, _publications, nil) do
+  def validate_approval(
+        %DocsPublishQueue{approval_required: false, collection_id: id},
+        _plan,
+        _publications,
+        nil
+      )
+      when is_binary(id) do
     {:ok, :pass}
   end
 
@@ -105,14 +115,16 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
         publications,
         id
       )
-      when is_binary(id) do
+      when is_binary(id) and is_binary(queue.collection_id) do
     with {:ok, id} <- Ecto.UUID.cast(id),
          true <- id == queue.latest_approval_id,
          %DocsPublishApproval{sealed: true} = approval <-
            Repo.one(
              from(a in DocsPublishApproval,
                where:
-                 a.id == ^id and a.queue_id == ^queue.id and a.community_id == ^queue.community_id,
+                 a.id == ^id and a.queue_id == ^queue.id and
+                   a.community_id == ^queue.community_id and
+                   a.collection_id == ^queue.collection_id,
                lock: "FOR SHARE"
              )
            ),
@@ -178,7 +190,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
              ~w(articles base_release_id plan_format_version public_tree tree_operations),
          {:ok, :pass} <- validate_baseline(queue, payload["public_tree"]),
          {:ok, :pass} <- validate_target(payload, target),
-         {:ok, :pass} <- validate_queue_tree(queue.id, payload, target) do
+         {:ok, :pass} <- validate_queue_tree(queue, payload, target) do
       {:ok, :pass}
     else
       _ -> {:error, :invalid_docs_release_plan}
@@ -189,7 +201,10 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
 
   defp validate_baseline(%{public_release_id: nil}, []), do: {:ok, :pass}
 
-  defp validate_baseline(%{public_release_id: id, community_id: community_id}, public)
+  defp validate_baseline(
+         %{public_release_id: id, community_id: community_id, collection_id: collection_id},
+         public
+       )
        when is_integer(id) and is_list(public) do
     tree =
       Repo.one(
@@ -198,7 +213,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
           on: snapshot.id == release.tree_snapshot_id,
           where:
             release.id == ^id and release.community_id == ^community_id and
-              snapshot.community_id == ^community_id and release.sealed == true,
+              snapshot.community_id == ^community_id and
+              release.collection_id == ^collection_id and
+              snapshot.collection_id == ^collection_id and release.sealed == true,
           select: snapshot.tree_json,
           lock: "FOR SHARE"
         )
@@ -241,14 +258,14 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
   defp validate_target(_, _), do: {:error, :invalid_docs_release_plan}
 
   defp validate_queue_tree(
-         queue_id,
+         queue,
          %{"public_tree" => public, "tree_operations" => operations},
          target
        ) do
     rows =
       Repo.all(
         from(row in DocsQueueTreeChange,
-          where: row.queue_id == ^queue_id,
+          where: row.queue_id == ^queue.id and row.collection_id == ^queue.collection_id,
           order_by: row.node_id,
           lock: "FOR UPDATE"
         )
@@ -325,7 +342,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
         {:error, :docs_release_deletions_mismatch}
 
       true ->
-        validate_public_heads(community, rows, publications, delete_ids)
+        with {:ok, shared} <- Affected.published_elsewhere(community, delete_ids) do
+          validate_public_heads(community, rows, publications, delete_ids, shared)
+        end
     end
   end
 
@@ -337,7 +356,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
     MapSet.difference(before, after_ids)
   end
 
-  defp validate_public_heads(community, rows, publications, delete_ids) do
+  defp validate_public_heads(community, rows, publications, delete_ids, shared) do
     ids = Map.keys(publications) ++ delete_ids
 
     bindings =
@@ -373,7 +392,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
 
     valid? =
       MapSet.size(bindings) == length(ids) and
-        Enum.all?(delete_ids, &is_nil(heads[&1])) and
+        Enum.all?(delete_ids, &(Map.has_key?(heads, &1) == MapSet.member?(shared, &1))) and
         Enum.all?(rows, fn row ->
           item = publications[row.article_id]
           snapshot = snapshots[item.snapshot_id]
@@ -387,6 +406,37 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
         end)
 
     if valid?, do: {:ok, :pass}, else: {:error, :docs_release_public_mismatch}
+  end
+
+  # A shared Page references the public head visible at sealing time. Keep the
+  # complete tree's references independent of the command's actual write set.
+  defp page_versions(community, nodes, publications) do
+    ids = for %{type: :page, doc_id: id} <- nodes, do: id
+    selected = Map.new(publications, fn {id, item} -> {id, item.snapshot_id} end)
+    remaining = Enum.reject(ids, &Map.has_key?(selected, &1))
+
+    versions =
+      if remaining == [] do
+        selected
+      else
+        from(p in ArticlePublic,
+          join: b in ArticleBinding,
+          on: b.article_id == p.article_id and b.community_id == ^community.id,
+          join: s in ArticleSnapshot,
+          on: s.id == p.snapshot_id and s.article_id == p.article_id,
+          where: p.article_id in ^remaining and b.thread == :doc,
+          select: {p.article_id, p.snapshot_id}
+        )
+        |> Repo.all()
+        |> Map.new()
+        |> Map.merge(selected)
+      end
+
+    if map_size(versions) == length(ids) do
+      {:ok, versions}
+    else
+      {:error, :docs_release_public_mismatch}
+    end
   end
 
   defp insert_members(release_id, publications, deletions) do
@@ -406,11 +456,42 @@ defmodule GroupherServer.CMS.DocTree.Publish.Release do
         &%{release_id: release_id, article_id: &1, action: :delete, snapshot_id: nil}
       )
 
-    Enum.reduce_while(published ++ deleted, {:ok, :pass}, fn attrs, _ ->
-      case %DocsReleaseArticle{} |> DocsReleaseArticle.changeset(attrs) |> Repo.insert() do
-        {:ok, _} -> {:cont, {:ok, :pass}}
-        {:error, _reason} = error -> {:halt, error}
+    (published ++ deleted)
+    |> Enum.chunk_every(1_000)
+    |> Enum.reduce_while({:ok, :pass}, fn batch, _ ->
+      with {:ok, entries} <- validate_batch(batch),
+           {:ok, :pass} <- insert_batch(entries) do
+        {:cont, {:ok, :pass}}
+      else
+        {:error, _} = error -> {:halt, error}
       end
     end)
+  end
+
+  defp validate_batch(batch) do
+    Enum.reduce_while(batch, {:ok, []}, fn attrs, {:ok, entries} ->
+      changeset = DocsReleaseArticle.changeset(%DocsReleaseArticle{}, attrs)
+
+      case Ecto.Changeset.apply_action(changeset, :insert) do
+        {:ok, member} ->
+          entry = Map.take(member, [:release_id, :article_id, :action, :snapshot_id])
+          {:cont, {:ok, [entry | entries]}}
+
+        {:error, _} = error ->
+          {:halt, error}
+      end
+    end)
+  end
+
+  defp insert_batch(entries) do
+    {count, inserted} = Repo.insert_all(DocsReleaseArticle, entries, returning: [:article_id])
+    expected_ids = MapSet.new(entries, & &1.article_id)
+    inserted_ids = MapSet.new(inserted, & &1.article_id)
+
+    if count == length(entries) and inserted_ids == expected_ids do
+      {:ok, :pass}
+    else
+      {:error, :invalid_docs_release_members}
+    end
   end
 end

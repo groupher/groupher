@@ -140,7 +140,7 @@ defmodule GroupherServer.Test.CMS.Press do
 
   test "Doc manifest keeps the public slug in its canonical URL",
        ~m(community user)a do
-    {_, doc, _, _} = mock_article(:doc, community, user)
+    {community, doc, _, _} = mock_article(:doc, community, user)
     actor = user
 
     assert {:ok, _} =

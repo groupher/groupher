@@ -14,6 +14,7 @@ defmodule GroupherServer.CMS.DocCover do
                  v
       public docs cover renderer
 
+  All operations require a Community with an explicitly selected docs_collection_id.
   The cover has no draft layer. Every write updates the public cover
   immediately, while unpublished draft nodes are rejected before they can be
   referenced by cover rows.

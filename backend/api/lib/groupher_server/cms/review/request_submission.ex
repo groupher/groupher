@@ -14,7 +14,19 @@ defmodule GroupherServer.CMS.Review.RequestSubmission do
 
   alias GroupherServer.{AlertWall, CMS, Repo, ReviewBot}
   alias CMS.Articles.MutationLock
-  alias CMS.Model.{ArtimentReview, Comment, CommentBody, CommentLifecycle, Community}
+
+  alias CMS.Model.{
+    Article,
+    ArticleLifecycle,
+    ArticleSnapshot,
+    ArtimentReview,
+    Comment,
+    CommentBody,
+    CommentLifecycle,
+    Community
+  }
+
+  alias CMS.Review.{Media, Requests}
 
   @doc "Creates scoped requests with immutable content and complete configuration snapshots."
   @spec register_in_transaction(map(), map(), map(), :publish | :edit | :recheck | :binding) ::
@@ -162,6 +174,115 @@ defmodule GroupherServer.CMS.Review.RequestSubmission do
       end
 
     CMS.Review.Requests.insert_new_post_comment(rows)
+  end
+
+  @doc "在文档发布事务内按选版冻结审核输入，保留每篇的策略、告警动作和初始限制。"
+  def register_docs_batch_in_transaction(entries, configs, operation_ref) when is_list(entries) do
+    with true <- Repo.in_transaction?(),
+         {:ok, operation_ref} <- Ecto.UUID.cast(operation_ref),
+         {:ok, ids, scopes, lifecycles} <- doc_scopes(entries, configs, operation_ref),
+         {:ok, :pass} <- mark_docs_changed_batch_in_transaction(ids, operation_ref),
+         {:ok, requests} <- Requests.insert_docs_batch(scopes) do
+      Enum.reduce_while(requests, {:ok, :pass}, fn request, _ ->
+        target = %{lifecycle: Map.fetch!(lifecycles, request.article_id)}
+
+        case apply_initial_hold(request, target) do
+          {:ok, :pass} -> {:cont, {:ok, :pass}}
+          {:error, _} = error -> {:halt, error}
+        end
+      end)
+    else
+      false -> {:error, CMS.ErrorCat.review_transition_requires_transaction()}
+      {:error, _} = error -> error
+      _ -> {:error, CMS.ErrorCat.invalid_review_block()}
+    end
+  end
+
+  def register_docs_batch_in_transaction(_, _, _) do
+    {:error, CMS.ErrorCat.invalid_review_block()}
+  end
+
+  @doc "撤下文章时失效原审核和所属告警，保留动作历史。"
+  def mark_docs_changed_batch_in_transaction(ids, operation_ref) when is_list(ids) do
+    with {:ok, operation_ref} <- Ecto.UUID.cast(operation_ref),
+         true <- Enum.all?(ids, &(Ecto.UUID.cast(&1) == {:ok, &1})),
+         {:ok, :pass} <- Requests.mark_docs_changed_batch_in_transaction(ids) do
+      AlertWall.mark_articles_changed_batch_in_transaction(ids, operation_ref)
+    else
+      {:error, _} = error -> error
+      _ -> {:error, CMS.ErrorCat.invalid_review_block()}
+    end
+  end
+
+  def mark_docs_changed_batch_in_transaction(_, _) do
+    {:error, CMS.ErrorCat.invalid_review_block()}
+  end
+
+  defp doc_scopes([], _, _), do: {:ok, [], [], %{}}
+
+  defp doc_scopes(entries, configs, operation_ref) when is_map(configs) do
+    ids = for {%{snapshot: %ArticleSnapshot{id: id}}, _, _} <- entries, do: id
+
+    with true <- length(ids) == length(entries),
+         {:ok, images} <- Media.article_snapshot_images_batch(ids),
+         {:ok, policies} <- doc_policies(entries, configs) do
+      Enum.reduce_while(entries, {:ok, [], [], %{}}, fn entry,
+                                                        {:ok, articles, rows, lifecycles} ->
+        with {%{
+                row: %{article: %Article{id: id, thread: :doc}},
+                snapshot: %ArticleSnapshot{article_id: id} = snapshot,
+                candidate: %{body: body}
+              }, %ArticleLifecycle{article_id: id, thread: :doc, state: :published} = lifecycle,
+              trigger} <- entry,
+             false <- Map.has_key?(lifecycles, id),
+             {:ok, %{plain_text: text}} <- CMS.FrontDesk.project(body, [:plain_text]),
+             content = %{
+               title: snapshot.title || "",
+               body: text,
+               images: Map.get(images, snapshot.id, [])
+             },
+             {:ok, attrs} <-
+               target_attrs(
+                 %{type: :article, article_id: id},
+                 content,
+                 Map.fetch!(policies, trigger),
+                 operation_ref
+               ) do
+          {:cont,
+           {:ok, [id | articles], Enum.reverse(attrs, rows), Map.put(lifecycles, id, lifecycle)}}
+        else
+          {:error, _} = error -> {:halt, error}
+          _ -> {:halt, {:error, CMS.ErrorCat.invalid_review_block()}}
+        end
+      end)
+      |> case do
+        {:ok, articles, rows, lifecycles} ->
+          {:ok, Enum.reverse(articles), Enum.reverse(rows), lifecycles}
+
+        error ->
+          error
+      end
+    else
+      false -> {:error, CMS.ErrorCat.invalid_review_block()}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp doc_scopes(_, _, _), do: {:error, CMS.ErrorCat.invalid_review_block()}
+
+  defp doc_policies(entries, configs) do
+    entries
+    |> Enum.map(&elem(&1, 2))
+    |> Enum.uniq()
+    |> Enum.reduce_while({:ok, %{}}, fn trigger, {:ok, policies} ->
+      with true <- trigger in [:publish, :edit],
+           {:ok, scopes} <- review_policy_snapshots(configs, trigger, :all) do
+        {:cont, {:ok, Map.put(policies, trigger, scopes)}}
+      else
+        false -> {:halt, {:error, CMS.ErrorCat.invalid_review_block()}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
   end
 
   defp persist_requests(target, content, configs, trigger, requested_scope) do

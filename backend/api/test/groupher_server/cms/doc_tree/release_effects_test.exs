@@ -1,3 +1,8 @@
+Code.require_file(
+  "../../../../priv/repo/migrations/20261229137000_scope_doc_release_receipts.exs",
+  __DIR__
+)
+
 defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
   use GroupherServer.TestMate, async: false
 
@@ -139,6 +144,7 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
              Repo.transact_result(fn -> Subs.ResourceEvents.handle(source, nil) end)
 
     match = Repo.get_by!(Subs.Model.Match, source_event_id: scan.id, recipient_id: reader.id)
+    verify_legacy_release_receipt(operation, source, match)
     assert match.member_id == member
     invalid = %{source | payload: Map.delete(source.payload, :private_boundary)}
 
@@ -231,6 +237,228 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
 
     refute new_id == display
     assert {:ok, _} = Messaging.inbox_detail(reader.id, to_string(new_id))
+  end
+
+  defp verify_legacy_release_receipt(operation, source, match) do
+    receipt = Repo.get_by!(CommandReceipt, operation_ref: operation)
+    original = receipt.confirmation
+    legacy = update_in(original, ["data"], &Map.delete(&1, "collection_id"))
+    release = Repo.get!(DocsRelease, source.payload.release_id)
+    assert original["data"]["collection_id"] == release.collection_id
+    assert receipt.command == "doc.release_queue"
+    assert receipt.resource_type == "community"
+    query = GroupherServer.Repo.Migrations.ScopeDocReleaseReceipts.backfill_query()
+
+    set_receipt = fn confirmation ->
+      Repo.update!(Ecto.Changeset.change(receipt, confirmation: confirmation))
+    end
+
+    verify = fn ->
+      Repo.transact_result(fn -> CMS.verify_doc_subscription_in_transaction(source) end)
+    end
+
+    set_receipt.(legacy)
+    assert {:error, :doc_subscription_unverified} = verify.()
+
+    assert {:error, :resource_unverified} =
+             Repo.transact_result(fn -> GroupherServer.Subs.DocRelease.read_proofs([match]) end)
+
+    for invalid <- [
+          put_in(legacy, ["data", "release_id"], -1),
+          put_in(legacy, ["data", "community_id"], -1),
+          put_in(legacy, ["data", "collection_id"], Ecto.UUID.generate())
+        ] do
+      set_receipt.(invalid)
+      Repo.update_all(query, [])
+      assert Repo.get!(CommandReceipt, receipt.id).confirmation == invalid
+      assert {:error, :doc_subscription_unverified} = verify.()
+    end
+
+    set_receipt.(legacy)
+
+    duplicate =
+      receipt
+      |> Map.from_struct()
+      |> Map.take(CommandReceipt.__schema__(:fields))
+      |> Map.drop([:id, :operation_ref, :inserted_at, :updated_at])
+      |> Map.merge(%{command_id: Ecto.UUID.generate(), confirmation: legacy})
+
+    other = Repo.insert!(CommandReceipt.changeset(%CommandReceipt{}, duplicate))
+    Repo.update_all(query, [])
+    assert Repo.get!(CommandReceipt, receipt.id).confirmation == legacy
+    assert {:error, :doc_subscription_unverified} = verify.()
+    Repo.delete!(other)
+
+    Repo.update_all(query, [])
+    assert Repo.get!(CommandReceipt, receipt.id).confirmation == original
+    assert {:ok, :current} = verify.()
+
+    assert {:ok, proofs} =
+             Repo.transact_result(fn -> GroupherServer.Subs.DocRelease.read_proofs([match]) end)
+
+    assert proofs[match.match_ref].access == :public
+    Repo.update_all(query, [])
+    assert Repo.get!(CommandReceipt, receipt.id).confirmation == original
+  end
+
+  test "两篇同时新增同一收件人，关系、凭据与事件按文章隔离且重放不重复" do
+    doc_registry()
+    f = prepare_release(:publication)
+    publish_pending(f)
+    {_, second, _, _} = mock_article(:doc, f.community, f.actor)
+    {:ok, reader} = db_insert(:user)
+
+    body =
+      mock_body_bag(
+        Jason.encode!([
+          %{
+            type: "p",
+            id: "same-block",
+            children: [
+              %{type: "mention", key: "user:#{reader.login}", children: [%{text: reader.login}]}
+            ]
+          }
+        ])
+      )
+
+    for article <- [f.article, second] do
+      head = Repo.get!(CMS.Model.ArticlePublic, article.id)
+      enqueue_title(%{f | article: article}, head.title, %{body_bag: body})
+    end
+
+    assert {:ok, queue} = Queue.read(f.community)
+    command = Ecto.UUID.generate()
+    publish = fn -> ReleaseQueue.execute(f.community, queue.queue_revision, f.actor, command) end
+    assert {:ok, result} = publish.()
+    operation = Repo.get_by!(CommandReceipt, command_id: command).operation_ref
+
+    read = fn ->
+      for article <- [f.article, second] do
+        head = Repo.get!(CMS.Model.ArticlePublic, article.id)
+
+        mention_edge =
+          Repo.get_by!(CMS.Model.Mentions.Relation,
+            source_article_id: article.id,
+            target_user_id: reader.id
+          )
+
+        binding =
+          Repo.get_by!(CMS.Model.ArticleBinding,
+            article_id: article.id,
+            community_id: f.community.id
+          )
+
+        instance = active_instance(binding)
+
+        receipt =
+          Repo.get_by!(CMS.Model.Mentions.Receipt,
+            instance_id: mention_edge.id,
+            scope_type: :binding,
+            scope_ref: instance.id
+          )
+
+        event =
+          Repo.get_by!(EventHub.Model.Event,
+            operation_ref: operation,
+            type: "article_edit_mention_recorded",
+            suboperation_ref: mention_edge.id
+          )
+
+        assert is_nil(mention_edge.source_binding_ref)
+        assert mention_edge.snapshot_id == head.snapshot_id
+        assert receipt.scope_ref == instance.id
+        assert receipt.recipient_id == reader.id
+        assert receipt.source_ref == article.id
+        assert receipt.selection_ref == head.snapshot_id
+        assert event.payload["article_ref"] == article.id
+        assert event.payload["selection_ref"] == head.snapshot_id
+        assert event.payload["scope_ref"] == instance.id
+        assert event.payload["recipient_id"] == reader.id
+        {mention_edge, receipt, event}
+      end
+    end
+
+    facts = read.()
+    assert [{left, first_receipt, first_event}, {right, second_receipt, second_event}] = facts
+    refute left.id == right.id
+    refute first_receipt.scope_ref == second_receipt.scope_ref
+    refute first_event.id == second_event.id
+    assert {:ok, ^result} = publish.()
+    assert read.() == facts
+
+    assert length(
+             Repo.all_by(EventHub.Model.Event,
+               operation_ref: operation,
+               type: "article_edit_mention_recorded"
+             )
+           ) == 2
+  end
+
+  test "同批提及按原绑定和选版隔离，任一过期选版拒绝整批" do
+    doc_registry()
+    f = prepare_release(:publication)
+    publish_pending(f)
+    {:ok, reader} = db_insert(:user)
+
+    body =
+      mock_body_bag(
+        Jason.encode!([
+          %{
+            type: "p",
+            id: "m1",
+            children: [
+              %{type: "mention", key: "user:#{reader.login}", children: [%{text: reader.login}]}
+            ]
+          }
+        ])
+      )
+
+    first = publish_title(f, "Mention", %{body_bag: body})
+    {_, second, _, _} = mock_article(:doc, f.community, f.actor)
+    public = Repo.get!(CMS.Model.ArticlePublic, second.id)
+    first_public = Repo.get!(CMS.Model.ArticlePublic, f.article.id)
+    assert first_public.snapshot_id == first.snapshot_id
+
+    entries =
+      for {head, type} <- [{first_public, :edit}, {public, :publication}] do
+        snapshot = Repo.get!(CMS.Model.ArticleSnapshot, head.snapshot_id) |> Repo.preload(:body)
+
+        binding =
+          Repo.get_by!(CMS.Model.ArticleBinding,
+            article_id: head.article_id,
+            community_id: f.community.id
+          )
+
+        {head, snapshot, binding, type}
+      end
+
+    operation = Ecto.UUID.generate()
+
+    capture = fn items ->
+      Repo.transact_result(fn ->
+        CMS.Mentions.capture_articles_in_transaction(items, operation, f.actor.id)
+      end)
+    end
+
+    mention_edge =
+      Repo.get_by!(CMS.Model.Mentions.Relation,
+        source_article_id: f.article.id,
+        target_user_id: reader.id
+      )
+
+    assert {:ok, :captured} = capture.(entries)
+    assert Repo.get!(CMS.Model.Mentions.Relation, mention_edge.id) == mention_edge
+    assert Repo.all_by(CMS.Model.Mentions.Relation, source_article_id: second.id) == []
+
+    stale =
+      List.update_at(entries, 1, fn {head, snapshot, binding, type} ->
+        id = Ecto.UUID.generate()
+        {%{head | snapshot_id: id}, %{snapshot | id: id}, binding, type}
+      end)
+
+    assert {:error, :stale_mention_selection} = capture.(stale)
+    assert Repo.get!(CMS.Model.Mentions.Relation, mention_edge.id) == mention_edge
+    assert Repo.all_by(EventHub.Model.Event, operation_ref: operation) == []
   end
 
   test "两个真实 Doc 发布保留独立订阅来源与原选版" do
@@ -454,7 +682,9 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     existing_release_ids =
       Repo.all(
         from(release in DocsRelease,
-          where: release.community_id == ^community.id,
+          where:
+            release.community_id == ^community.id and
+              release.collection_id == ^community.docs_collection_id,
           select: release.id
         )
       )
@@ -496,7 +726,9 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
 
     assert Repo.all(
              from(release in DocsRelease,
-               where: release.community_id == ^community.id,
+               where:
+                 release.community_id == ^community.id and
+                   release.collection_id == ^community.docs_collection_id,
                select: release.id
              )
            ) == existing_release_ids
@@ -539,6 +771,7 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     node =
       Repo.get_by!(CMS.Model.DocsTreeNode,
         community_id: f.community.id,
+        collection_id: f.community.docs_collection_id,
         node_id: f.node_id,
         stage: :draft
       )
@@ -770,7 +1003,11 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
         {:ok, result} = Enum.find(results, &match?({:ok, _}, &1))
 
         assert Repo.aggregate(
-                 from(release in DocsRelease, where: release.community_id == ^f.community.id),
+                 from(release in DocsRelease,
+                   where:
+                     release.community_id == ^f.community.id and
+                       release.collection_id == ^f.community.docs_collection_id
+                 ),
                  :count
                ) == 1
 
@@ -789,7 +1026,9 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
         assert Repo.exists?(
                  from(node in CMS.Model.DocsTreeNode,
                    where:
-                     node.community_id == ^f.community.id and node.stage == :public and
+                     node.community_id == ^f.community.id and
+                       node.collection_id == ^f.community.docs_collection_id and
+                       node.stage == :public and
                        node.doc_id == ^f.article.id
                  )
                )
@@ -1174,6 +1413,7 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     end
 
     refute Repo.exists?(from(row in DocsRelease, where: row.community_id == ^f.community.id))
+
     # The domain retains the destroyed Community/blocker facts and actors; a Post
     # also survives Community destruction under its independent Article lifecycle.
     # Only this test's wakeups, intent rows and Receipt fixtures are removed.
@@ -1231,6 +1471,28 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
       assert {:ok, _} = Ecto.UUID.cast(notification.data["occurrence_ref"])
       refute notification.data["occurrence_ref"] == notification.id
 
+      assert {:ok, [replayed]} =
+               Repo.transact_result(fn ->
+                 binding =
+                   Repo.get_by!(CMS.Model.ArticleBinding,
+                     article_id: f.article.id,
+                     community_id: f.community.id
+                   )
+
+                 instance = active_instance(binding)
+                 snapshot = Repo.get!(CMS.Model.ArticleSnapshot, member.snapshot_id)
+
+                 CMS.Articles.Effects.enqueue_first_publish_notifications(
+                   f.community,
+                   [{f.article, snapshot, binding, instance}],
+                   release.published_by_id,
+                   release.published_at,
+                   operation_ref
+                 )
+               end)
+
+      assert replayed == notification
+
       assert Repo.exists?(
                from(log in Activity.Model.DocLog,
                  where:
@@ -1245,7 +1507,9 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
       refute Repo.exists?(
                from(node in CMS.Model.DocsTreeNode,
                  where:
-                   node.community_id == ^f.community.id and node.stage == :public and
+                   node.community_id == ^f.community.id and
+                     node.collection_id == ^f.community.docs_collection_id and
+                     node.stage == :public and
                      node.doc_id == ^f.article.id
                )
              )
@@ -1321,6 +1585,7 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     slug = "release-" <> Base.encode16(:crypto.strong_rand_bytes(9), case: :lower)
     {:ok, actor} = db_insert(:user, %{login: slug})
     {:ok, community} = mock_community(actor, %{slug: slug, aka: slug, title: slug})
+    {:ok, community} = CMS.Docs.Collections.ensure_default(community)
     {actor, community}
   end
 
@@ -1760,7 +2025,12 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
 
       assert {:ok, edited} = save_title(f, d, "Unpublished default title")
       publication = publish_pending(f)
-      assert Repo.get_by!(CMS.Model.DocsPostPublishConflict, article_id: f.article.id)
+
+      assert Repo.get_by!(CMS.Model.DocsPostPublishConflict,
+               article_id: f.article.id,
+               collection_id: f.community.docs_collection_id
+             )
+
       command_id = Ecto.UUID.generate()
 
       args = [
@@ -1775,7 +2045,11 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
       ]
 
       assert {:ok, result} = apply(CMS.DocTree.Commands.ResolvePostPublish, :execute, args)
-      refute Repo.get_by(CMS.Model.DocsPostPublishConflict, article_id: f.article.id)
+
+      refute Repo.get_by(CMS.Model.DocsPostPublishConflict,
+               article_id: f.article.id,
+               collection_id: f.community.docs_collection_id
+             )
 
       case @choice do
         :source ->
@@ -2142,6 +2416,16 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
     done
   end
 
+  defp active_instance(binding) do
+    Repo.one!(
+      from(i in CMS.Model.BindingInstance,
+        where:
+          i.physical_binding_id == ^binding.id and i.article_id == ^binding.article_id and
+            i.community_id == ^binding.community_id and is_nil(i.closed_at)
+      )
+    )
+  end
+
   defp release_member(f, release_id) do
     Repo.get_by!(CMS.Model.DocsReleaseArticle, release_id: release_id, article_id: f.article.id)
   end
@@ -2187,6 +2471,11 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
   end
 
   defp publish_title(f, title, attrs \\ %{}) do
+    enqueue_title(f, title, attrs)
+    publish_pending(f)
+  end
+
+  defp enqueue_title(f, title, attrs) do
     public = Repo.get!(CMS.Model.ArticlePublic, f.article.id)
 
     assert {:ok, opened} =
@@ -2216,7 +2505,5 @@ defmodule GroupherServer.Test.CMS.DocTree.ReleaseEffectsTest do
                f.actor,
                Ecto.UUID.generate()
              )
-
-    publish_pending(f)
   end
 end

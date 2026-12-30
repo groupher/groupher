@@ -43,8 +43,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Members do
     with {:ok, entries} <- normalize_entries(entries),
          {:ok, queue} <- Queue.advance(community, queue, %{queue_revision: revision}, []),
          %User{} <- Repo.get(User, user_id),
-         {:ok, :pass} <- lock_and_validate(community, queue, entries),
-         {:ok, members} <- insert_members(queue, entries, user_id),
+         {:ok, checked} <- lock_and_validate(community, queue, entries),
+         {:ok, members} <- insert_members(queue, checked, user_id),
          {:ok, queue} <-
            Queue.advance(
              community,
@@ -184,7 +184,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Members do
     conflicts =
       Repo.all(
         from(c in DocsPostPublishConflict,
-          where: c.community_id == ^community.id and c.article_id in ^ids,
+          where:
+            c.community_id == ^community.id and
+              c.collection_id == ^community.docs_collection_id and c.article_id in ^ids,
           order_by: c.article_id,
           lock: "FOR UPDATE",
           select: c.article_id
@@ -205,7 +207,16 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Members do
         {:error, :invalid_doc_binding}
 
       true ->
-        validate_content(entries, queue.id, works, snapshots)
+        with {:ok, :pass} <- validate_content(entries, queue.id, works, snapshots) do
+          revisions = Map.new(articles, &{&1.id, &1.doc_publication_revision})
+
+          checked =
+            Enum.map(entries, fn entry ->
+              Map.put(entry, :base_publication_revision, Map.fetch!(revisions, entry.article_id))
+            end)
+
+          {:ok, checked}
+        end
     end
   end
 
@@ -214,29 +225,47 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Members do
     by_copy = Map.new(works, &{&1.id, &1})
     by_snapshot = Map.new(snapshots, &{&1.id, &1})
 
-    Enum.reduce_while(entries, {:ok, :pass}, fn entry, _ ->
-      with %ArticleWorkingCopy{} = default <- defaults[entry.article_id],
-           true <- default.scope_id == entry.article_id,
-           {:ok, :pass} <- check_default_revision(default, entry.default_revision),
-           %ArticleWorkingCopy{} = copy <- by_copy[entry.working_copy_id],
-           true <-
-             copy.article_id == entry.article_id and copy.scope_type == :workspace and
-               copy.scope_id == queue_id and copy.revision == 1,
-           %ArticleSnapshot{} = snapshot <- by_snapshot[entry.source_snapshot_id],
-           true <-
-             snapshot.article_id == entry.article_id and
-               snapshot.source_working_copy_id == default.id and
-               snapshot.source_revision == entry.default_revision,
-           {:ok, base_content} <- ContentState.load(snapshot),
-           {:ok, copy_content} <- ContentState.load(copy),
-           {:ok, []} <- ContentMerge.exclusive_changes(base_content, copy_content, base_content) do
-        {:cont, {:ok, :pass}}
-      else
-        {:ok, [_ | _]} -> {:halt, {:error, :queue_copy_not_fork_of_source}}
-        {:error, _reason} = error -> {:halt, error}
-        _ -> {:halt, {:error, :invalid_queue_member_owner}}
-      end
-    end)
+    # Check the valid prefix before reporting a later owner or revision error.
+    {owners, result} =
+      Enum.reduce_while(entries, {[], {:ok, :pass}}, fn entry, {owners, _} ->
+        with %ArticleWorkingCopy{} = default <- defaults[entry.article_id],
+             true <- default.scope_id == entry.article_id,
+             {:ok, :pass} <- check_default_revision(default, entry.default_revision),
+             %ArticleWorkingCopy{} = copy <- by_copy[entry.working_copy_id],
+             true <-
+               copy.article_id == entry.article_id and copy.scope_type == :workspace and
+                 copy.scope_id == queue_id and copy.revision == 1,
+             %ArticleSnapshot{} = snapshot <- by_snapshot[entry.source_snapshot_id],
+             true <-
+               snapshot.article_id == entry.article_id and
+                 snapshot.source_working_copy_id == default.id and
+                 snapshot.source_revision == entry.default_revision do
+          {:cont, {[copy, snapshot | owners], {:ok, :pass}}}
+        else
+          {:error, _reason} = error -> {:halt, {owners, error}}
+          _ -> {:halt, {owners, {:error, :invalid_queue_member_owner}}}
+        end
+      end)
+
+    with {:ok, :pass} <- validate_forks(Enum.reverse(owners)), do: result
+  end
+
+  defp validate_forks(owners) do
+    with {:ok, states} <- ContentState.load_batch(owners),
+         true <- length(states) == length(owners) do
+      states
+      |> Enum.chunk_every(2)
+      |> Enum.reduce_while({:ok, :pass}, fn [base, copy], _ ->
+        case ContentMerge.exclusive_changes(base, copy, base) do
+          {:ok, []} -> {:cont, {:ok, :pass}}
+          {:ok, [_ | _]} -> {:halt, {:error, :queue_copy_not_fork_of_source}}
+          {:error, _reason} = error -> {:halt, error}
+        end
+      end)
+    else
+      false -> {:error, :invalid_queue_member_owner}
+      {:error, _reason} = error -> error
+    end
   end
 
   defp check_default_revision(%ArticleWorkingCopy{revision: revision}, revision), do: {:ok, :pass}
@@ -246,26 +275,68 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Members do
   end
 
   defp insert_members(queue, entries, user_id) do
-    Enum.reduce_while(entries, {:ok, []}, fn entry, {:ok, acc} ->
-      attrs =
-        entry
-        |> Map.delete(:default_revision)
-        |> Map.merge(%{queue_id: queue.id, enqueued_by_id: user_id})
+    now = DateTime.utc_now(:second)
 
-      with {:ok, member} <-
-             %DocsQueueArticle{} |> DocsQueueArticle.changeset(attrs) |> Repo.insert(),
-           {_count, _} <-
-             Repo.insert_all(DocsQueueArticleContributor, [
-               %{queue_id: queue.id, article_id: member.article_id, user_id: user_id}
-             ]) do
-        {:cont, {:ok, [member | acc]}}
+    entries
+    |> Enum.chunk_every(1_000)
+    |> Enum.reduce_while({:ok, []}, fn batch, {:ok, acc} ->
+      with {:ok, rows} <- member_rows(queue, batch, user_id, now),
+           {:ok, members} <- insert_batch(rows, user_id) do
+        {:cont, {:ok, [members | acc]}}
       else
-        {:error, _reason} = error -> {:halt, error}
+        {:error, _} = error -> {:halt, error}
       end
     end)
     |> case do
-      {:ok, members} -> {:ok, Enum.reverse(members)}
+      {:ok, batches} -> {:ok, batches |> Enum.reverse() |> List.flatten()}
       error -> error
+    end
+  end
+
+  defp member_rows(queue, entries, user_id, now) do
+    Enum.reduce_while(entries, {:ok, []}, fn entry, {:ok, rows} ->
+      attrs = Map.merge(entry, %{queue_id: queue.id, enqueued_by_id: user_id})
+      changeset = DocsQueueArticle.changeset(%DocsQueueArticle{}, attrs)
+
+      case Ecto.Changeset.apply_action(changeset, :insert) do
+        {:ok, member} ->
+          row =
+            member
+            |> Map.take(DocsQueueArticle.__schema__(:fields))
+            |> Map.merge(%{inserted_at: now, updated_at: now})
+
+          {:cont, {:ok, [row | rows]}}
+
+        {:error, _} = error ->
+          {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, rows} -> {:ok, Enum.reverse(rows)}
+      error -> error
+    end
+  end
+
+  defp insert_batch(rows, user_id) do
+    {count, inserted} = Repo.insert_all(DocsQueueArticle, rows, returning: true)
+    by_id = Map.new(inserted, &{&1.article_id, &1})
+    members = Enum.map(rows, &by_id[&1.article_id])
+
+    if count == length(rows) and
+         Enum.all?(Enum.zip(rows, members), fn {row, member} ->
+           not is_nil(member) and Map.take(member, Map.keys(row)) == row
+         end) do
+      contributors =
+        for member <- members do
+          %{queue_id: member.queue_id, article_id: member.article_id, user_id: user_id}
+        end
+
+      case Repo.insert_all(DocsQueueArticleContributor, contributors) do
+        {^count, _} -> {:ok, members}
+        _ -> {:error, :invalid_queue_members}
+      end
+    else
+      {:error, :invalid_queue_members}
     end
   end
 end

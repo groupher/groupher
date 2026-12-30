@@ -11,15 +11,17 @@ defmodule GroupherServer.CMS.DocTree.Commands.ApproveQueue do
 
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
-  alias CMS.DocTree.Commands.ApproveQueueConfirmation
+  alias CMS.DocTree.Commands.{ApproveQueueConfirmation, CollectionTarget}
   alias CMS.DocTree.Publish.{Approval, Queue, QueueRead}
   alias CMS.Model.{Community, DocsPublishApproval}
 
   @pipeline operation: :docs_approve_queue,
             confirmation: ApproveQueueConfirmation,
             target: :community,
-            params: [:revision]
-  receipt_pipeline run_receipt(community, revision, actor, command_id) do
+            params: [:collection_id, :revision]
+  receipt_pipeline run_receipt(community, collection_id, revision, actor, command_id) do
+    prepare(fn -> CollectionTarget.prepare(community, collection_id) end)
+
     gate(fn candidate ->
       with {:ok, canonical} <-
              CMS.Gate.check_in_transaction(actor, :docs_queue_approve, candidate),
@@ -30,7 +32,8 @@ defmodule GroupherServer.CMS.DocTree.Commands.ApproveQueue do
     end)
 
     change(fn canonical, operation_ref ->
-      with {:ok, queue} <- Queue.lock_or_create(canonical),
+      with {:ok, canonical} <- CollectionTarget.restore(community, canonical),
+           {:ok, queue} <- Queue.lock_or_create(canonical),
            {:ok, _} <- QueueRead.read(canonical, actor) do
         Approval.approve(canonical, queue, revision, actor, command_id, operation_ref)
       end
@@ -41,6 +44,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.ApproveQueue do
        %ApproveQueueConfirmation{
          data: %{
            "community_id" => community.id,
+           "collection_id" => collection_id,
            "approval_id" => result.approval.id,
            "queue_revision" => result.queue.queue_revision
          }
@@ -53,7 +57,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.ApproveQueue do
   @doc "Records an approval for the current Queue revision through an idempotent command receipt."
   def execute(%Community{} = community, revision, %User{} = actor, command_id)
       when is_integer(revision) and revision >= 0 and is_binary(command_id) do
-    run_receipt(community, revision, actor, command_id)
+    run_receipt(community, community.docs_collection_id, revision, actor, command_id)
   end
 
   def execute(_, _, _, _), do: {:error, :invalid_docs_approval}
@@ -65,14 +69,19 @@ defmodule GroupherServer.CMS.DocTree.Commands.ApproveQueue do
              "approval_id" => approval_id,
              "queue_revision" => revision
            }
-         },
+         } = confirmation,
          %Community{id: id} = community,
          actor
        ) do
-    with {:ok, _} <- CMS.Gate.access_check(actor, :docs_queue_approve, community),
+    with {:ok, community} <- CollectionTarget.replay(community, confirmation),
+         {:ok, _} <- CMS.Gate.access_check(actor, :docs_queue_approve, community),
          {:ok, _} <- CMS.Gate.access_check(actor, :docs_queue_preview, community),
-         %DocsPublishApproval{community_id: ^id, sealed: true} <-
-           Repo.get(DocsPublishApproval, approval_id) do
+         %DocsPublishApproval{sealed: true} <-
+           Repo.get_by(DocsPublishApproval,
+             id: approval_id,
+             community_id: id,
+             collection_id: community.docs_collection_id
+           ) do
       {:ok, %{approval_id: approval_id, queue_revision: revision}}
     else
       _ -> {:error, CMS.ErrorCat.command_result_unavailable()}

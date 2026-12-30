@@ -169,9 +169,16 @@ defmodule GroupherServer.CMS.Articles.EditMention do
       occurred_at: selection.mentioned_at
     }
 
-    with {:ok, _} <- retract(result.removed, selection.operation_ref),
-         {:ok, audience} <- MentionAudience.capture(scope.community_id, new) do
-      capture_visible(audience, new, fact, editor)
+    with {:ok, _} <- retract(result.removed, selection.operation_ref) do
+      case new do
+        [] ->
+          {:ok, :unchanged}
+
+        _ ->
+          with {:ok, audience} <- MentionAudience.capture(scope.community_id, new) do
+            capture_visible(audience, new, fact, editor)
+          end
+      end
     end
   end
 

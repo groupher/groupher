@@ -10,9 +10,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
   """
 
   import Ecto.Query
-  alias GroupherServer.{Accounts, AlertWall, CMS, Repo, ReviewBot}
+  alias GroupherServer.{Accounts, Activity, CMS, Repo, ReviewBot}
   alias Accounts.Model.User
-  alias CMS.Articles.{BindingInstances, Numbering, Publishable, WorkingCopy.Snapshotter}
+  alias CMS.Articles.{BindingInstances, Numbering, WorkingCopy.Snapshotter}
   alias CMS.Mentions
 
   alias CMS.DocTree.Publish.{
@@ -23,6 +23,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
     PublicTree,
     Queue,
     Release,
+    ReleaseResources,
     SelectPublic
   }
 
@@ -32,7 +33,6 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
     Article,
     ArticleBinding,
     ArticlePublic,
-    ArticleSnapshot,
     Community,
     DocsPublishApprovalArticle,
     DocsPublishQueue,
@@ -42,14 +42,16 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
 
   @doc "Runs the publishing core after the enclosing command has authorized all affected resources."
   def run(
-        %Community{} = community,
+        %Community{docs_collection_id: collection_id} = community,
         %DocsPublishQueue{} = queue,
         revision,
         %User{id: actor_id} = actor,
         command_id,
-        operation_ref
+        operation_ref,
+        impact_token
       )
-      when is_integer(revision) and revision >= 0 and is_integer(actor_id) and actor_id > 0 and
+      when is_binary(collection_id) and is_integer(revision) and revision >= 0 and
+             is_integer(actor_id) and actor_id > 0 and
              is_binary(operation_ref) do
     with {:ok, command_id} <- Ecto.UUID.cast(command_id),
          {:ok, operation_ref} <- Ecto.UUID.cast(operation_ref),
@@ -66,43 +68,57 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
          changes <-
            Repo.all(
              from(c in DocsQueueTreeChange,
-               where: c.queue_id == ^queue.id,
+               where: c.queue_id == ^queue.id and c.collection_id == ^collection_id,
                order_by: c.node_id,
                lock: "FOR UPDATE"
              )
            ),
          true <- ids != [] or changes != [],
          {:ok, affected} <- Affected.lock(community, ids, changes),
+         {:ok, :pass} <- CMS.Docs.Impact.verify(community, queue, actor, impact_token),
          deleted = affected.deleted,
-         {:ok, locked} <- lock_content(community, queue, ids),
+         {:ok, locked} <- lock_content(community, queue, ids, affected),
          {:ok, lifecycles} <-
            Lifecycle.lock(community, affected.article_ids -- deleted, deleted),
-         {:ok, :pass} <- authorize_docs(community, affected.article_ids, actor),
+         {:ok, :pass} <- Lifecycle.authorize_publish(community, actor, affected, lifecycles),
+         {:ok, :pass} <- check_public_revisions(locked.rows),
          {:ok, plan} <- Approval.build_plan(community, queue, locked.rows, changes),
+         changed_ids <- MapSet.new(changes, & &1.node_id),
+         changed <- Enum.filter(plan.target, &MapSet.member?(changed_ids, &1.node_id)),
+         {:ok, :pass} <-
+           CMS.DocTree.Publish.NavigationTargets.verify(community, plan.target, changed),
          {:ok, snapshots, approval_id} <-
-           select_snapshots(queue, locked.rows, actor, command_id),
+           select_snapshots(queue, locked, actor, command_id),
          approval_members <-
            Map.new(snapshots, fn {article_id, snapshot_id} ->
              {article_id, %{snapshot_id: snapshot_id}}
            end),
          {:ok, :pass} <- Release.validate_approval(queue, plan, approval_members, approval_id),
+         {:ok, resources} <- ReleaseResources.lock(locked, snapshots),
          now = DateTime.utc_now(:second),
-         {:ok, published} <-
-           select_publications(
+         {:ok, resources} <- prepare_bindings(resources, affected.bindings),
+         {:ok, pairs} <- SelectPublic.select_many(resources, actor, now),
+         {:ok, _} <- AlignDefault.align_many(community, pairs, actor),
+         {:ok, updated} <- Lifecycle.publish_many(lifecycles, ids, now),
+         {:ok, :pass} <- update_article_states(pairs, now),
+         {:ok, configs} <- review_configs(resources),
+         inputs = publication_inputs(pairs, lifecycles, updated),
+         {:ok, :pass} <- record_publications(community, inputs, actor, configs, operation_ref),
+         published = Enum.map(inputs, &publication/1),
+         {:ok, shared} <- Affected.published_elsewhere(community, deleted),
+         withdrawn = Enum.reject(deleted, &MapSet.member?(shared, &1)),
+         {:ok, :pass} <-
+           remove_publications(
              community,
-             queue,
-             revision,
-             locked.rows,
-             snapshots,
-             actor,
+             withdrawn,
              lifecycles,
              now,
-             operation_ref
+             operation_ref,
+             actor,
+             affected.bindings
            ),
-         {:ok, :pass} <-
-           remove_publications(community, deleted, lifecycles, now, operation_ref, actor),
          {:ok, _} <- PublicTree.apply(community, queue, revision, plan),
-         {:ok, _} <- capture_public_mentions(community, published, actor, operation_ref),
+         {:ok, _} <- capture_public_mentions(pairs, published, actor, operation_ref),
          {:ok, :pass} <-
            CMS.Tickets.SourceVisibility.update_docs_in_transaction(
              community,
@@ -131,7 +147,14 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
              operation_ref
            ),
          {:ok, :pass} <-
-           enqueue_release_events(community, published, deleted, recorded.release, operation_ref),
+           enqueue_release_events(
+             community,
+             inputs,
+             deleted,
+             recorded.release,
+             operation_ref,
+             affected
+           ),
          {:ok, :pass} <- enqueue_tree_change(community, changes, operation_ref),
          {:ok, consumed} <-
            Queue.consume_release(
@@ -172,44 +195,36 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
     end
   end
 
-  def run(_, _, _, _, _, _), do: {:error, :invalid_docs_publish}
+  def run(_, _, _, _, _, _, _), do: {:error, :invalid_docs_publish}
 
-  defp lock_content(_community, _queue, []), do: {:ok, %{rows: []}}
-  defp lock_content(community, queue, ids), do: Dequeue.load_locked(community, queue, ids)
+  defp lock_content(_community, _queue, [], _affected), do: {:ok, %{rows: [], documents: []}}
 
-  defp authorize_docs(community, ids, actor) do
-    Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id))
-    |> Enum.reduce_while({:ok, :pass}, fn article, _ ->
-      case CMS.Gate.Access.Check.with_authorized_article_binding(
-             actor,
-             :publish,
-             {community, article},
-             fn _canonical -> {:ok, :pass} end
-           ) do
-        {:ok, :pass} -> {:cont, {:ok, :pass}}
-        {:error, _reason} = error -> {:halt, error}
-      end
-    end)
+  defp lock_content(community, queue, ids, affected) do
+    Dequeue.load_locked(community, queue, ids, affected)
   end
 
-  defp select_snapshots(%DocsPublishQueue{approval_required: false}, rows, actor, command_id) do
-    Enum.reduce_while(rows, {:ok, %{}}, fn row, {:ok, snapshots} ->
-      with {:ok, :pass} <- Publishable.validate(row.copy),
-           {:ok, snapshot} <- Snapshotter.freeze_locked(row.article, row.copy, actor, command_id) do
-        {:cont, {:ok, Map.put(snapshots, row.article.id, snapshot.id)}}
-      else
-        {:error, _reason} = error -> {:halt, error}
-      end
-    end)
-    |> case do
-      {:ok, snapshots} -> {:ok, snapshots, nil}
-      error -> error
+  # Affected 已锁定所有文章。消费阶段会读到本次推进的新版本，只在选版前检查。
+  defp check_public_revisions(rows) do
+    if Enum.all?(
+         rows,
+         &(&1.member.base_publication_revision == &1.article.doc_publication_revision)
+       ) do
+      {:ok, :pass}
+    else
+      {:error, :public_conflict}
+    end
+  end
+
+  defp select_snapshots(%DocsPublishQueue{approval_required: false}, locked, actor, command_id) do
+    with {:ok, snapshots} <-
+           Snapshotter.freeze_locked_many(locked.rows, locked.documents, actor, command_id) do
+      {:ok, Map.new(snapshots, &{&1.article_id, &1.id}), nil}
     end
   end
 
   defp select_snapshots(
          %DocsPublishQueue{approval_required: true, latest_approval_id: id},
-         rows,
+         %{rows: rows},
          _actor,
          _command_id
        )
@@ -233,120 +248,90 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
 
   defp select_snapshots(_, _, _, _), do: {:error, :docs_approval_required}
 
-  defp select_publications(
-         community,
-         queue,
-         revision,
-         rows,
-         snapshots,
-         actor,
-         lifecycles,
-         now,
-         operation_ref
-       ) do
-    Enum.reduce_while(Enum.with_index(rows), {:ok, []}, fn {row, index}, {:ok, result} ->
-      current = Repo.get(ArticlePublic, row.article.id)
-      expected = if current, do: current.snapshot_id, else: nil
+  defp prepare_bindings([], _bindings), do: {:ok, []}
 
-      binding =
-        Repo.get_by!(ArticleBinding, article_id: row.article.id, community_id: community.id)
+  defp prepare_bindings(resources, by_id) do
+    bindings = Enum.map(resources, &Map.fetch!(by_id, &1.row.article.id))
 
-      with first_publish? <- is_nil(lifecycles[row.article.id].first_published_at),
-           {:ok, [_]} <- BindingInstances.resolve_active_scopes_in_transaction([binding]),
-           {:ok, binding} <- Numbering.assign_binding_inner_id(binding),
-           {:ok, selected} <-
-             SelectPublic.select(
-               community,
-               queue,
-               revision,
-               row.article.id,
-               row.copy.revision,
-               snapshots[row.article.id],
-               expected,
-               actor,
-               now
-             ),
-           {:ok, _} <-
-             AlignDefault.align(
-               community,
-               queue,
-               revision,
-               row.article.id,
-               row.copy.revision,
-               selected.snapshot.id,
-               actor
-             ),
-           {:ok, :pass} <- initialize_stats(row.article, first_publish?),
-           {:ok, published_lifecycle} <-
-             Lifecycle.published(lifecycles[row.article.id], first_publish?, now),
-           {:ok, _} <- update_article_state(row.article, current, selected.snapshot, now),
-           {:ok, _} <-
-             register_review(
-               row.article,
-               selected.snapshot,
-               published_lifecycle,
-               is_nil(lifecycles[row.article.id].first_published_at),
-               operation_ref
-             ),
-           {:ok, _} <-
-             GroupherServer.Activity.log(
-               %{
-                 article_id: row.article.id,
-                 thread: :doc,
-                 community_id: community.id,
-                 inner_id: binding.inner_id,
-                 title: selected.snapshot.title
-               },
-               :published,
-               actor: actor,
-               operation_ref: operation_ref,
-               operation_index: index,
-               metadata: %{snapshot_id: selected.snapshot.id}
-             ) do
-        publication = %{
-          article_id: row.article.id,
-          snapshot_id: selected.snapshot.id,
-          work_revision: row.copy.revision,
-          first_publish?: first_publish?
-        }
-
-        {:cont, {:ok, [publication | result]}}
-      else
-        {:error, _reason} = error -> {:halt, error}
-      end
-    end)
-    |> case do
-      {:ok, items} -> {:ok, Enum.reverse(items)}
-      error -> error
+    with {:ok, instances} <- BindingInstances.resolve_active_scopes_in_transaction(bindings),
+         {:ok, numbered} <- Numbering.assign_binding_inner_ids(bindings),
+         true <- length(numbered) == length(resources) and length(instances) == length(resources),
+         true <-
+           Enum.all?(Enum.zip([resources, numbered, instances]), fn {r, b, i} ->
+             b.article_id == r.row.article.id and b.id == i.physical_binding_id
+           end) do
+      {:ok,
+       Enum.map(Enum.zip([resources, numbered, instances]), fn {resource, binding, instance} ->
+         %{resource | binding: binding, instance: instance}
+       end)}
+    else
+      false -> {:error, :binding_scope_mismatch}
+      {:error, _} = error -> error
     end
   end
 
-  defp capture_public_mentions(community, publications, actor, operation) do
-    Enum.reduce_while(publications, {:ok, :captured}, fn publication, result ->
-      public = Repo.get!(ArticlePublic, publication.article_id)
+  defp publication_inputs(pairs, lifecycles, updated) do
+    Enum.map(pairs, fn {resource, public} ->
+      id = resource.row.article.id
 
-      snapshot =
-        Repo.get!(CMS.Model.ArticleSnapshot, publication.snapshot_id) |> Repo.preload(:body)
-
-      binding =
-        Repo.get_by!(ArticleBinding,
-          article_id: publication.article_id,
-          community_id: community.id
-        )
-
-      type = if publication.first_publish?, do: :publication, else: :edit
-
-      case Mentions.capture_article_in_transaction(
-             public,
-             snapshot,
-             binding,
-             operation,
-             {type, actor.id}
-           ) do
-        {:ok, _} -> {:cont, result}
-        {:error, _} = error -> {:halt, error}
-      end
+      %{
+        resource: resource,
+        public: public,
+        lifecycle: Map.fetch!(updated, id),
+        first_publish?: is_nil(Map.fetch!(lifecycles, id).first_published_at)
+      }
     end)
+  end
+
+  defp publication(%{resource: resource, first_publish?: first_publish?}) do
+    %{
+      article_id: resource.row.article.id,
+      snapshot_id: resource.snapshot.id,
+      work_revision: resource.row.copy.revision,
+      first_publish?: first_publish?
+    }
+  end
+
+  defp record_publications(community, inputs, actor, configs, operation_ref) do
+    first = for %{first_publish?: true, resource: r} <- inputs, do: r.row.article
+
+    reviews =
+      Enum.map(inputs, fn input ->
+        trigger = if input.first_publish?, do: :publish, else: :edit
+        {input.resource, input.lifecycle, trigger}
+      end)
+
+    activities =
+      Enum.with_index(inputs, fn %{resource: resource}, index ->
+        %{
+          article_id: resource.row.article.id,
+          community_id: community.id,
+          inner_id: resource.binding.inner_id,
+          title: resource.snapshot.title,
+          snapshot_id: resource.snapshot.id,
+          operation_index: index
+        }
+      end)
+
+    with {:ok, :pass} <- CMS.ArticleStats.initialize_batch(first),
+         {:ok, :pass} <-
+           CMS.Review.RequestSubmission.register_docs_batch_in_transaction(
+             reviews,
+             configs,
+             operation_ref
+           ) do
+      Activity.log_doc_publications_batch(activities, actor, operation_ref)
+    end
+  end
+
+  defp capture_public_mentions(pairs, publications, actor, operation) do
+    entries =
+      Enum.zip_with(pairs, publications, fn {resource, public}, publication ->
+        type = if publication.first_publish?, do: :publication, else: :edit
+        {public, resource.snapshot, resource.binding, type}
+      end)
+
+    Mentions.capture_articles_in_transaction(entries, operation, actor.id)
   end
 
   defp update_publication_counts(community, article_ids) do
@@ -373,73 +358,52 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
     end
   end
 
-  defp initialize_stats(article, true), do: CMS.ArticleStats.initialize(article)
-  defp initialize_stats(_article, false), do: {:ok, :pass}
-
-  defp enqueue_publication(
-         community,
-         binding,
-         snapshot,
-         first_publish?,
-         operation_ref,
-         release
-       ) do
-    if first_publish? do
-      CMS.Articles.Effects.release_published(binding, community, snapshot, release, operation_ref)
-    else
-      CMS.Articles.Effects.release_updated(binding, community, snapshot, release, operation_ref)
-    end
-  end
-
   defp enqueue_tree_change(_community, [], _operation_ref), do: {:ok, :pass}
 
   defp enqueue_tree_change(community, _changes, operation_ref) do
     CMS.DocTree.Effects.enqueue_invalidation(community, operation_ref)
   end
 
-  defp register_review(article, snapshot, lifecycle, first_publish?, operation_ref) do
-    with {:ok, configs} <- ReviewBot.configs_for_target(nil, :article),
-         {:ok, %{plain_text: text}} <-
-           CMS.FrontDesk.project(CMS.Articles.Body.document(snapshot), [:plain_text]) do
-      CMS.Review.RequestSubmission.register_in_transaction(
-        %{
-          type: :article,
-          article_id: article.id,
-          lifecycle: lifecycle,
-          operation_ref: operation_ref
-        },
-        %{
-          title: snapshot.title || "",
-          body: text,
-          images: CMS.Review.Media.article_snapshot_images(snapshot.id)
-        },
-        configs,
-        if(first_publish?, do: :publish, else: :edit)
-      )
-    end
-  end
+  defp review_configs([]), do: {:ok, []}
+  defp review_configs(_), do: ReviewBot.configs_for_target(nil, :article)
 
-  defp update_article_state(article, public, snapshot, now) do
-    attrs = if is_nil(article.active_at), do: %{active_at: now}, else: %{}
+  defp update_article_states(pairs, now) do
+    grouped =
+      Enum.group_by(pairs, fn {resource, _public} ->
+        article = resource.row.article
+        attrs = if is_nil(article.active_at), do: %{active_at: now}, else: %{}
 
-    attrs =
-      if public && public.snapshot_id != snapshot.id && not article.is_edited do
-        Map.put(attrs, :is_edited, true)
-      else
-        attrs
+        if resource.previous && resource.previous.snapshot_id != resource.snapshot.id &&
+             not article.is_edited do
+          Map.put(attrs, :is_edited, true)
+        else
+          attrs
+        end
+      end)
+
+    grouped
+    |> Map.delete(%{})
+    |> Enum.reduce_while({:ok, :pass}, fn {attrs, rows}, _ ->
+      ids = Enum.map(rows, fn {resource, _public} -> resource.row.article.id end)
+      query = from(a in Article, where: a.id in ^ids and a.thread == :doc)
+      updates = Map.put(attrs, :updated_at, now) |> Map.to_list()
+
+      case Repo.update_all(query, set: updates) do
+        {count, _} when count == length(ids) -> {:cont, {:ok, :pass}}
+        _ -> {:halt, {:error, :invalid_doc_identity}}
       end
+    end)
+  end
 
-    if map_size(attrs) == 0 do
-      {:ok, article}
-    else
-      article |> Article.changeset(attrs) |> Repo.update()
+  defp remove_publications(community, ids, lifecycles, now, operation_ref, actor, bindings) do
+    with {:ok, :pass} <- withdraw_pages(community, ids, lifecycles, now, actor, bindings) do
+      CMS.Review.RequestSubmission.mark_docs_changed_batch_in_transaction(ids, operation_ref)
     end
   end
 
-  defp remove_publications(community, ids, lifecycles, now, operation_ref, actor) do
+  defp withdraw_pages(community, ids, lifecycles, now, actor, bindings) do
     Enum.reduce_while(ids, {:ok, :pass}, fn id, _ ->
-      binding =
-        Repo.get_by(ArticleBinding, article_id: id, community_id: community.id, thread: :doc)
+      binding = bindings[id]
 
       public = Repo.one(from(p in ArticlePublic, where: p.article_id == ^id, lock: "FOR UPDATE"))
 
@@ -449,14 +413,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
                  CMS.DocTree.DefaultCopy.ensure(community, id, public.snapshot_id, actor),
                {:ok, _} <- Repo.delete(public),
                {:ok, _} <- Lifecycle.deleted(lifecycles[id], now),
-               {:ok, _} <- Mentions.remove_source_in_transaction({:article, id}),
-               {:ok, :pass} <-
-                 CMS.Review.Requests.mark_content_changed_in_transaction(%{
-                   type: :article,
-                   article_id: id
-                 }),
-               {:ok, :pass} <-
-                 AlertWall.mark_content_changed_in_transaction(:article, id, operation_ref) do
+               {:ok, _} <- Mentions.remove_source_in_transaction({:article, id}) do
             {:cont, {:ok, :pass}}
           else
             {:error, _reason} = error -> {:halt, error}
@@ -468,102 +425,31 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
     end)
   end
 
-  defp enqueue_release_events(community, published, deleted_ids, release, operation_ref) do
-    article_ids = Enum.map(published, & &1.article_id)
-    snapshot_ids = Enum.map(published, & &1.snapshot_id)
+  defp enqueue_release_events(community, inputs, deleted_ids, release, operation_ref, affected) do
+    deleted_bindings = Enum.map(deleted_ids, &Map.fetch!(affected.bindings, &1))
 
-    articles =
-      from(article in Article, where: article.id in ^article_ids)
-      |> Repo.all()
-      |> Map.new(&{&1.id, &1})
+    first =
+      for %{first_publish?: true, resource: resource} <- inputs do
+        {resource.row.article, resource.snapshot, resource.binding, resource.instance}
+      end
 
-    snapshots =
-      from(snapshot in ArticleSnapshot, where: snapshot.id in ^snapshot_ids)
-      |> Repo.all()
-      |> Map.new(&{&1.id, &1})
-
-    bindings =
-      from(binding in ArticleBinding,
-        where:
-          binding.article_id in ^(article_ids ++ deleted_ids) and
-            binding.community_id == ^community.id
-      )
-      |> Repo.all()
-      |> Map.new(&{&1.article_id, &1})
-
-    with {:ok, :pass} <-
-           Enum.reduce_while(published, {:ok, :pass}, fn item, _result ->
-             article = Map.fetch!(articles, item.article_id)
-             binding = Map.fetch!(bindings, item.article_id)
-             snapshot = Map.fetch!(snapshots, item.snapshot_id)
-
-             with {:ok, _} <-
-                    enqueue_publication(
-                      community,
-                      binding,
-                      snapshot,
-                      item.first_publish?,
-                      operation_ref,
-                      release
-                    ),
-                  {:ok, _} <-
-                    enqueue_first_publish_notification(
-                      item.first_publish?,
-                      article,
-                      community,
-                      snapshot,
-                      release.published_by_id,
-                      release.published_at,
-                      operation_ref
-                    ) do
-               {:cont, {:ok, :pass}}
-             else
-               {:error, reason} -> {:halt, {:error, reason}}
-             end
-           end) do
-      Enum.reduce_while(deleted_ids, {:ok, :pass}, fn id, _result ->
-        case bindings[id] do
-          %ArticleBinding{} = binding ->
-            case CMS.Articles.Effects.release_removed(binding, community, release, operation_ref) do
-              {:ok, _} -> {:cont, {:ok, :pass}}
-              {:error, reason} -> {:halt, {:error, reason}}
-            end
-
-          nil ->
-            {:halt, {:error, :docs_public_page_not_published}}
-        end
-      end)
+    with {:ok, _} <-
+           CMS.Articles.Effects.enqueue_docs_release(
+             community,
+             inputs,
+             deleted_bindings,
+             release,
+             operation_ref
+           ),
+         {:ok, _} <-
+           CMS.Articles.Effects.enqueue_first_publish_notifications(
+             community,
+             first,
+             release.published_by_id,
+             release.published_at,
+             operation_ref
+           ) do
+      {:ok, :pass}
     end
-  end
-
-  defp enqueue_first_publish_notification(
-         true,
-         article,
-         community,
-         snapshot,
-         actor_id,
-         occurred_at,
-         operation_ref
-       ) do
-    CMS.Articles.Effects.enqueue_first_publish_notification(
-      article,
-      community,
-      snapshot,
-      actor_id,
-      occurred_at,
-      operation_ref
-    )
-  end
-
-  defp enqueue_first_publish_notification(
-         false,
-         _article,
-         _community,
-         _snapshot,
-         _actor_id,
-         _occurred_at,
-         _operation_ref
-       ) do
-    {:ok, :unchanged}
   end
 end

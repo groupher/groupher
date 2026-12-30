@@ -8,6 +8,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.QueueAccess do
   import Ecto.Query
 
   alias GroupherServer.{CMS, Repo}
+  alias CMS.DocTree.Commands.CollectionTarget
   alias CMS.Gate.Decision
   alias CMS.Model.{Article, ArticleWorkingCopy, Community, DocsPublishQueue, DocsQueueArticle}
 
@@ -25,12 +26,12 @@ defmodule GroupherServer.CMS.DocTree.Commands.QueueAccess do
   def authorize_body_write(community, article_id, actor) do
     case site_queue_write_in_transaction(community, actor) do
       {:ok, canonical} ->
-        {:ok, canonical}
+        CollectionTarget.restore(community, canonical)
 
       {:error, %Decision{} = decision} = error ->
         if permission_denied?(decision) do
           with {:ok, :pass} <- authorize_member_edit(community, article_id, actor) do
-            {:ok, community}
+            CMS.Docs.Collections.target(community, community.docs_collection_id)
           end
         else
           error
@@ -45,14 +46,15 @@ defmodule GroupherServer.CMS.DocTree.Commands.QueueAccess do
   def authorize_body_write_after_commit(community, article_id, actor) do
     case site_queue_write_after_commit(community, actor) do
       {:ok, canonical} ->
-        with {:ok, :pass} <- authorize_after_commit(canonical, article_id, actor) do
+        with {:ok, canonical} <- CollectionTarget.restore(community, canonical),
+             {:ok, :pass} <- authorize_after_commit(canonical, article_id, actor) do
           {:ok, canonical}
         end
 
       {:error, %Decision{} = decision} = error ->
         if permission_denied?(decision) do
           with {:ok, :pass} <- authorize_member_edit_after_commit(community, article_id, actor) do
-            {:ok, community}
+            CMS.Docs.Collections.target(community, community.docs_collection_id)
           end
         else
           error
@@ -87,13 +89,17 @@ defmodule GroupherServer.CMS.DocTree.Commands.QueueAccess do
       with {:ok, article_id} <- Ecto.UUID.cast(article_id),
            %Article{thread: :doc} = article <-
              Repo.get(Article, article_id) |> Repo.preload(:author),
-           {:ok, :pass} <- authorize_body_read(community, article, actor) do
+           {:ok, :pass} <- authorize_body_read(community, article, actor),
+           {:ok, community} <-
+             CMS.Docs.Collections.target(community, community.docs_collection_id) do
         community_id = community.id
 
         member_query =
           from(member in DocsQueueArticle,
             join: queue in DocsPublishQueue,
-            on: queue.id == member.queue_id and queue.community_id == ^community_id,
+            on:
+              queue.id == member.queue_id and queue.community_id == ^community_id and
+                queue.collection_id == ^community.docs_collection_id,
             join: work in ArticleWorkingCopy,
             on:
               work.id == member.working_copy_id and work.article_id == member.article_id and
@@ -157,7 +163,13 @@ defmodule GroupherServer.CMS.DocTree.Commands.QueueAccess do
     recheck_edit(community, article_id, actor, :edit_article)
   end
 
-  defp authorize_edit(community, article_id, actor, action) do
+  defp authorize_edit(
+         %Community{docs_collection_id: collection_id} = community,
+         article_id,
+         actor,
+         action
+       )
+       when is_binary(collection_id) do
     with {:ok, id} <- Ecto.UUID.cast(article_id),
          %Article{thread: :doc} = article <- Repo.get(Article, id),
          {:ok, :pass} <- CMS.Articles.MutationLock.admit([id], [community.id], :shared) do
@@ -173,6 +185,8 @@ defmodule GroupherServer.CMS.DocTree.Commands.QueueAccess do
       _ -> {:error, :invalid_doc_identity}
     end
   end
+
+  defp authorize_edit(_, _, _, _), do: {:error, :invalid_docs_collection}
 
   defp recheck_edit(community, article_id, actor, action) do
     case Repo.transact(fn -> authorize_edit(community, article_id, actor, action) end) do

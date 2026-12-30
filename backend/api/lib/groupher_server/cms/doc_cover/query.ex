@@ -24,11 +24,12 @@ defmodule GroupherServer.CMS.DocCover.Query do
   alias CMS.Model.{
     Article,
     ArticleBinding,
+    ArticlePublic,
+    ArticlePublicBody,
     Community,
     DocCoverCard,
     DocCoverPinnedDoc,
-    ArticlePublic,
-    ArticlePublicBody,
+    DocsCollection,
     DocsTreeNode
   }
 
@@ -39,42 +40,47 @@ defmodule GroupherServer.CMS.DocCover.Query do
   @doc "Allowed cover read views."
   def view_values, do: CMS.DocCover.Const.cover_view_enum_values()
 
-  @doc "Reads Group Cards and pinned docs for one community."
+  @doc "Reads Group Cards and pinned docs for the selected Collection."
   @spec read(Community.t(), view(), User.t() | nil) :: T.domain_res(map())
   def read(%Community{} = community, view \\ CMS.DocCover.Const.cover_view(:public), actor \\ nil)
       when view in CMS.DocCover.Const.cover_view_values() do
-    with {:ok, _} <- authorize_view(community, view, actor) do
-      do_read(community, view)
+    with {:ok, _} <- authorize_view(community, view, actor),
+         {:ok, community} <- CMS.Docs.Collections.target(community, community.docs_collection_id) do
+      do_read(community, view, actor)
     end
   end
 
-  defp do_read(%Community{} = community, view) do
+  defp do_read(%Community{} = community, view, actor) do
     cards =
       DocCoverCard
       |> where([card], card.community_id == ^community.id)
+      |> where([card], card.collection_id == ^community.docs_collection_id)
       |> order_by([card], asc: card.index, asc: card.id)
-      |> preload(:group_node)
+      |> preload(group_node: ^public_nodes(community))
       |> Repo.all()
       |> Enum.filter(&match?(%{group_node: %DocsTreeNode{type: :group}}, &1))
 
     pinned_docs =
       DocCoverPinnedDoc
       |> where([pin], pin.community_id == ^community.id)
+      |> where([pin], pin.collection_id == ^community.docs_collection_id)
       |> order_by([pin], asc: pin.index, asc: pin.id)
-      |> preload(:node)
+      |> preload(node: ^public_nodes(community))
       |> Repo.all()
-      |> Enum.reject(&hidden_node?/1)
+      |> Enum.filter(&match?(%{node: %DocsTreeNode{type: :page, hidden: false}}, &1))
 
     nodes =
-      DocsTreeNode
-      |> where([node], node.community_id == ^community.id)
-      |> where([node], node.stage == CMS.Const.stage(:public))
+      public_nodes(community)
       |> order_by([node], asc: node.index, asc: node.id)
       |> Repo.all()
 
-    children_by_parent = Enum.group_by(nodes, & &1.parent_node_id)
+    children_by_parent =
+      nodes
+      |> Enum.reject(&CMS.DocTree.Query.excluded_from_navigation?/1)
+      |> Enum.group_by(& &1.parent_node_id)
+
     page_nodes = Enum.filter(nodes, &(&1.type == :page))
-    public_docs_by_doc_id = public_docs_by_doc_id(community, page_nodes, pinned_docs)
+    public_docs_by_doc_id = public_docs_by_doc_id(community, page_nodes, pinned_docs, actor)
     pinned_docs = Enum.filter(pinned_docs, &Map.has_key?(public_docs_by_doc_id, &1.node.doc_id))
     draft_nodes_by_node_id = draft_nodes_by_node_id(community, nodes)
 
@@ -120,10 +126,10 @@ defmodule GroupherServer.CMS.DocCover.Query do
      }}
   end
 
-  defp authorize_view(community, :public, _actor) do
+  defp authorize_view(community, :public, actor) do
     context = CMS.Gate.Context.Scope.Community.public()
 
-    case CMS.Gate.scope(Community, nil, :read, context) do
+    case CMS.Gate.scope(Community, actor, :read, context) do
       %Ecto.Query{} = query ->
         if Repo.exists?(where(query, [site], site.id == ^community.id)) do
           {:ok, :pass}
@@ -137,25 +143,14 @@ defmodule GroupherServer.CMS.DocCover.Query do
   end
 
   defp authorize_view(%Community{} = community, :dashboard, %User{} = actor) do
-    case CMS.Gate.access_check(actor, :manage_docs, community) do
-      {:ok, _canonical} -> {:ok, :pass}
-      {:error, decision} -> {:error, decision}
+    with {:ok, :pass} <- authorize_view(community, :public, actor),
+         {:ok, _canonical} <- CMS.Gate.access_check(actor, :manage_docs, community) do
+      {:ok, :pass}
     end
   end
 
   defp authorize_view(_community, :dashboard, _actor) do
     {:error, GroupherServer.Accounts.account_login_error()}
-  end
-
-  defp card_item(
-         _community,
-         _view,
-         _public_docs_by_doc_id,
-         _draft_nodes_by_node_id,
-         _children_by_parent,
-         %DocsTreeNode{hidden: true}
-       ) do
-    nil
   end
 
   defp card_item(
@@ -229,9 +224,6 @@ defmodule GroupherServer.CMS.DocCover.Query do
       children_by_parent
       |> Map.get(parent_node_id, [])
       |> Enum.flat_map(fn
-        %DocsTreeNode{hidden: true} ->
-          []
-
         %DocsTreeNode{type: :group} = group ->
           visible_leaves(
             community,
@@ -314,8 +306,20 @@ defmodule GroupherServer.CMS.DocCover.Query do
       index: pinned_doc.index,
       appearance: pinned_doc.appearance || %{"light" => %{}, "dark" => %{}},
       href: node.href,
-      doc: Map.fetch!(public_docs_by_doc_id, node.doc_id)
+      doc: Map.fetch!(public_docs_by_doc_id, node.doc_id) |> Map.delete(:collection_slug)
     }
+  end
+
+  # 未列出页仅能通过显式置顶进入，公开目录无法按文章编号反查其节点。
+  defp node_href(
+         %Community{slug: community},
+         :public,
+         %DocsTreeNode{type: :page, unlisted: true, node_id: node_id},
+         %{collection_slug: collection},
+         _draft_node
+       ) do
+    query = URI.encode_query([{"collection", collection}, {"node", node_id}], :rfc3986)
+    "/#{URI.encode(community, &URI.char_unreserved?/1)}/doc?" <> query
   end
 
   defp node_href(
@@ -325,9 +329,13 @@ defmodule GroupherServer.CMS.DocCover.Query do
          %{inner_id: inner_id, slug: slug},
          _draft_node
        )
-       when not is_nil(inner_id) do
-    path = "/#{community}/doc/#{inner_id}"
-    if is_binary(slug) and slug != "", do: path <> "/" <> slug, else: path
+       when is_integer(inner_id) and inner_id > 0 do
+    CMS.FrontDesk.Article.url(%{
+      community_slug: community,
+      thread: :doc,
+      inner_id: inner_id,
+      slug: slug
+    })
   end
 
   defp node_href(_community, :public, %DocsTreeNode{type: :link, href: href}, _doc, _draft)
@@ -349,22 +357,31 @@ defmodule GroupherServer.CMS.DocCover.Query do
 
   defp node_href(_community, _view, _node, _doc, _draft), do: nil
 
-  defp hidden_node?(%{node: %{hidden: true}}), do: true
-  defp hidden_node?(_item), do: false
+  defp public_nodes(community) do
+    from(node in DocsTreeNode,
+      where: node.community_id == ^community.id,
+      where: node.collection_id == ^community.docs_collection_id,
+      where: node.stage == CMS.Const.stage(:public)
+    )
+  end
 
   defp displayable_item?(%{href: href}) when is_binary(href) and href != "", do: true
   defp displayable_item?(_item), do: false
 
-  defp public_docs_by_doc_id(%Community{} = community, page_nodes, pinned_docs) do
+  defp public_docs_by_doc_id(%Community{} = community, page_nodes, pinned_docs, actor) do
     doc_ids =
       [Enum.map(page_nodes, & &1.doc_id), Enum.map(pinned_docs, & &1.node.doc_id)]
       |> Enum.concat()
       |> Enum.reject(&is_nil/1)
       |> Enum.uniq()
 
-    public_binding_ids = CMS.Articles.Pagination.public_binding_ids(:doc)
+    public_binding_ids = CMS.Articles.Pagination.public_binding_ids(:doc, actor)
 
     from(article in Article,
+      join: collection in DocsCollection,
+      on:
+        collection.id == ^community.docs_collection_id and
+          collection.community_id == ^community.id,
       join: binding in ArticleBinding,
       on: binding.article_id == article.id,
       join: public in ArticlePublic,
@@ -377,6 +394,7 @@ defmodule GroupherServer.CMS.DocCover.Query do
       select: %{
         id: article.id,
         inner_id: binding.inner_id,
+        collection_slug: collection.slug,
         slug: public.slug,
         title: public.title,
         thumbnail: body.thumbnail
@@ -391,6 +409,7 @@ defmodule GroupherServer.CMS.DocCover.Query do
 
     DocsTreeNode
     |> where([node], node.community_id == ^community.id)
+    |> where([node], node.collection_id == ^community.docs_collection_id)
     |> where([node], node.stage == CMS.Const.stage(:draft))
     |> where([node], node.node_id in ^node_ids)
     |> Repo.all()

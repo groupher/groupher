@@ -59,10 +59,12 @@ defmodule GroupherServer.CMS.DocCover.Persist do
       #=> {:ok, %{id: card_id}}
   """
   @spec add_card(Community.t(), T.id()) :: T.domain_res(map())
+  def add_card(%Community{docs_collection_id: nil}, _value) do
+    {:error, :invalid_docs_site}
+  end
+
   def add_card(%Community{} = community, draft_group_node_id) do
     with {:ok, published_group} <- resolve_published_group(community, draft_group_node_id),
-         {:ok, leaves} <- published_leaves_for_group(community, draft_group_node_id),
-         {:ok, _} <- ensure_has_leaves(leaves),
          {:ok, replacement_index} <- replace_descendant_cards(community, published_group),
          {:ok, cover_card} <- CoverSync.ensure_cover_card(community, published_group),
          {:ok, _} <- place_cover_card(community, cover_card, replacement_index) do
@@ -79,16 +81,31 @@ defmodule GroupherServer.CMS.DocCover.Persist do
       #=> {:ok, %{id: card_id}}
   """
   @spec remove_card(Community.t(), T.id()) :: T.domain_res(map())
+  def remove_card(%Community{docs_collection_id: nil}, _value) do
+    {:error, :invalid_docs_site}
+  end
+
   def remove_card(%Community{} = community, draft_group_node_id) do
     with {:ok, published_source} <- resolve_published_group(community, draft_group_node_id),
          {:ok, cover_card} <-
            ORM.find_by(DocCoverCard,
              community_id: community.id,
+             collection_id: community.docs_collection_id,
              group_node_id: published_source.id
            ),
          {:ok, _deleted} <- ORM.delete(cover_card) do
       {:ok, card_result(cover_card, published_source)}
     end
+  end
+
+  defp find_cover(schema, community, filters) do
+    ORM.find_by(
+      schema,
+      [
+        community_id: community.id,
+        collection_id: community.docs_collection_id
+      ] ++ filters
+    )
   end
 
   defp card_result(%DocCoverCard{} = card, published_group, index \\ nil) do
@@ -111,9 +128,13 @@ defmodule GroupherServer.CMS.DocCover.Persist do
   """
   @spec set_item_hidden(Community.t(), T.id(), boolean()) ::
           T.domain_res(DocCoverItem.t())
+  def set_item_hidden(%Community{docs_collection_id: nil}, _value, _extra) do
+    {:error, :invalid_docs_site}
+  end
+
   def set_item_hidden(%Community{} = community, cover_item_id, hidden)
       when is_boolean(hidden) do
-    with {:ok, item} <- ORM.find_by(DocCoverItem, id: cover_item_id, community_id: community.id) do
+    with {:ok, item} <- find_cover(DocCoverItem, community, id: cover_item_id) do
       ORM.update(item, %{hidden: hidden})
     end
   end
@@ -128,13 +149,17 @@ defmodule GroupherServer.CMS.DocCover.Persist do
   """
   @spec update_card_appearance(Community.t(), T.id(), map()) ::
           T.domain_res(DocCoverCard.t())
+  def update_card_appearance(%Community{docs_collection_id: nil}, _value, _extra) do
+    {:error, :invalid_docs_site}
+  end
+
   def update_card_appearance(
         %Community{} = community,
         cover_card_id,
         appearance
       )
       when is_map(appearance) do
-    with {:ok, group} <- ORM.find_by(DocCoverCard, id: cover_card_id, community_id: community.id) do
+    with {:ok, group} <- find_cover(DocCoverCard, community, id: cover_card_id) do
       ORM.update(group, %{appearance: appearance})
     end
   end
@@ -149,13 +174,17 @@ defmodule GroupherServer.CMS.DocCover.Persist do
   """
   @spec update_item_appearance(Community.t(), T.id(), map()) ::
           T.domain_res(DocCoverItem.t())
+  def update_item_appearance(%Community{docs_collection_id: nil}, _value, _extra) do
+    {:error, :invalid_docs_site}
+  end
+
   def update_item_appearance(
         %Community{} = community,
         cover_item_id,
         appearance
       )
       when is_map(appearance) do
-    with {:ok, item} <- ORM.find_by(DocCoverItem, id: cover_item_id, community_id: community.id) do
+    with {:ok, item} <- find_cover(DocCoverItem, community, id: cover_item_id) do
       ORM.update(item, %{appearance: appearance})
     end
   end
@@ -169,6 +198,10 @@ defmodule GroupherServer.CMS.DocCover.Persist do
       #=> {:ok, %{done: true}}
   """
   @spec reorder_cards(Community.t(), list(T.id())) :: T.domain_res(map())
+  def reorder_cards(%Community{docs_collection_id: nil}, _value) do
+    {:error, :invalid_docs_site}
+  end
+
   def reorder_cards(%Community{} = community, ids) when is_list(ids) do
     with {:ok, _} <- validate_unique_ids(ids, "Doc cover card order contains duplicate cards."),
          groups_by_id <- cover_cards_by_id(community, ids),
@@ -187,10 +220,14 @@ defmodule GroupherServer.CMS.DocCover.Persist do
       #=> {:ok, %{done: true}}
   """
   @spec reorder_items(Community.t(), T.id(), list(T.id())) :: T.domain_res(map())
+  def reorder_items(%Community{docs_collection_id: nil}, _value, _extra) do
+    {:error, :invalid_docs_site}
+  end
+
   def reorder_items(%Community{} = community, cover_card_id, ids)
       when is_list(ids) do
     with {:ok, cover_card} <-
-           ORM.find_by(DocCoverCard, id: cover_card_id, community_id: community.id),
+           find_cover(DocCoverCard, community, id: cover_card_id),
          {:ok, _} <- validate_unique_ids(ids, "Doc cover item order contains duplicate items."),
          items_by_id <- cover_items_by_id(community, cover_card, ids),
          {:ok, items} <- ordered_cover_items(items_by_id, community, cover_card, ids),
@@ -208,9 +245,13 @@ defmodule GroupherServer.CMS.DocCover.Persist do
       #=> {:ok, %DocCoverPinnedDoc{}}
   """
   @spec pin_doc(Community.t(), T.id()) :: T.domain_res(DocCoverPinnedDoc.t())
+  def pin_doc(%Community{docs_collection_id: nil}, _value) do
+    {:error, :invalid_docs_site}
+  end
+
   def pin_doc(%Community{} = community, draft_node_id) do
     with {:ok, page} <- resolve_published_page(community, draft_node_id) do
-      case ORM.find_by(DocCoverPinnedDoc, community_id: community.id, node_id: page.id) do
+      case find_cover(DocCoverPinnedDoc, community, node_id: page.id) do
         {:ok, pinned_doc} ->
           {:ok, pinned_doc}
 
@@ -225,6 +266,7 @@ defmodule GroupherServer.CMS.DocCover.Persist do
       {:ok, _} ->
         ORM.create(DocCoverPinnedDoc, %{
           community_id: community.id,
+          collection_id: community.docs_collection_id,
           node_id: page.id,
           index: next_pinned_index(community),
           appearance: %{"light" => %{}, "dark" => %{}}
@@ -244,10 +286,14 @@ defmodule GroupherServer.CMS.DocCover.Persist do
       #=> {:ok, %DocCoverPinnedDoc{}}
   """
   @spec unpin_doc(Community.t(), T.id()) :: T.domain_res(DocCoverPinnedDoc.t())
+  def unpin_doc(%Community{docs_collection_id: nil}, _value) do
+    {:error, :invalid_docs_site}
+  end
+
   def unpin_doc(%Community{} = community, draft_node_id) do
     with {:ok, page} <- resolve_published_page(community, draft_node_id),
          {:ok, pinned_doc} <-
-           ORM.find_by(DocCoverPinnedDoc, community_id: community.id, node_id: page.id) do
+           find_cover(DocCoverPinnedDoc, community, node_id: page.id) do
       ORM.delete(pinned_doc)
     end
   end
@@ -261,21 +307,37 @@ defmodule GroupherServer.CMS.DocCover.Persist do
       #=> {:ok, :pass}
   """
   @spec reorder_pinned_docs(Community.t(), list(T.id())) :: T.domain_res(map())
+  def reorder_pinned_docs(%Community{docs_collection_id: nil}, _value) do
+    {:error, :invalid_docs_site}
+  end
+
   def reorder_pinned_docs(%Community{} = community, node_ids)
       when is_list(node_ids) do
+    nodes =
+      from(n in DocsTreeNode,
+        where: n.community_id == ^community.id,
+        where: n.collection_id == ^community.docs_collection_id,
+        where: n.stage == CMS.Const.stage(:public)
+      )
+
     pinned_docs =
       DocCoverPinnedDoc
       |> where([p], p.community_id == ^community.id)
+      |> where([p], p.collection_id == ^community.docs_collection_id)
       |> lock("FOR UPDATE")
-      |> preload(:node)
+      |> preload(node: ^nodes)
       |> Repo.all()
 
-    current_ids = Enum.map(pinned_docs, & &1.node.node_id)
+    current_ids = for %{node: %DocsTreeNode{} = node} <- pinned_docs, do: node.node_id
 
-    with {:ok, _} <- validate_complete_node_set(node_ids, current_ids) do
+    with true <- length(current_ids) == length(pinned_docs),
+         {:ok, _} <- validate_complete_node_set(node_ids, current_ids) do
       pinned_by_node_id = Map.new(pinned_docs, &{&1.node.node_id, &1})
       ordered = Enum.map(node_ids, &Map.fetch!(pinned_by_node_id, to_string(&1)))
       reindex_pinned_docs(community, ordered)
+    else
+      false -> {:error, :invalid_docs_site}
+      error -> error
     end
   end
 
@@ -296,6 +358,10 @@ defmodule GroupherServer.CMS.DocCover.Persist do
   """
   @spec update_pinned_doc_appearance(Community.t(), T.id(), map()) ::
           T.domain_res(DocCoverPinnedDoc.t())
+  def update_pinned_doc_appearance(%Community{docs_collection_id: nil}, _value, _extra) do
+    {:error, :invalid_docs_site}
+  end
+
   def update_pinned_doc_appearance(
         %Community{} = community,
         draft_node_id,
@@ -304,7 +370,7 @@ defmodule GroupherServer.CMS.DocCover.Persist do
       when is_map(appearance) do
     with {:ok, page} <- resolve_published_page(community, draft_node_id),
          {:ok, pinned_doc} <-
-           ORM.find_by(DocCoverPinnedDoc, community_id: community.id, node_id: page.id),
+           find_cover(DocCoverPinnedDoc, community, node_id: page.id),
          {:ok, appearance} <- normalize_appearance(appearance) do
       ORM.update(pinned_doc, %{appearance: appearance})
     end
@@ -386,6 +452,7 @@ defmodule GroupherServer.CMS.DocCover.Persist do
   defp resolve_published_node(%Community{} = community, draft_node_id) do
     case Repo.get_by(DocsTreeNode,
            community_id: community.id,
+           collection_id: community.docs_collection_id,
            stage: :public,
            node_id: to_string(draft_node_id)
          ) do
@@ -396,41 +463,6 @@ defmodule GroupherServer.CMS.DocCover.Persist do
 
   defp expect_type(%DocsTreeNode{type: type}, type, _message), do: {:ok, :pass}
   defp expect_type(_node, _type, message), do: {:error, ErrorCat.custom(message)}
-
-  defp published_leaves_for_group(%Community{} = community, draft_group_node_id) do
-    draft_nodes =
-      DocsTreeNode
-      |> where([n], n.community_id == ^community.id)
-      |> where([n], n.stage == CMS.Const.stage(:public))
-      |> order_by([n], asc: n.index, asc: n.id)
-      |> Repo.all()
-
-    children_by_parent = Enum.group_by(draft_nodes, & &1.parent_node_id)
-
-    draft_node_ids =
-      children_by_parent
-      |> descendant_nodes(to_string(draft_group_node_id), MapSet.new())
-      |> Enum.filter(&(&1.type in [:page, :link]))
-      |> Enum.map(& &1.node_id)
-
-    leaves_by_node_id =
-      DocsTreeNode
-      |> where([n], n.community_id == ^community.id)
-      |> where([n], n.stage == CMS.Const.stage(:public))
-      |> where([n], n.type in [:page, :link])
-      |> where([n], n.node_id in ^draft_node_ids)
-      |> Repo.all()
-      |> Map.new(&{&1.node_id, &1})
-
-    leaves =
-      Enum.flat_map(draft_node_ids, fn node_id ->
-        leaves_by_node_id
-        |> Map.get(node_id)
-        |> List.wrap()
-      end)
-
-    {:ok, leaves}
-  end
 
   defp descendant_nodes(children_by_parent, parent_node_id, seen) do
     if MapSet.member?(seen, parent_node_id) do
@@ -447,99 +479,68 @@ defmodule GroupherServer.CMS.DocCover.Persist do
   end
 
   defp replace_descendant_cards(%Community{} = community, %DocsTreeNode{} = group_node) do
-    # Recursive ancestor/descendant traversal is intentionally kept as a
-    # parameterized CTE; it has no direct Ecto tree-query equivalent.
-    result =
-      Repo.query!(
-        """
-        WITH RECURSIVE
-        ancestors(node_id, parent_node_id) AS (
-          SELECT node.node_id, node.parent_node_id
-          FROM cms.doc_tree_nodes AS node
-          WHERE node.community_id = $1
-            AND node.stage = $2
-            AND node.node_id = $3
+    nodes =
+      DocsTreeNode
+      |> where([n], n.community_id == ^community.id)
+      |> where([n], n.collection_id == ^community.docs_collection_id)
+      |> where([n], n.stage == CMS.Const.stage(:public))
+      |> Repo.all()
 
-          UNION
+    children = Enum.group_by(nodes, & &1.parent_node_id)
+    descendants = descendant_nodes(children, group_node.node_id, MapSet.new())
+    leaves = Enum.filter(descendants, &(&1.type in [:page, :link]))
 
-          SELECT parent.node_id, parent.parent_node_id
-          FROM cms.doc_tree_nodes AS parent
-          JOIN ancestors AS child ON parent.node_id = child.parent_node_id
-          WHERE parent.community_id = $1
-            AND parent.stage = $2
-        ),
-        descendants(node_id) AS (
-          SELECT node.node_id
-          FROM cms.doc_tree_nodes AS node
-          WHERE node.community_id = $1
-            AND node.stage = $2
-            AND node.node_id = $3
+    with {:ok, _} <- ensure_has_leaves(leaves) do
+      parents = Map.new(nodes, &{&1.node_id, &1})
+      ancestors = ancestor_ids(parents, group_node.parent_node_id, MapSet.new())
+      descendant_ids = Enum.map(descendants, & &1.id)
+      related_ids = MapSet.to_list(ancestors) ++ descendant_ids
 
-          UNION
+      cards =
+        DocCoverCard
+        |> where([card], card.community_id == ^community.id)
+        |> where([card], card.collection_id == ^community.docs_collection_id)
+        |> where([card], card.group_node_id in ^related_ids)
+        |> Repo.all()
 
-          SELECT child.node_id
-          FROM cms.doc_tree_nodes AS child
-          JOIN descendants AS parent ON child.parent_node_id = parent.node_id
-          WHERE child.community_id = $1
-            AND child.stage = $2
-        ),
-        related_nodes AS (
-          SELECT node_id, 'ancestor' AS binding
-          FROM ancestors
-          WHERE node_id != $3
-
-          UNION ALL
-
-          SELECT node_id, 'descendant' AS binding
-          FROM descendants
-          WHERE node_id != $3
-        )
-        SELECT card.id, card."index", related.binding
-        FROM related_nodes AS related
-        JOIN cms.doc_tree_nodes AS node
-          ON node.community_id = $1
-         AND node.stage = $2
-         AND node.node_id = related.node_id
-        JOIN cms.doc_cover_cards AS card
-          ON card.community_id = $1
-         AND card.group_node_id = node.id
-        ORDER BY card."index", card.id
-        """,
-        [
-          community.id,
-          Atom.to_string(CMS.Const.stage(:public)),
-          group_node.node_id
-        ]
-      )
-
-    if Enum.any?(result.rows, fn [_id, _index, binding] -> binding == "ancestor" end) do
-      {:error, ErrorCat.custom("This Group is already represented by an ancestor Cover Card.")}
-    else
-      descendants = for [id, index, "descendant"] <- result.rows, do: {id, index}
-
-      replacement_index =
-        descendants
-        |> Enum.map(&elem(&1, 1))
-        |> Enum.min(fn -> nil end)
-
-      descendant_ids = Enum.map(descendants, &elem(&1, 0))
-
-      case descendant_ids do
-        [] ->
-          {:ok, replacement_index}
-
-        ids ->
-          {count, _} =
-            DocCoverCard
-            |> where([card], card.community_id == ^community.id and card.id in ^ids)
-            |> Repo.delete_all()
-
-          if count == length(ids) do
-            {:ok, replacement_index}
-          else
-            {:error, ErrorCat.custom("Doc Cover Cards changed during replacement.")}
-          end
+      if Enum.any?(cards, &MapSet.member?(ancestors, &1.group_node_id)) do
+        {:error, ErrorCat.custom("This Group is already represented by an ancestor Cover Card.")}
+      else
+        delete_descendant_cards(community, cards)
       end
+    end
+  end
+
+  defp ancestor_ids(nodes, node_id, seen) do
+    case Map.get(nodes, node_id) do
+      nil ->
+        seen
+
+      node ->
+        if MapSet.member?(seen, node.id) do
+          seen
+        else
+          ancestor_ids(nodes, node.parent_node_id, MapSet.put(seen, node.id))
+        end
+    end
+  end
+
+  defp delete_descendant_cards(_community, []), do: {:ok, nil}
+
+  defp delete_descendant_cards(community, cards) do
+    ids = Enum.map(cards, & &1.id)
+
+    {count, _} =
+      DocCoverCard
+      |> where([card], card.community_id == ^community.id)
+      |> where([card], card.collection_id == ^community.docs_collection_id)
+      |> where([card], card.id in ^ids)
+      |> Repo.delete_all()
+
+    if count == length(ids) do
+      {:ok, Enum.min_by(cards, & &1.index).index}
+    else
+      {:error, ErrorCat.custom("Doc Cover Cards changed during replacement.")}
     end
   end
 
@@ -555,6 +556,7 @@ defmodule GroupherServer.CMS.DocCover.Persist do
     cards =
       DocCoverCard
       |> where([card], card.community_id == ^community.id)
+      |> where([card], card.collection_id == ^community.docs_collection_id)
       |> order_by([card], asc: card.index, asc: card.id)
       |> Repo.all()
       |> Enum.reject(&(&1.id == cover_card.id))
@@ -567,6 +569,7 @@ defmodule GroupherServer.CMS.DocCover.Persist do
   defp cover_cards_by_id(%Community{} = community, ids) do
     DocCoverCard
     |> where([g], g.community_id == ^community.id)
+    |> where([g], g.collection_id == ^community.docs_collection_id)
     |> where([g], g.id in ^ids)
     |> lock("FOR UPDATE")
     |> Repo.all()
@@ -587,13 +590,14 @@ defmodule GroupherServer.CMS.DocCover.Persist do
   defp cover_card_by_id(groups_by_id, %Community{} = community, id) do
     case Map.fetch(groups_by_id, to_string(id)) do
       {:ok, group} -> {:ok, group}
-      :error -> ORM.find_by(DocCoverCard, id: id, community_id: community.id)
+      :error -> find_cover(DocCoverCard, community, id: id)
     end
   end
 
   defp cover_items_by_id(%Community{} = community, %DocCoverCard{} = cover_card, ids) do
     DocCoverItem
     |> where([i], i.community_id == ^community.id)
+    |> where([i], i.collection_id == ^community.docs_collection_id)
     |> where([i], i.cover_card_id == ^cover_card.id)
     |> where([i], i.id in ^ids)
     |> lock("FOR UPDATE")
@@ -626,6 +630,7 @@ defmodule GroupherServer.CMS.DocCover.Persist do
         ORM.find_by(DocCoverItem,
           id: id,
           community_id: community.id,
+          collection_id: community.docs_collection_id,
           cover_card_id: cover_card.id
         )
     end
@@ -658,6 +663,7 @@ defmodule GroupherServer.CMS.DocCover.Persist do
           join: update in values(updates, %{id: :id, index: :integer}),
           on: update.id == cover_card.id,
           where: cover_card.community_id == ^community.id,
+          where: cover_card.collection_id == ^community.docs_collection_id,
           update: [set: [index: update.index, updated_at: ^DateTime.utc_now(:second)]]
         )
 
@@ -682,6 +688,7 @@ defmodule GroupherServer.CMS.DocCover.Persist do
           join: update in values(updates, %{id: :id, index: :integer}),
           on: update.id == cover_item.id,
           where: cover_item.community_id == ^community.id,
+          where: cover_item.collection_id == ^community.docs_collection_id,
           where: cover_item.cover_card_id == ^cover_card.id,
           update: [set: [index: update.index, updated_at: ^DateTime.utc_now(:second)]]
         )
@@ -703,6 +710,7 @@ defmodule GroupherServer.CMS.DocCover.Persist do
           join: update in values(updates, %{id: :id, index: :integer}),
           on: update.id == pinned_doc.id,
           where: pinned_doc.community_id == ^community.id,
+          where: pinned_doc.collection_id == ^community.docs_collection_id,
           update: [set: [index: update.index, updated_at: ^DateTime.utc_now(:second)]]
         )
 
@@ -736,6 +744,7 @@ defmodule GroupherServer.CMS.DocCover.Persist do
   defp next_pinned_index(%Community{} = community) do
     DocCoverPinnedDoc
     |> where([i], i.community_id == ^community.id)
+    |> where([i], i.collection_id == ^community.docs_collection_id)
     |> select([i], max(i.index))
     |> Repo.one()
     |> case do

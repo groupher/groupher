@@ -17,9 +17,11 @@ defmodule GroupherServer.CMS.DocCover.Commands.DocCoverConfirmation do
       :doc_cover_reorder_cards,
       :doc_cover_reorder_pinned_docs
     ],
-    data_keys: ["command_id", "operation_result"],
+    data_keys: ["command_id", "community_id", "collection_id", "operation_result"],
     field_types: %{
       "command_id" => :string,
+      "community_id" => :integer,
+      "collection_id" => :string,
       "operation_result" => :json
     }
 

@@ -19,6 +19,7 @@ defmodule GroupherServer.CMS.Model.DocsQueueArticle do
     field(:article_id, Ecto.UUID, primary_key: true)
     field(:working_copy_id, Ecto.UUID)
     field(:source_snapshot_id, Ecto.UUID)
+    field(:base_publication_revision, :integer)
     field(:enqueued_by_id, :integer)
     timestamps(type: :utc_datetime)
   end
@@ -31,6 +32,7 @@ defmodule GroupherServer.CMS.Model.DocsQueueArticle do
       :article_id,
       :working_copy_id,
       :source_snapshot_id,
+      :base_publication_revision,
       :enqueued_by_id
     ])
     |> validate_required([

@@ -625,7 +625,7 @@ Content-Type: application/json
 创建 Preview 前的授权顺序：
 
 1. Import Worker 从当前登录会话取得用户身份，不接受浏览器自行声明 `userRef`。
-2. Import Worker 携带当前用户凭据调用 Phoenix 的 `canImportDocs(community)` query。
+2. Import Worker 携带当前用户凭据调用 Phoenix 的 `canImportDocs(community, collectionId)` query。
 3. Phoenix 解析当前用户与 Community，通过 Gate 的 `:import_docs` action 返回 `true` 或 `false`。
 4. 只有允许后，Import Worker 才生成服务端 idempotency key。若全局上限由共享 semaphore 实现，必须在启动 Workflow 前获取名额，失败时返回稳定的可重试错误。
 5. Node 调用 Workflow SDK `start(...)`，把 `previewRef` 与 Workflow run reference 绑定并立即返回 `202`；若全局上限由 Workflow 对应 Queue/consumer 承载，超过运行上限的任务保持 queued。Route Handler 不等待分析完成，queued 不等于已经占用分析执行名额，超限任务也不能提前下载 archive。
@@ -634,8 +634,8 @@ Content-Type: application/json
    credential；Phoenix 必须验证两者并继续执行社区 Passport，service token 不能替代用户权限。
 
 ```graphql
-query CanImportDocs($community: String!) {
-  canImportDocs(community: $community)
+query CanImportDocs($community: String!, $collectionId: ID!) {
+  canImportDocs(community: $community, collectionId: $collectionId)
 }
 ```
 
@@ -652,22 +652,37 @@ Node analyzer 生成 SourceTree 后，调用 Phoenix 的只读 Docs Validator qu
 ```graphql
 query PreviewDocImportTarget(
   $community: String!
+  $collectionId: ID!
+  $actorRef: String!
   $sourceInfo: ImportSourcePreviewInput!
   $tree: Json!
 ) {
-  previewDocImportTarget(community: $community, sourceInfo: $sourceInfo, tree: $tree) {
+  previewDocImportTarget(
+    community: $community
+    collectionId: $collectionId
+    actorRef: $actorRef
+    sourceInfo: $sourceInfo
+    tree: $tree
+  ) {
     targetTree
     conflicts
-    counts
+    counts {
+      tabs
+      groups
+      pages
+      links
+      assets
+    }
     targetRevision
   }
 }
 ```
 
 - 该 query 校验 SourceTree schema/version/规模，只读取当前社区 Docs 状态，不创建 Connection、Snapshot、Plan 或 Job。
+- `actorRef` 由导入服务从已验证身份传递。集合、操作者和受众事实参与版本校验，不能用服务凭据代替用户权限。共享覆盖页带有 `shared` 标记，界面提示对共用草稿的影响。应用前在文章锁内再次校验覆盖确认、文章授权和受众摘要。
 - `targetRevision` 是有长度上限的 opaque JSON 编码，包含站点 Queue 的 `tree_lock_version`、`queue_revision`，以及每个 Doc 的 lifecycle version、working-copy id/revision 和 public snapshot id。它因此同时覆盖目录导航变化和单篇 Doc 编辑；不能缩窄成单独的 `tree_lock_version` 或无关的随机 token。
 - Node 将 TargetTree、conflicts 和 targetRevision 合并进 Preview DTO；原始正文仍保存在当前 `previewRef` 的 Private Blob 前缀下。
-- Apply mutation 必须在包含整个写入过程的同一个 Phoenix `Repo` transaction 中取得 Docs 站点锁 `docs_site:<community_id>`（`DocTree.Publish.SiteLock`），然后重新读取上述完整目标状态并比较 targetRevision；不得再解析或锁定 Docs branch。
+- Apply mutation 必须在包含整个写入过程的同一个 Phoenix `Repo` transaction 中取得 Docs 集合锁 `docs_site:<community_id>:<collection_id>`（`DocTree.Publish.SiteLock`），然后重新读取上述完整目标状态并比较 targetRevision；不得再解析或锁定 Docs branch。
 - targetRevision 已变化时必须回滚并返回 `target_revision_conflict`，要求用户重新 Review。创建 Job 或 apply 不能静默重新规划并接受一套用户没有确认过的新映射。
 - targetRevision 未变化时继续持有同一把锁，直到 BodyBag/Draft 写入、Tree upsert、revision bump、ImportSourceMapping 更新和 Job completion 一起提交。不能在事务外做 `read → compare → write`，也不能只依赖所有写入方未共同参与的孤立 CAS。
 
@@ -800,7 +815,7 @@ Cloudflare R2 是类似 S3 的对象存储，不是关系型数据库，也不�
 
 ### 18.2 架构与迁移
 
-- [x] 创建 Preview 前调用 Phoenix `canImportDocs(community)`，由 Gate 检查当前用户的 `:import_docs` action；正式 Job create/start mutation 在写入事务中独立强制校验同一 Gate action，Job 查询也经 Gate 检查，后续 stage/apply 仅接受 `service:import` 的 operation-scoped continuation。
+- [x] 创建 Preview 前调用 Phoenix `canImportDocs(community, collectionId)`，由 Gate 检查当前用户的 `:import_docs` action；正式 Job create/start mutation 在写入事务中独立强制校验同一 Gate action，Job 查询也经 Gate 检查，后续 stage/apply 仅接受 `service:import` 的 operation-scoped continuation。
 - [x] Import Worker 流式下载固定 commit 的 archive，不把完整压缩包或解压结果放入进程内存。
 - [x] 用户确认前，Phoenix 不创建正式 ContentImport Job，不接收 archive、解压文件或正文集合。
 - [x] Node 只把 versioned SourceTree/sourceInfo 发送给 Phoenix；Phoenix 只读返回 TargetTree、conflicts 字段和 targetRevision。
@@ -969,7 +984,7 @@ VitePress 完整端到端作为内部开发基线；其余六类至少通过增�
 Phoenix：
 
 1. 在 `PermissionRegistry` 注册独立 `doc.import` community CMS grant，并同步 Passport 管理 UI/规则列表；community root 和 global god 保持 bypass。
-2. 增加 Doc 专用 `canImportDocs(community): Boolean!` query，通过 Gate 检查当前用户的 `:import_docs` action，不接收 user/action/thread；Job 创建事务复用同一 Gate action 作为最终授权。
+2. 增加 Doc 专用 `canImportDocs(community, collectionId): Boolean!` query，通过 Gate 检查当前用户的 `:import_docs` action，不接收 user/action/thread；Job 创建事务复用同一 Gate action 作为最终授权。
 3. 增加只读 `previewDocImportTarget` query，验证 SourceTree contract 并返回 TargetTree/conflicts/targetRevision。
 4. 正式创建 Job 的 mutation 在写事务内使用 Gate `:import_docs`（对应 `doc.import` grant），并在创建前验证 Review intent 和 targetRevision。
 

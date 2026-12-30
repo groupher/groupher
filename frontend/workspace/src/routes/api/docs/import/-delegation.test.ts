@@ -4,9 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { readPhoenixTokenCookie } from '~/app/phoenix-token'
 
 import { Route as documentRoute } from '../../artiment/import'
-import { Route as previewRoute } from './previews'
-import { Route as lifecycleRoute } from './previews/$previewRef'
-import { Route as applyRoute } from './previews/$previewRef/apply'
+import { Route as archiveRoute } from './archives'
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (configuration: unknown) => configuration,
@@ -21,10 +19,8 @@ type RouteHandlers = {
 }
 
 const routes = [
-  ['document', documentRoute],
-  ['preview', previewRoute],
-  ['lifecycle', lifecycleRoute],
-  ['apply', applyRoute],
+  ['document', documentRoute, '/api/artiment/import'],
+  ['archive', archiveRoute, '/api/docs/import/archives'],
 ] as const
 
 describe('Import routes delegate user verification to Phoenix', () => {
@@ -33,24 +29,25 @@ describe('Import routes delegate user verification to Phoenix', () => {
     vi.mocked(proxyImportRequest).mockResolvedValue(new Response(null, { status: 200 }))
   })
 
-  for (const [name, route] of routes) {
+  for (const [name, route, path] of routes) {
     for (const [method, handler] of Object.entries(
       (route as unknown as RouteHandlers).server.handlers,
     )) {
       it(`${name} ${method} forwards an opaque cookie without the Phoenix signing key`, async () => {
         vi.mocked(readPhoenixTokenCookie).mockReturnValue('opaque-user-token')
-        const request = new Request('https://ws.groupher.com/api/docs/import/previews', {
+        const request = new Request('https://ws.groupher.com' + path, {
           method,
         })
         expect((await handler({ request })).status).toBe(200)
         expect(proxyImportRequest).toHaveBeenCalledWith(request, {
+          ...(name === 'archive' && { archive: true }),
           backendToken: 'opaque-user-token',
         })
       })
 
       it(`${name} ${method} rejects a missing user cookie`, async () => {
         vi.mocked(readPhoenixTokenCookie).mockReturnValue(null)
-        const request = new Request('https://ws.groupher.com/api/docs/import/previews', {
+        const request = new Request('https://ws.groupher.com' + path, {
           method,
         })
         expect((await handler({ request })).status).toBe(401)

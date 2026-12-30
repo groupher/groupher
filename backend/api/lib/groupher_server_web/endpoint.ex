@@ -58,6 +58,7 @@ defmodule GroupherServerWeb.Endpoint do
   end
 
   plug(GroupherServerWeb.Widget.PublicEndpoint)
+  plug(GroupherServerWeb.Middleware.ImportStageBody)
 
   plug(
     Plug.Parsers,

@@ -8,16 +8,24 @@ defmodule GroupherServer.CMS.DocTree.Commands.MergeQueue do
   use GroupherServer.CommandPipeline, adapter: GroupherServer.CMS.CommandPipelineAdapter
   alias GroupherServer.{Accounts, CMS}
   alias Accounts.Model.User
-  alias CMS.DocTree.Commands.{MergeQueueConfirmation, QueueAccess}
+  alias CMS.DocTree.Commands.{CollectionTarget, MergeQueueConfirmation, QueueAccess}
   alias CMS.DocTree.Publish.Queue
   alias CMS.Model.Community
 
   @pipeline operation: :docs_merge_queue,
             confirmation: MergeQueueConfirmation,
             target: :community,
-            params: [:queue_revision, :article_id, :default_revision, :work_revision, :choices]
+            params: [
+              :collection_id,
+              :queue_revision,
+              :article_id,
+              :default_revision,
+              :work_revision,
+              :choices
+            ]
   receipt_pipeline run_receipt(
                      community,
+                     collection_id,
                      queue_revision,
                      article_id,
                      default_revision,
@@ -26,6 +34,8 @@ defmodule GroupherServer.CMS.DocTree.Commands.MergeQueue do
                      actor,
                      command_id
                    ) do
+    prepare(fn -> CollectionTarget.prepare(community, collection_id) end)
+
     gate(fn candidate -> QueueAccess.authorize_body_write(candidate, article_id, actor) end)
 
     change(fn canonical, operation_ref ->
@@ -51,6 +61,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.MergeQueue do
        %MergeQueueConfirmation{
          data: %{
            "community_id" => community.id,
+           "collection_id" => collection_id,
            "article_id" => result.working_copy.article_id,
            "queue_revision" => result.queue.queue_revision,
            "working_copy_revision" => result.working_copy.revision
@@ -77,6 +88,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.MergeQueue do
              work_revision > 0 and is_map(choices) and is_binary(command_id) do
     run_receipt(
       community,
+      community.docs_collection_id,
       queue_revision,
       article_id,
       default_revision,
@@ -97,11 +109,12 @@ defmodule GroupherServer.CMS.DocTree.Commands.MergeQueue do
              "queue_revision" => revision,
              "working_copy_revision" => work_revision
            }
-         },
+         } = confirmation,
          %Community{id: id} = community,
          actor
        ) do
-    with {:ok, _} <-
+    with {:ok, community} <- CollectionTarget.replay(community, confirmation),
+         {:ok, _} <-
            QueueAccess.authorize_body_write_after_commit(community, article_id, actor) do
       {:ok, %{queue_revision: revision, working_copy_revision: work_revision}}
     end

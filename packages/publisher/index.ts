@@ -35,7 +35,7 @@ import { sanitizeArtimentHtml } from './sanitize'
 import { createDigest, serializePlateJson } from './serialize'
 import { createArticleThumbnail } from './thumbnail'
 import type { TArtimentBodyBag } from './types'
-import { assertValidArtimentValue } from './validate'
+import { validateArtimentParts } from './validate'
 
 const assertBodySchemaVersion = (): void => {
   if (RICH_EDITOR_SCHEMA_VERSION !== CONTENT_BODY_SCHEMA_VERSION) {
@@ -46,14 +46,38 @@ const assertBodySchemaVersion = (): void => {
 /** Validates one Plate value and derives the complete canonical persistence BodyBag. */
 export const publishArtiment = async (value: unknown): Promise<TArtimentBodyBag> => {
   assertBodySchemaVersion()
-  assertValidArtimentValue(value)
-
-  const htmlPromise = serializeHtmlUnsafe(value)
+  const parts = validateArtimentParts(value)
+  const blocks = parts?.flatMap((part) => ('blocks' in part ? part.blocks : [])) ?? value
+  const hasTextBlocks = !parts || (Array.isArray(blocks) && blocks.length > 0)
+  const htmlPromise = parts
+    ? Promise.all(
+        parts.map((part) =>
+          'image' in part
+            ? `<img data-asset-public-ref="${part.image.assetPublicRef}" alt="">`
+            : serializeHtmlUnsafe(part.blocks),
+        ),
+      ).then((html) => html.join(''))
+    : serializeHtmlUnsafe(value)
   // Persist editor identity in json, but hash semantic content without transient id/_id fields.
-  const canonicalJson = JSON.stringify(canonicalizeValue(value))
-  const plainText = extractPlainText(value)
-  const toc = extractToc(value)
-  const markdown = serializeMarkdown(value)
+  const canonical = parts
+    ? parts.flatMap((part) =>
+        'image' in part
+          ? [{ type: 'img', assetPublicRef: part.image.assetPublicRef, children: [{ text: '' }] }]
+          : canonicalizeValue(part.blocks),
+      )
+    : canonicalizeValue(value)
+  const canonicalJson = parts ? serializePlateJson(canonical) : JSON.stringify(canonical)
+  const plainText = hasTextBlocks ? extractPlainText(blocks) : ''
+  const toc = hasTextBlocks ? extractToc(blocks) : []
+  const markdown = parts
+    ? parts
+        .map((part) =>
+          'image' in part
+            ? `![image](asset:${part.image.assetPublicRef})`
+            : serializeMarkdown(part.blocks),
+        )
+        .join('\n\n')
+    : serializeMarkdown(value)
   const unsafeHtml = await htmlPromise
 
   return {

@@ -19,8 +19,8 @@ import useWorkspaceMenuAccess from '~/unit/DsbThread/SideMenu/useWorkspaceMenuAc
 import useSalon, { cn } from '../salon/dashboard_layout/community_brief'
 import { workspaceApplyHref, workspaceCommunityHref } from './public-links'
 
-export default function CommunityBrief() {
-  const s = useSalon()
+export default function CommunityBrief({ compactImport = false }: { compactImport?: boolean }) {
+  const s = useSalon(compactImport)
 
   const threads = usePublicThreads()
   const { title, logo, slug } = useCommunity()

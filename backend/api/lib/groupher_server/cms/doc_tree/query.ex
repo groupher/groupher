@@ -30,25 +30,57 @@ defmodule GroupherServer.CMS.DocTree.Query do
   staged events, and publish status. Page hrefs are resolved from the
   published docs article row so drafts cannot leak into the public reader.
   """
-  @spec read_public(Community.t()) :: T.domain_res(map())
-  def read_public(%Community{} = community) do
-    with {:ok, community} <- public_community(community) do
+  @spec read_public(Community.t(), term()) :: T.domain_res(map())
+  def read_public(community, actor \\ nil)
+
+  def read_public(%Community{docs_collection_id: collection_id} = community, actor)
+      when is_binary(collection_id) do
+    with {:ok, authorized} <- public_community(community, actor),
+         {:ok, community} <- CMS.Docs.Collections.target(authorized, collection_id) do
       nodes =
         Repo.all(
           from(n in DocsTreeNode,
-            where: n.community_id == ^community.id and n.stage == :public,
+            where:
+              n.community_id == ^community.id and n.collection_id == ^community.docs_collection_id and
+                n.stage == :public,
             order_by: [asc: n.index, asc: n.id]
           )
         )
 
-      docs_by_doc_id = public_docs_by_doc_id(community, nodes)
+      docs_by_doc_id = public_docs_by_doc_id(community, nodes, actor)
 
       {:ok, %{tabs: build_public_tabs(community, nodes, docs_by_doc_id)}}
     end
   end
 
-  defp public_community(%Community{} = community) do
-    case CMS.Gate.scope(Community, nil, :read, CommunityContext.public()) do
+  def read_public(_, _), do: {:error, :invalid_docs_collection}
+
+  @doc "按显式集合和稳定节点读取已授权的公开 Page，允许未列出页直达。"
+  def read_public_node(community, node_id, actor \\ nil)
+
+  def read_public_node(%Community{docs_collection_id: collection_id} = community, node_id, actor)
+      when is_binary(collection_id) and is_binary(node_id) and byte_size(node_id) in 1..80 do
+    with {:ok, authorized} <- public_community(community, actor),
+         {:ok, site} <- CMS.Docs.Collections.target(authorized, collection_id),
+         %DocsTreeNode{} = node <-
+           Repo.get_by(DocsTreeNode,
+             community_id: site.id,
+             collection_id: collection_id,
+             stage: :public,
+             type: :page,
+             hidden: false,
+             node_id: node_id
+           ) do
+      {:ok, public_child_map(site, node, public_docs_by_doc_id(site, [node], actor))}
+    else
+      _ -> {:ok, nil}
+    end
+  end
+
+  def read_public_node(_, _, _), do: {:ok, nil}
+
+  def public_community(%Community{} = community, actor \\ nil) do
+    case CMS.Gate.scope(Community, actor, :read, CommunityContext.public()) do
       %Ecto.Query{} = query ->
         query
         |> where([candidate], candidate.id == ^community.id)
@@ -63,7 +95,7 @@ defmodule GroupherServer.CMS.DocTree.Query do
     end
   end
 
-  defp public_docs_by_doc_id(%Community{} = community, nodes) do
+  defp public_docs_by_doc_id(%Community{} = community, nodes, actor) do
     doc_ids =
       nodes
       |> Enum.map(& &1.doc_id)
@@ -71,7 +103,7 @@ defmodule GroupherServer.CMS.DocTree.Query do
       |> Enum.uniq()
 
     Article
-    |> CMS.Gate.scope(nil, :read, CMS.Gate.Context.Scope.Doc.public())
+    |> CMS.Gate.scope(actor, :read, CMS.Gate.Context.Scope.Doc.public())
     |> where(
       [article, gate_article_binding: binding],
       binding.community_id == ^community.id and article.id in ^doc_ids
@@ -94,13 +126,13 @@ defmodule GroupherServer.CMS.DocTree.Query do
 
     pins_by_tab =
       nodes
-      |> Enum.filter(&(&1.type == :pin and not hidden_node?(&1)))
+      |> Enum.filter(&(&1.type == :pin and not excluded_from_navigation?(&1)))
       |> Enum.map(fn pin -> pin |> public_node_base() |> Map.put(:href, pin.href) end)
       |> Enum.group_by(& &1.parent_node_id)
 
     nodes
     |> Enum.filter(&(&1.type == :tab))
-    |> Enum.reject(&hidden_node?/1)
+    |> Enum.reject(&excluded_from_navigation?/1)
     |> Enum.flat_map(fn tab ->
       groups =
         build_public_children(
@@ -141,7 +173,7 @@ defmodule GroupherServer.CMS.DocTree.Query do
       children_by_parent
       |> Map.get(parent_node_id, [])
       |> Enum.sort_by(&{&1.index, &1.id})
-      |> Enum.reject(&hidden_node?/1)
+      |> Enum.reject(&excluded_from_navigation?/1)
       |> Enum.flat_map(fn
         %DocsTreeNode{type: :group} = group ->
           pages =
@@ -216,10 +248,13 @@ defmodule GroupherServer.CMS.DocTree.Query do
       href: nil,
       marker: node.marker,
       badge: node.badge,
+      unlisted: node.unlisted,
       pages: []
     }
   end
 
-  defp hidden_node?(%{hidden: true}), do: true
-  defp hidden_node?(_node), do: false
+  @doc "判断公开目录和普通封面卡片是否应跳过该节点。未列出的页面仍可直达。"
+  def excluded_from_navigation?(%{type: :page, unlisted: true}), do: true
+  def excluded_from_navigation?(%{hidden: true}), do: true
+  def excluded_from_navigation?(_node), do: false
 end

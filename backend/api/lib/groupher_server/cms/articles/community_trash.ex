@@ -26,14 +26,14 @@ defmodule GroupherServer.CMS.Articles.CommunityTrash do
 
   @doc "Pages local article trash for a readable Community and one thread."
   def page(community_ref, actor, thread, pagi) do
-    with {:ok, %Community{} = community} <- community(community_ref, actor) do
+    with {:ok, %Community{} = community} <- read_target(community_ref, actor, thread) do
       CommunityTrashQuery.page(community, actor, thread, pagi)
     end
   end
 
   @doc "Reads one local trash record by ID, Community, and thread."
   def get(community_ref, actor, thread, id) do
-    with {:ok, %Community{} = community} <- community(community_ref, actor) do
+    with {:ok, %Community{} = community} <- read_target(community_ref, actor, thread) do
       case CommunityTrashQuery.get(community, actor, thread, id) do
         {:ok, %{thread: :doc} = item} -> {:ok, Map.put(item, :community, community)}
         result -> result
@@ -122,6 +122,18 @@ defmodule GroupherServer.CMS.Articles.CommunityTrash do
       _ -> {:error, Gate.ErrorCat.resource_not_found()}
     end
   end
+
+  defp read_target({ref, id}, actor, :doc) when is_binary(id) do
+    with {:ok, community} <- community(ref, actor),
+         {:ok, site} <- CMS.Docs.Collections.target(community, id) do
+      {:ok, site}
+    else
+      _ -> {:error, Gate.ErrorCat.resource_not_found()}
+    end
+  end
+
+  defp read_target(_, _, :doc), do: {:error, Gate.ErrorCat.resource_not_found()}
+  defp read_target(ref, actor, _), do: community(ref, actor)
 
   defp community(community_ref, actor) do
     case FrontDesk.community(community_ref, actor, mode: :public) do

@@ -59,12 +59,21 @@ defmodule GroupherServer.CMS.DocTree.Import do
   def apply(_, _, _, _, _), do: {:error, :invalid_import_tree}
 
   @doc "Resolves stable workspace identities and reports the affected page IDs for Review."
-  def plan(community, %{"namespace" => namespace, "tabs" => tabs}, targets)
-      when is_binary(namespace) and namespace != "" do
-    with {:ok, nodes} <- flatten_tabs(community, namespace, tabs, targets) do
+  def plan(
+        %Community{docs_collection_id: collection_id} = community,
+        %{"namespace" => namespace, "tabs" => tabs},
+        targets
+      )
+      when is_binary(collection_id) and is_binary(namespace) and namespace != "" do
+    with {:ok, community} <- CMS.Docs.Collections.target(community, collection_id),
+         {:ok, nodes} <- flatten_tabs(community, namespace, tabs, targets) do
       rows =
         Repo.all(
-          from(n in DocsTreeNode, where: n.community_id == ^community.id and n.stage == :draft)
+          from(n in DocsTreeNode,
+            where:
+              n.community_id == ^community.id and n.collection_id == ^collection_id and
+                n.stage == :draft
+          )
         )
 
       resolve_nodes(nodes, rows)
@@ -218,6 +227,7 @@ defmodule GroupherServer.CMS.DocTree.Import do
   defp base_attrs(%Community{} = community, source, type, source_node_id, index) do
     %{
       community_id: community.id,
+      collection_id: community.docs_collection_id,
       node_id: source_node_id,
       stage: CMS.Const.stage(:draft),
       type: type,

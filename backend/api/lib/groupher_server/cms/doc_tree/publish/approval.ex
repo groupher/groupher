@@ -11,7 +11,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Approval do
   import Ecto.Query
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
-  alias CMS.Articles.{Publishable, WorkingCopy.Snapshotter}
+  alias CMS.Articles.WorkingCopy.Snapshotter
   alias CMS.DocTree.Publish.{Affected, Lifecycle, Plan, Queue, TargetTree, TreeCodec}
   alias CMS.DocTree.Publish.Queue.Dequeue
 
@@ -34,18 +34,19 @@ defmodule GroupherServer.CMS.DocTree.Publish.Approval do
     DocsTreeNode
   }
 
-  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden)a
+  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden unlisted)a
 
   @doc "Approves the current complete Queue, freezing snapshots and active contributors."
   def approve(
-        %Community{} = community,
+        %Community{docs_collection_id: collection_id} = community,
         %DocsPublishQueue{} = queue,
         revision,
         %User{id: actor_id} = actor,
         command_id,
         operation_ref
       )
-      when is_integer(revision) and revision >= 0 and is_integer(actor_id) and actor_id > 0 and
+      when is_binary(collection_id) and is_integer(revision) and revision >= 0 and
+             is_integer(actor_id) and actor_id > 0 and
              is_binary(operation_ref) do
     with {:ok, operation_ref} <- Ecto.UUID.cast(operation_ref),
          {:ok, queue} <- Queue.advance(community, queue, %{queue_revision: revision}, []),
@@ -62,24 +63,25 @@ defmodule GroupherServer.CMS.DocTree.Publish.Approval do
          changes <-
            Repo.all(
              from(c in DocsQueueTreeChange,
-               where: c.queue_id == ^queue.id,
+               where: c.queue_id == ^queue.id and c.collection_id == ^collection_id,
                order_by: c.node_id,
                lock: "FOR UPDATE"
              )
            ),
          true <- ids != [] or changes != [],
          {:ok, affected} <- Affected.lock(community, ids, changes),
-         {:ok, locked} <- lock_content(community, queue, ids),
+         {:ok, locked} <- lock_content(community, queue, ids, affected),
          {:ok, _lifecycles} <-
            Lifecycle.lock(community, affected.article_ids -- affected.deleted, affected.deleted),
          {:ok, plan} <- build_plan(community, queue, locked.rows, changes),
          authors <- contributors(queue.id),
          false <- not queue.allow_self_approval and actor_id in authors,
-         {:ok, snapshots} <- freeze_members(locked.rows, actor, command_id),
+         {:ok, snapshots} <- freeze_members(locked, actor, command_id),
          {:ok, approval} <-
            %DocsPublishApproval{}
            |> DocsPublishApproval.changeset(%{
              community_id: community.id,
+             collection_id: community.docs_collection_id,
              queue_id: queue.id,
              queue_revision: revision,
              approval_policy_revision: queue.approval_policy_revision,
@@ -129,8 +131,11 @@ defmodule GroupherServer.CMS.DocTree.Publish.Approval do
       members === plan.payload["articles"]
   end
 
-  defp lock_content(_community, _queue, []), do: {:ok, %{rows: []}}
-  defp lock_content(community, queue, ids), do: Dequeue.load_locked(community, queue, ids)
+  defp lock_content(_community, _queue, [], _affected), do: {:ok, %{rows: [], documents: []}}
+
+  defp lock_content(community, queue, ids, affected) do
+    Dequeue.load_locked(community, queue, ids, affected)
+  end
 
   @doc "Builds the approval plan from locked Queue members and their current content."
   def build_plan(community, queue, rows, changes) do
@@ -138,15 +143,26 @@ defmodule GroupherServer.CMS.DocTree.Publish.Approval do
   end
 
   @doc "Builds the approval plan, optionally reading its source rows without locks for snapshot checks."
-  def build_plan(community, queue, rows, changes, mode) when mode in [:locked, :snapshot] do
+  def build_plan(
+        %Community{id: id, docs_collection_id: collection_id} = community,
+        %DocsPublishQueue{community_id: id, collection_id: collection_id} = queue,
+        rows,
+        changes,
+        mode
+      )
+      when is_binary(collection_id) and mode in [:locked, :snapshot] do
     public =
       from(n in DocsTreeNode,
-        where: n.community_id == ^community.id and n.stage == :public,
+        where:
+          n.community_id == ^community.id and
+            n.collection_id == ^community.docs_collection_id and n.stage == :public,
         order_by: n.node_id
       )
       |> maybe_lock(mode)
       |> Repo.all()
       |> Enum.map(&Map.take(&1, @fields))
+
+    baseline_ids = MapSet.new(public, & &1.doc_id)
 
     public_ids =
       Repo.all(
@@ -165,24 +181,38 @@ defmodule GroupherServer.CMS.DocTree.Publish.Approval do
         %{article_id: row.article.id, working_copy_id: row.copy.id, revision: row.copy.revision}
       end)
 
-    with {:ok, public} <- TargetTree.build(public, []),
-         {:ok, :pass} <- check_baseline(community.id, queue.public_release_id, public, mode),
+    {local, shared} = Enum.split_with(public_ids, &MapSet.member?(baseline_ids, &1))
+
+    queue_id = queue.id
+
+    with true <-
+           Enum.all?(changes, &match?(%{collection_id: ^collection_id, queue_id: ^queue_id}, &1)),
+         {:ok, public} <- TargetTree.build(public, []),
+         {:ok, :pass} <- check_baseline(community, queue.public_release_id, public, mode),
          {:ok, changes} <- TreeCodec.decode_changes(changes),
-         {:ok, plan} <- Plan.build(queue.public_release_id, public, changes, members, public_ids) do
+         {:ok, plan} <-
+           Plan.build(queue.public_release_id, public, changes, members, local, shared) do
       {:ok, plan}
+    else
+      false -> {:error, :invalid_docs_collection}
+      {:error, _} = error -> error
     end
   end
 
-  defp check_baseline(_community_id, nil, [], _mode), do: {:ok, :pass}
+  def build_plan(_, _, _, _, _), do: {:error, :invalid_docs_collection}
 
-  defp check_baseline(community_id, id, public, mode) when is_integer(id) do
+  defp check_baseline(_community, nil, [], _mode), do: {:ok, :pass}
+
+  defp check_baseline(community, id, public, mode) when is_integer(id) do
     tree =
       from(r in DocsRelease,
         join: s in DocsReleaseTreeSnapshot,
         on: s.id == r.tree_snapshot_id,
         where:
-          r.id == ^id and r.community_id == ^community_id and
-            s.community_id == ^community_id and r.sealed == true,
+          r.id == ^id and r.community_id == ^community.id and
+            r.collection_id == ^community.docs_collection_id and
+            s.community_id == ^community.id and
+            s.collection_id == ^community.docs_collection_id and r.sealed == true,
         select: s.tree_json
       )
       |> maybe_lock(mode)
@@ -214,18 +244,10 @@ defmodule GroupherServer.CMS.DocTree.Publish.Approval do
     (article_authors ++ tree_authors) |> Enum.uniq() |> Enum.sort()
   end
 
-  defp freeze_members(rows, actor, command_id) do
-    Enum.reduce_while(rows, {:ok, []}, fn row, {:ok, result} ->
-      with {:ok, :pass} <- Publishable.validate(row.copy),
-           {:ok, snapshot} <- Snapshotter.freeze_locked(row.article, row.copy, actor, command_id) do
-        {:cont, {:ok, [%{article_id: row.article.id, snapshot_id: snapshot.id} | result]}}
-      else
-        {:error, _reason} = error -> {:halt, error}
-      end
-    end)
-    |> case do
-      {:ok, snapshots} -> {:ok, Enum.reverse(snapshots)}
-      error -> error
+  defp freeze_members(locked, actor, command_id) do
+    with {:ok, snapshots} <-
+           Snapshotter.freeze_locked_many(locked.rows, locked.documents, actor, command_id) do
+      {:ok, Enum.map(snapshots, &%{article_id: &1.article_id, snapshot_id: &1.id})}
     end
   end
 

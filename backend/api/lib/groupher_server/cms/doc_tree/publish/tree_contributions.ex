@@ -10,6 +10,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.TreeContributions do
 
   @fields ~w(parent_node_id index title href doc_id marker badge hidden)a
   @allowed [:existence | @fields]
+  @optional_field :unlisted
 
   @doc "Recomputes field authors for one already validated node transition."
   def reconcile(public, previous, target, authors, actor_id)
@@ -22,7 +23,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.TreeContributions do
          true <- MapSet.new(Map.keys(authors)) == MapSet.new(expected),
          true <-
            Enum.all?(authors, fn {field, id} ->
-             field in @allowed and is_integer(id) and id > 0
+             (field in @allowed or field == @optional_field) and is_integer(id) and id > 0
            end) do
       {:ok, compute(public, previous, target, authors, actor_id)}
     else
@@ -46,9 +47,19 @@ defmodule GroupherServer.CMS.DocTree.Publish.TreeContributions do
   end
 
   defp active_fields(nil, nil), do: []
+  defp active_fields(nil, %{unlisted: true}), do: [@optional_field | @allowed]
   defp active_fields(nil, _target), do: @allowed
   defp active_fields(_public, nil), do: [:existence]
-  defp active_fields(public, target), do: Enum.filter(@fields, &(public[&1] != target[&1]))
+
+  defp active_fields(public, target) do
+    changed = Enum.filter(@fields, &(public[&1] != target[&1]))
+
+    if Map.get(public, @optional_field, false) == Map.get(target, @optional_field, false) do
+      changed
+    else
+      [@optional_field | changed]
+    end
+  end
 
   defp compute(public, previous, target, authors, actor_id) do
     Map.new(active_fields(public, target), fn field ->

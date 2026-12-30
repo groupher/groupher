@@ -613,8 +613,9 @@ defmodule GroupherServer.CMS.Assets.Upload do
     end
   end
 
-  defp ensure_capacity(community_id, incoming_size_bytes)
-       when is_integer(incoming_size_bytes) do
+  @doc "复用社区资产额度检查。调用方须先锁定社区。"
+  def ensure_capacity(community_id, incoming_size_bytes)
+      when is_integer(incoming_size_bytes) do
     case normalize_id(community_id) do
       nil ->
         {:error, ErrorCat.custom("community asset storage quota exceeded")}
@@ -634,7 +635,7 @@ defmodule GroupherServer.CMS.Assets.Upload do
     end
   end
 
-  defp ensure_capacity(_, _) do
+  def ensure_capacity(_, _) do
     {:error, ErrorCat.custom("community asset storage quota exceeded")}
   end
 

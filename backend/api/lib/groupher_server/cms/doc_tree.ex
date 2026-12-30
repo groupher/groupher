@@ -7,5 +7,9 @@ defmodule GroupherServer.CMS.DocTree do
   Workspace and publication commands have explicit Gate and Receipt boundaries.
   """
   @doc "Reads the currently visible published site navigation."
-  defdelegate read_public(community), to: GroupherServer.CMS.DocTree.Query
+  defdelegate read_public(community, actor \\ nil), to: GroupherServer.CMS.DocTree.Query
+
+  @doc "按集合及逻辑节点定位公开 Page。"
+  defdelegate read_public_node(community, node_id, actor \\ nil),
+    to: GroupherServer.CMS.DocTree.Query
 end

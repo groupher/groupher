@@ -3,6 +3,8 @@ import type { FC } from 'react'
 import { Link } from '~/platform'
 import type { TDocPublicTreeGroup, TDocPublicTreeNavigationNode, TDocPublicTreeTab } from '~/spec'
 
+import { useDocCollection } from '../collection'
+import { collectionHref } from '../helper'
 import useSalon, { cn } from './salon'
 
 type TProps = {
@@ -27,6 +29,7 @@ const firstHref = (tab: TDocPublicTreeTab): string | null => {
 }
 
 const Tabs: FC<TProps> = ({ activeTabId, tabs, onSelect }) => {
+  const { selected } = useDocCollection()
   const s = useSalon()
 
   if (tabs.length < 2) return null
@@ -42,7 +45,7 @@ const Tabs: FC<TProps> = ({ activeTabId, tabs, onSelect }) => {
           <Link
             key={tab.id}
             className={className}
-            href={href}
+            href={collectionHref(href, selected.slug)}
             navigation='router'
             aria-current={active ? 'page' : undefined}
           >

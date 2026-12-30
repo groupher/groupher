@@ -26,6 +26,8 @@ import {
   verifyAttachmentReadCapability,
   type TUploadCapability,
 } from './capability'
+import { localDocImages } from './doc-image-local'
+import { docImageScope, handleDocImage } from './doc-images'
 import { validateProductionAssetsEnvironment } from './environment-policy'
 import { LocalGeneratedBatchStore } from './local-batch'
 import { LocalObjectStore } from './local-storage'
@@ -802,6 +804,19 @@ export const createApp = ({ environment = process.env }: TOptions = {}) => {
         message === 'GENERATED_IMAGE_BATCH_PUBLISH_STATUS_UNKNOWN' ? 503 : 400,
       )
     }
+  })
+
+  app.all('/internal/assets/docs-import/:key', async (context) => {
+    const scope = docImageScope(context.req.method)
+    if (!scope) return new Response(null, { status: 405 })
+    const authError = await authorizeInternalRequest(context, internalRequestVerifier, scope)
+    if (authError) return internalAuthError(authError)
+    if (!localStore) return new Response(null, { status: 404 })
+    return handleDocImage(
+      context.req.raw,
+      context.req.param('key'),
+      localDocImages(localStore.root),
+    )
   })
 
   app.post('/internal/assets/delete', async (context) => {

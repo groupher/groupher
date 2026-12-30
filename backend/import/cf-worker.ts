@@ -7,29 +7,26 @@ import type { R2Bucket, Workflow } from '@cloudflare/workers-types'
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers'
 
 import { createApp } from './src/app'
-import type { TImportRuntime } from './src/lib/import/http'
+import { packageFile, uploadArchive } from './src/lib/import/archive'
+import { createR2PreviewStore } from './src/lib/import/core/preview-store/cloudflare'
+import type { Dispatch } from './src/lib/import/core/workflowInstance'
+import { differenceBody } from './src/lib/import/difference'
+import { dispatchImport } from './src/lib/import/http'
+import { savePreview } from './src/lib/import/preview'
+import { handleDocExport } from './src/lib/import/threads/docs/export'
+import { runImportApply } from './workers/importApply'
 import { ImportWorkflow } from './workers/importWorkflow'
-
-type WorkflowPayload = {
-  attemptRef: string
-  community: string
-  jobRef?: string
-  previewRef: string
-  repoUrl?: string
-  sourceRefs?: string[]
-}
 
 type Env = {
   ARTIFACTS: R2Bucket
-  ANALYSIS_WORKFLOW: Workflow<WorkflowPayload>
-  APPLY_WORKFLOW: Workflow<WorkflowPayload>
-  IMPORT_PREVIEW_SECRET: string
+  ANALYSIS_WORKFLOW: Workflow<Dispatch>
+  APPLY_WORKFLOW: Workflow<Dispatch>
+  IMPORT_COMPLETION_SECRET: string
   ENVIRONMENT: string
   PHOENIX_GRAPHQL_ENDPOINT: string
   SERVICE_AUTH_ISSUER: string
   SERVICE_AUTH_JWKS_URL: string
   DOCUMENT_CONVERTER_APP_ENDPOINT: string
-  IMPORT_SERVICE_AUTH_AUDIENCE: string
 }
 
 const disableUnsupportedConsoleTask = (): void => {
@@ -40,139 +37,23 @@ const disableUnsupportedConsoleTask = (): void => {
   }
 }
 
-export class ApplyWorkflow extends WorkflowEntrypoint<Env, WorkflowPayload> {
-  async run(event: WorkflowEvent<WorkflowPayload>, step: WorkflowStep): Promise<void> {
-    const payload = event.payload
-    const { jobRef, sourceRefs } = payload
-    if (!jobRef || !sourceRefs?.length) throw new Error('apply_workflow_payload_invalid')
-    disableUnsupportedConsoleTask()
-    const [
-      { createR2PreviewStore },
-      { prepareDocStaging, stagePreviewDoc },
-      { applyDocImport, failDocImport },
-    ] = await Promise.all([
-      import('./src/lib/import/core/preview-store/cloudflare'),
-      import('./src/lib/import/threads/docs/publisher'),
-      import('./src/lib/import/transport/phoenix/docsImport'),
-    ])
-    try {
-      const store = createR2PreviewStore(this.env.ARTIFACTS)
-      const { markdownSource, titleSources } = await step.do('prepare selected Doc metadata', () =>
-        prepareDocStaging(store, payload, sourceRefs),
-      )
-      for (const [index, sourceRef] of sourceRefs.entries()) {
-        const status = await step.do(`stage selected Doc ${index + 1}`, () =>
-          stagePreviewDoc(
-            store,
-            { ...payload, jobRef },
-            sourceRef,
-            markdownSource,
-            titleSources[index] ?? null,
-          ),
-        )
-        // Phoenix has already recorded the terminal outcome when no item can be imported.
-        if (status?.toLowerCase() === 'failed') return
-      }
-      const conflict = await step.do('apply staged Docs', async () => {
-        try {
-          await applyDocImport(payload.community, jobRef, {
-            serviceSubject: 'service:import',
-          })
-          return null
-        } catch (error) {
-          if (
-            error instanceof Error &&
-            'code' in error &&
-            (error.code === 'target_revision_conflict' || error.code === 'import_intent_conflict')
-          ) {
-            return { code: error.code, message: error.message }
-          }
-          throw error
-        }
-      })
-      if (conflict) {
-        await step.do('record target revision conflict', () =>
-          failDocImport(payload.community, jobRef, conflict.code, conflict.message, {
-            serviceSubject: 'service:import',
-          }),
-        )
-      }
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'Docs import workflow failed.'
-      await step.do('mark Phoenix import job failed', async () => {
-        await failDocImport(payload.community, jobRef, 'doc_import_workflow_failed', message, {
-          serviceSubject: 'service:import',
-        })
-      })
-      throw cause
-    }
-  }
-}
-
-const workflowRuntime = async (env: Env): Promise<TImportRuntime> => {
-  const { createR2PreviewStore } = await import('./src/lib/import/core/preview-store/cloudflare')
-  const workflowStatus = async (binding: Workflow<WorkflowPayload>, id: string) => {
-    const status = await (await binding.get(id)).status()
-    if (status.status === 'errored') {
-      return {
-        status: 'errored' as const,
-        error: { message: status.error?.message || 'Workflow failed.' },
-      }
-    }
-    if (status.status === 'terminated') return { status: 'cancelled' as const }
-    if (status.status === 'complete') return { status: 'complete' as const }
-    if (status.status === 'queued') return { status: 'queued' as const }
-    if (status.status === 'waiting' || status.status === 'paused')
-      return { status: 'waiting' as const }
-    return { status: 'running' as const }
-  }
-
-  return {
-    store: createR2PreviewStore(env.ARTIFACTS),
-    workflows: {
-      async startAnalysis(input) {
-        const id = `analyze-${crypto.randomUUID()}`
-        const instance = await env.ANALYSIS_WORKFLOW.create({ id, params: input })
-        return instance.id
-      },
-      async startApply(id, input) {
-        try {
-          await env.APPLY_WORKFLOW.create({ id, params: input })
-        } catch (error) {
-          // Concurrent or retried confirmations may already have created this ID.
-          const existing = await env.APPLY_WORKFLOW.get(id)
-            .then((instance) => instance.status())
-            .catch(() => null)
-          if (!existing || existing.status === 'unknown') throw error
-        }
-      },
-      status(id) {
-        return workflowStatus(
-          id.startsWith('apply-') ? env.APPLY_WORKFLOW : env.ANALYSIS_WORKFLOW,
-          id,
-        )
-      },
-      async cancel(id) {
-        const workflow = id.startsWith('apply-') ? env.APPLY_WORKFLOW : env.ANALYSIS_WORKFLOW
-        await (await workflow.get(id)).terminate()
-      },
-    },
+/** Unit execution claims once and resumes only unfinished staging items. */
+export class ApplyWorkflow extends WorkflowEntrypoint<Env, Dispatch> {
+  async run(event: WorkflowEvent<Dispatch>, step: WorkflowStep): Promise<void> {
+    await runImportApply(event, step, this.env.ARTIFACTS)
   }
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     disableUnsupportedConsoleTask()
-    const [handlers, runtime, documentImporter, workerPlatform] = await Promise.all([
-      import('./src/lib/import/http'),
-      workflowRuntime(env),
+    const [documentImporter, workerPlatform] = await Promise.all([
       import('./src/lib/document-importer/http'),
       import('./src/lib/document-importer/workerPlatform'),
     ])
     const app = createApp({
       environment: {
         ...process.env,
-        IMPORT_SERVICE_AUTH_AUDIENCE: env.IMPORT_SERVICE_AUTH_AUDIENCE,
         ENVIRONMENT: env.ENVIRONMENT,
       },
       handlers: {
@@ -181,14 +62,13 @@ export default {
             converterEndpoint: env.DOCUMENT_CONVERTER_APP_ENDPOINT,
             importDocumentationUrl: workerPlatform.importDocumentationUrlOnWorker,
           }),
-        applyPreview: (request, previewRef, options) =>
-          handlers.handleApplyDocImportPreview(request, previewRef, options, runtime),
-        cancelPreview: (previewRef, community, owner) =>
-          handlers.handleCancelDocImportPreview(previewRef, community, owner, runtime),
-        createPreview: (request, options) =>
-          handlers.handleCreateDocImportPreview(request, options, runtime),
-        getPreview: (previewRef, community, owner) =>
-          handlers.handleGetDocImportPreview(previewRef, community, owner, runtime),
+        uploadArchive: (request, token, trace) =>
+          uploadArchive(request, token, env.ARTIFACTS, env.IMPORT_COMPLETION_SECRET, trace),
+        differenceBody: (request) => differenceBody(request, env.ARTIFACTS),
+        packageFile: (request) => packageFile(request, env.ARTIFACTS),
+        savePreview: (request) => savePreview(request, createR2PreviewStore(env.ARTIFACTS)),
+        exportDocs: handleDocExport,
+        dispatch: (request, operation) => dispatchImport(request, env, operation),
       },
     })
     return app.fetch(request)

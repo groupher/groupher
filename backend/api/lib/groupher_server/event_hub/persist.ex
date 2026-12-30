@@ -5,6 +5,7 @@ defmodule GroupherServer.EventHub.Persist do
       Registry -> 领域校验 -> 唯一插入 -> 首次事实
   """
 
+  import Ecto.Query
   alias GroupherServer.{EventHub, Repo}
   alias EventHub.{Event, Meta, Payload, Registry}
   alias EventHub.Model
@@ -17,7 +18,7 @@ defmodule GroupherServer.EventHub.Persist do
          {:ok, policy} <- policy(contract),
          {:ok, meta} <- validate_meta(meta, policy),
          {:ok, data} <- encode(contract, payload),
-         {:ok, key} <- business_key(policy, payload),
+         {:ok, key} <- business_key(contract, payload),
          {:ok, :current} <- EventHub.Retention.admit(contract, key, meta) do
       insert(contract, key, data, meta, routes)
     else
@@ -113,10 +114,10 @@ defmodule GroupherServer.EventHub.Persist do
     Payload.decode_fields(contract, data, validator)
   end
 
-  defp business_key(policy, payload) do
-    dimensions = Enum.map(policy.identity, &Map.fetch!(payload, &1))
+  defp business_key(contract, payload) do
+    dimensions = Enum.map(contract.persistence.identity, &Map.fetch!(payload, &1))
 
-    with true <- Enum.all?(dimensions, &valid_dimension?/1),
+    with true <- valid_dimensions?(contract, dimensions),
          key = Jason.encode!(dimensions),
          true <- byte_size(key) <= 1024 do
       {:ok, key}
@@ -125,14 +126,117 @@ defmodule GroupherServer.EventHub.Persist do
     end
   end
 
+  # 分析没有计划或单元，两个固定占位值仍属于五字段身份。领域验证器已核对阶段。
+  defp valid_dimensions?(
+         %{type: :doc_import_requested, module: GroupherServer.CMS.Import.Dispatch},
+         [job, "analyze", attempt, 0, ""]
+       ) do
+    valid_dimension?(job) and valid_dimension?(attempt)
+  end
+
+  defp valid_dimensions?(_, dimensions), do: Enum.all?(dimensions, &valid_dimension?/1)
+
   defp valid_dimension?(n) when is_integer(n), do: n > 0
   defp valid_dimension?(s) when is_binary(s), do: String.trim(s) != ""
   defp valid_dimension?(_), do: false
 
-  defp insert(contract, key, data, meta, routes) do
+  @doc "同一合同内按输入顺序返回首次事实，调用方必须传播失败并回滚。"
+  def persist_many(registry, type, version, rows) when is_list(rows) do
+    with true <- Repo.in_transaction?(),
+         {:ok, contract} <- Registry.event(registry, type, version),
+         {:ok, routes} <- Registry.routes(registry, contract),
+         {:ok, policy} <- policy(contract),
+         {:ok, inputs} <- prepare_many(rows, contract, routes, policy) do
+      insert_many(contract, inputs)
+    else
+      false -> {:error, :transaction_required}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  def persist_many(_, _, _, _), do: {:error, :invalid_payload}
+
+  defp prepare_many(rows, contract, routes, policy) do
     now = DateTime.utc_now(:second)
 
-    attrs = %{
+    result =
+      Enum.reduce_while(rows, {:ok, []}, fn
+        {payload, meta}, {:ok, acc} ->
+          with {:ok, meta} <- validate_meta(meta, policy),
+               {:ok, data} <- encode(contract, payload),
+               {:ok, key} <- business_key(contract, payload),
+               {:ok, :current} <- EventHub.Retention.admit(contract, key, meta) do
+            {:cont, {:ok, [attributes(contract, key, data, meta, routes, now) | acc]}}
+          else
+            {:error, reason} -> {:halt, {:error, reason}}
+          end
+
+        _, _ ->
+          {:halt, {:error, :invalid_payload}}
+      end)
+
+    case result do
+      {:ok, inputs} -> {:ok, Enum.reverse(inputs)}
+      error -> error
+    end
+  end
+
+  defp insert_many(_, []), do: {:ok, []}
+
+  defp insert_many(contract, inputs) do
+    unique = inputs |> Enum.uniq_by(& &1.business_key) |> Enum.sort_by(& &1.business_key)
+    type = Atom.to_string(contract.type)
+    keys = Enum.map(unique, & &1.business_key)
+
+    {count, inserted} =
+      Repo.insert_all(Model.Event, unique,
+        conflict_target: [:type, :business_key],
+        on_conflict: :nothing,
+        returning: true
+      )
+
+    digests = Enum.map(keys, &:crypto.hash(:sha256, &1))
+
+    if Repo.exists?(
+         from(r in Model.Retirement, where: r.event_type == ^type and r.key_digest in ^digests)
+       ) do
+      Repo.rollback(:expired_fact)
+    end
+
+    records =
+      if count == length(unique) do
+        inserted
+      else
+        Repo.all(from(e in Model.Event, where: e.type == ^type and e.business_key in ^keys))
+      end
+      |> Map.new(&{&1.business_key, &1})
+
+    result =
+      Enum.reduce_while(inputs, {:ok, []}, fn attrs, {:ok, acc} ->
+        case records[attrs.business_key] do
+          nil ->
+            {:halt, {:error, :event_unavailable}}
+
+          record ->
+            case compare_existing(contract, attrs, record) do
+              {:ok, event} -> {:cont, {:ok, [event | acc]}}
+              error -> {:halt, error}
+            end
+        end
+      end)
+
+    case result do
+      {:ok, events} ->
+        Enum.each(inserted, fn _ -> EventHub.Publication.inserted() end)
+        {:ok, Enum.reverse(events)}
+
+      error ->
+        error
+    end
+  end
+
+  defp attributes(contract, key, data, meta, routes, now) do
+    %{
       id: Ecto.UUID.generate(),
       type: Atom.to_string(contract.type),
       business_key: key,
@@ -147,6 +251,10 @@ defmodule GroupherServer.EventHub.Persist do
       inserted_at: now,
       updated_at: now
     }
+  end
+
+  defp insert(contract, key, data, meta, routes) do
+    attrs = attributes(contract, key, data, meta, routes, DateTime.utc_now(:second))
 
     case Repo.insert_all(Model.Event, [attrs],
            conflict_target: [:type, :business_key],
@@ -176,24 +284,28 @@ defmodule GroupherServer.EventHub.Persist do
         end
 
       record ->
-        fields =
-          Enum.map(
-            contract.persistence.identity ++ contract.persistence.compare,
-            &Atom.to_string/1
-          )
+        compare_existing(contract, attrs, record)
+    end
+  end
 
-        same_fact =
-          record.payload_version == attrs.payload_version and
-            record.occurred_at == attrs.occurred_at and
-            record.suboperation_ref == attrs.suboperation_ref and
-            record.causation_id == attrs.causation_id and
-            Map.take(record.payload, fields) == Map.take(attrs.payload, fields)
+  defp compare_existing(contract, attrs, record) do
+    fields =
+      Enum.map(
+        contract.persistence.identity ++ contract.persistence.compare,
+        &Atom.to_string/1
+      )
 
-        if same_fact do
-          runtime_event(contract, record)
-        else
-          {:error, :event_conflict}
-        end
+    same_fact =
+      record.payload_version == attrs.payload_version and
+        record.occurred_at == attrs.occurred_at and
+        record.suboperation_ref == attrs.suboperation_ref and
+        record.causation_id == attrs.causation_id and
+        Map.take(record.payload, fields) == Map.take(attrs.payload, fields)
+
+    if same_fact do
+      runtime_event(contract, record)
+    else
+      {:error, :event_conflict}
     end
   end
 
@@ -202,7 +314,7 @@ defmodule GroupherServer.EventHub.Persist do
 
   def runtime_event(contract, record) do
     with {:ok, payload} <- decode(contract, record.payload),
-         {:ok, key} <- business_key(contract.persistence, payload),
+         {:ok, key} <- business_key(contract, payload),
          true <- key == record.business_key do
       meta = %Meta{
         operation_ref: record.operation_ref,

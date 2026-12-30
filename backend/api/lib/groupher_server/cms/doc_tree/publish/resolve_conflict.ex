@@ -29,7 +29,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.ResolveConflict do
 
   @doc "Resolves against the current D revision and published Snapshot, then removes the blocker."
   def resolve(
-        %Community{} = community,
+        %Community{docs_collection_id: collection_id} = community,
         article_id,
         working_copy_id,
         default_revision,
@@ -37,7 +37,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.ResolveConflict do
         choices,
         %User{id: actor_id} = actor
       )
-      when is_binary(article_id) and is_binary(working_copy_id) and is_integer(default_revision) and
+      when is_binary(collection_id) and is_binary(article_id) and
+             is_binary(working_copy_id) and is_integer(default_revision) and
              default_revision > 0 and
              is_binary(public_snapshot_id) and is_map(choices) and is_integer(actor_id) and
              actor_id > 0 do
@@ -70,7 +71,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.ResolveConflict do
          %DocsPostPublishConflict{published_snapshot_id: ^public_snapshot_id} = conflict <-
            Repo.one(
              from(c in DocsPostPublishConflict,
-               where: c.article_id == ^article_id and c.community_id == ^community.id,
+               where:
+                 c.article_id == ^article_id and c.community_id == ^community.id and
+                   c.collection_id == ^collection_id,
                lock: "FOR UPDATE"
              )
            ),

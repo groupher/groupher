@@ -6,19 +6,32 @@ defmodule GroupherServer.CMS.DocTree.Commands.ConfigureQueue do
   """
   use GroupherServer.CommandPipeline, adapter: GroupherServer.CMS.CommandPipelineAdapter
   alias GroupherServer.{Activity, CMS}
-  alias CMS.DocTree.{Publish.Queue, Commands.ConfigureQueueConfirmation}
+  alias CMS.DocTree.Commands.{CollectionTarget, ConfigureQueueConfirmation}
+  alias CMS.DocTree.Publish.Queue
+  alias CMS.Model.Community
 
   @pipeline operation: :docs_configure_queue,
             confirmation: ConfigureQueueConfirmation,
             target: :community,
-            params: [:revision, :required, :self_approval]
-  receipt_pipeline run_receipt(community, revision, required, self_approval, actor, command_id) do
+            params: [:collection_id, :revision, :required, :self_approval]
+  receipt_pipeline run_receipt(
+                     community,
+                     collection_id,
+                     revision,
+                     required,
+                     self_approval,
+                     actor,
+                     command_id
+                   ) do
+    prepare(fn -> CollectionTarget.prepare(community, collection_id) end)
+
     gate(fn canonical ->
       CMS.Gate.check_in_transaction(actor, :docs_queue_configure, canonical)
     end)
 
     change(fn canonical, operation_ref ->
-      with {:ok, queue} <- Queue.lock_or_create(canonical),
+      with {:ok, canonical} <- CollectionTarget.restore(community, canonical),
+           {:ok, queue} <- Queue.lock_or_create(canonical),
            {:ok, result} <-
              Queue.set_policy(canonical, queue, revision, required, self_approval, operation_ref),
            {:ok, _} <- audit(canonical, queue, result, actor, command_id) do
@@ -31,6 +44,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.ConfigureQueue do
        %ConfigureQueueConfirmation{
          data: %{
            "community_id" => community.id,
+           "collection_id" => collection_id,
            "revision" => queue.approval_policy_revision,
            "required" => queue.approval_required,
            "self_approval" => queue.allow_self_approval
@@ -39,7 +53,8 @@ defmodule GroupherServer.CMS.DocTree.Commands.ConfigureQueue do
     end)
 
     present(fn confirmation ->
-      with {:ok, _} <- CMS.Gate.access_check(actor, :docs_queue_configure, community) do
+      with {:ok, community} <- CollectionTarget.replay(community, confirmation),
+           {:ok, _} <- CMS.Gate.access_check(actor, :docs_queue_configure, community) do
         {:ok,
          %{
            approval_policy_revision: confirmation.data["revision"],
@@ -51,10 +66,18 @@ defmodule GroupherServer.CMS.DocTree.Commands.ConfigureQueue do
   end
 
   @doc "Applies an explicit approval policy change without advancing queue content revision."
-  def execute(community, revision, required, self_approval, actor, command_id)
+  def execute(%Community{} = community, revision, required, self_approval, actor, command_id)
       when is_integer(revision) and revision >= 0 and is_boolean(required) and
              is_boolean(self_approval) do
-    run_receipt(community, revision, required, self_approval, actor, command_id)
+    run_receipt(
+      community,
+      community.docs_collection_id,
+      revision,
+      required,
+      self_approval,
+      actor,
+      command_id
+    )
   end
 
   def execute(_, _, _, _, _, _), do: {:error, :invalid_queue_policy}

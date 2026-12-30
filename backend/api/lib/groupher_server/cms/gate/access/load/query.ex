@@ -32,12 +32,12 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
 
   alias CMS.Model.{
     ArticleLifecycle,
+    ArticleReviewBlock,
     Article,
     ArticleBinding,
     CommentLifecycle,
     Community,
     CommunityLifecycle,
-    DocsTrashedArticle,
     ArticlePublic,
     PostState
   }
@@ -58,7 +58,122 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
 
   def doc_site_snapshot(_, _, _), do: {:error, ErrorCat.gate_resource_mismatch()}
 
+  @doc "在调用方已准入的事务中按请求集合加载所有 Doc 的类型化事实。"
+  def doc_sites(%User{} = actor, %Community{} = site, ids, locked) when is_list(ids) do
+    with true <- Repo.in_transaction?(),
+         %Community{} = community <- Repo.get(Community, site.id),
+         %CommunityLifecycle{} = lifecycle <- Queries.community_lifecycle(site.id),
+         {:ok, scopes} <- community_passport_scopes(actor, community),
+         {:ok, resources} <- doc_resources(site, ids, locked),
+         articles = Repo.preload(resources.articles, author: :user),
+         {:ok, memberships} <-
+           CMS.Gate.PassportAccess.article_scopes(actor, articles, scopes.global.global) do
+      facts = doc_facts(site, ids)
+      community = %{community | lifecycle: lifecycle}
+
+      contexts =
+        Map.new(articles, fn article ->
+          id = article.id
+          reviews = Map.get(facts.reviews, id, [])
+
+          context = %DocContext{
+            doc: article,
+            community: community,
+            community_lifecycle: lifecycle,
+            doc_lifecycle: resources.lifecycles[id],
+            passport_global_scope: scopes.global,
+            community_passport_scope: scopes.community,
+            article_passport_scope: memberships[id],
+            public_available?: MapSet.member?(facts.public, id),
+            trashed?: MapSet.member?(facts.trash, id),
+            review_scope_keys: reviews,
+            review_restricted?: reviews != []
+          }
+
+          {id, context}
+        end)
+
+      {:ok, contexts}
+    else
+      nil -> {:error, ErrorCat.lifecycle_not_found()}
+      false -> {:error, ErrorCat.permission_denied()}
+      {:error, :invalid_scope} -> {:error, ErrorCat.permission_denied()}
+      {:error, _} = error -> error
+    end
+  end
+
+  def doc_sites(_, _, _, _), do: {:error, ErrorCat.gate_resource_mismatch()}
+
+  defp doc_resources(site, ids, nil) do
+    articles = Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id))
+
+    if length(articles) == length(ids) do
+      load_doc_resources(site, ids, articles)
+    else
+      {:error, :invalid_doc_identity}
+    end
+  end
+
+  defp doc_resources(site, ids, %{articles: articles, bindings: bindings, lifecycles: states}) do
+    valid =
+      Enum.all?(ids, fn id ->
+        match?(%Article{id: ^id, thread: :doc}, articles[id]) and
+          match?(%ArticleBinding{article_id: ^id, thread: :doc}, bindings[id]) and
+          bindings[id].community_id == site.id and
+          match?(%ArticleLifecycle{article_id: ^id, thread: :doc}, states[id])
+      end)
+
+    if valid do
+      {:ok, %{articles: Enum.map(ids, &Map.fetch!(articles, &1)), lifecycles: states}}
+    else
+      {:error, ErrorCat.lifecycle_not_found()}
+    end
+  end
+
+  defp doc_resources(_, _, _), do: {:error, ErrorCat.gate_resource_mismatch()}
+
+  defp load_doc_resources(site, ids, articles) do
+    bindings =
+      Repo.all(
+        from(b in ArticleBinding,
+          where: b.article_id in ^ids and b.community_id == ^site.id
+        )
+      )
+
+    lifecycles = Repo.all(from(l in ArticleLifecycle, where: l.article_id in ^ids))
+
+    doc_resources(site, ids, %{
+      articles: Map.new(articles, &{&1.id, &1}),
+      bindings: Map.new(bindings, &{&1.article_id, &1}),
+      lifecycles: Map.new(lifecycles, &{&1.article_id, &1})
+    })
+  end
+
+  defp doc_facts(site, ids) do
+    public = Repo.all(from(p in ArticlePublic, where: p.article_id in ^ids, select: p.article_id))
+    trash = CMS.Docs.Trash.memberships(site)
+    trashed = Repo.all(from(t in trash, where: t.article_id in ^ids, select: t.article_id))
+
+    reviews =
+      Repo.all(
+        from(r in ArticleReviewBlock,
+          where:
+            r.article_id in ^ids and is_nil(r.resolved_at) and
+              (is_nil(r.community_id) or r.community_id == ^site.id),
+          select: {r.article_id, r.community_id}
+        )
+      )
+      |> Enum.group_by(&elem(&1, 0), fn
+        {_, nil} -> "platform"
+        {_, id} -> "community:#{id}"
+      end)
+
+    %{public: MapSet.new(public), trash: MapSet.new(trashed), reviews: reviews}
+  end
+
   defp load_doc_site(actor, community, resource, mode) do
+    memberships = CMS.Docs.Trash.memberships(community)
+
     with %Community{} = community <- Repo.get(Community, community.id),
          %Article{thread: :doc} = canonical <- site_article(resource.id, mode),
          %ArticleBinding{thread: :doc} <- site_binding(canonical.id, community.id, mode),
@@ -83,7 +198,11 @@ defmodule GroupherServer.CMS.Gate.Access.Load.Query do
          public_available?:
            Repo.exists?(from(p in ArticlePublic, where: p.article_id == ^canonical.id)),
          trashed?:
-           Repo.exists?(from(t in DocsTrashedArticle, where: t.article_id == ^canonical.id)),
+           Repo.exists?(
+             from(t in memberships,
+               where: t.article_id == ^canonical.id
+             )
+           ),
          review_scope_keys: review_scope_keys,
          review_restricted?: review_scope_keys != []
        }}

@@ -27,6 +27,7 @@ export default defineConfig(({ mode }) => {
     'https://api.groupher.com/press': 'phoenix:press-api',
     'https://assets.groupher.com/internal': 'assets-hub:internal-api',
     'https://import.groupher.com/internal': 'import:internal-api',
+    'https://import.groupher.com/internal/import/dispatch': 'worker:import-api',
     'https://press.groupher.com/internal': 'press:internal-api',
     ...(phoenixMcp
       ? {

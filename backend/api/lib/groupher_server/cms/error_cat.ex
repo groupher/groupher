@@ -84,6 +84,7 @@ defmodule GroupherServer.CMS.ErrorCat do
   error(:docs_invalid_merge_choice, code: 4575)
   error(:docs_approval_not_allowed, code: 4576, actions: [:reconcile])
   error(:docs_self_approval_forbidden, code: 4577)
+  error(:docs_impact_confirmation_required, code: 4590, actions: [:reconcile])
   error(:docs_approval_required, code: 4578, actions: [:reconcile])
   error(:target_revision_conflict, code: 4579, actions: [:reconcile])
   error(:import_intent_conflict, code: 4580, actions: [:reconcile])

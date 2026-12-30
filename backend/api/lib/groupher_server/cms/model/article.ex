@@ -76,6 +76,7 @@ defmodule GroupherServer.CMS.Model.Article do
     field(:visibility, Ecto.Enum, values: [:public, :admins_only], default: :public)
     belongs_to(:visibility_community, CMS.Model.Community, type: :id)
     field(:thread, Ecto.Enum, values: @threads)
+    field(:doc_publication_revision, :integer, default: 0, writable: :never)
     field(:active_at, :utc_datetime)
     field(:is_sunk, :boolean, default: false)
     field(:last_active_at, :utc_datetime)

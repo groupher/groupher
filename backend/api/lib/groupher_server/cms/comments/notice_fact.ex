@@ -616,23 +616,17 @@ defmodule GroupherServer.CMS.Comments.NoticeFact do
           where: child.article_id in ^article_refs and child.thread == ^thread
         )
 
-      with {:ok, _} <- request_community_pages(article_refs, community_id, operation) do
+      with {:ok, _} <-
+             NoticeReview.request_community_batch(
+               Enum.uniq(article_refs),
+               community_id,
+               operation
+             ) do
         release_pending_page(waiting, operation, 0, scope)
       end
     else
       _ -> {:error, :unverified_comment_source}
     end
-  end
-
-  defp request_community_pages(refs, community_id, operation) do
-    refs
-    |> Enum.uniq()
-    |> Enum.reduce_while({:ok, :checked}, fn article, result ->
-      case NoticeReview.request_community(article, community_id, operation) do
-        {:ok, _} -> {:cont, result}
-        {:error, _} = error -> {:halt, error}
-      end
-    end)
   end
 
   # 首次可见在审核事务内冻结，逐页只取仍未认领的原始范围。

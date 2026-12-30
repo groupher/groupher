@@ -211,6 +211,23 @@ defmodule GroupherServer.AlertWall.Persist do
     {:error, AlertWall.ErrorCat.invalid_item()}
   end
 
+  @doc "批量锁定文章及其作用域告警，逐项执行原有内容变更动作。"
+  def mark_articles_changed_batch_in_transaction(ids, operation_ref)
+      when is_list(ids) and is_binary(operation_ref) do
+    with {:ok, :pass} <- require_transaction(),
+         true <- Enum.all?(ids, &(Ecto.UUID.cast(&1) == {:ok, &1})) do
+      items = open_article_items(ids)
+      supersede_items(items, operation_ref)
+    else
+      false -> {:error, AlertWall.ErrorCat.invalid_item()}
+      {:error, _} = error -> error
+    end
+  end
+
+  def mark_articles_changed_batch_in_transaction(_, _) do
+    {:error, AlertWall.ErrorCat.invalid_item()}
+  end
+
   @doc "Supersedes open items for a target being permanently deleted."
   def mark_target_deleted_in_transaction(target_type, target_id, operation_ref)
       when target_type in [:article, :comment] and is_binary(target_id) and
@@ -234,20 +251,7 @@ defmodule GroupherServer.AlertWall.Persist do
   def mark_articles_deleted_in_transaction(article_ids, operation_ref)
       when is_list(article_ids) and is_binary(operation_ref) do
     with {:ok, :pass} <- require_transaction() do
-      # Article Wall identities use the UUID alone or the UUID with a colon-delimited scope.
-      items =
-        from(item in Item,
-          where:
-            item.owner == :cms and item.target_type == :article and item.status == :open and
-              fragment("split_part(?, ':', 1) COLLATE \"C\"", item.target_id) in ^article_ids,
-          order_by: [
-            asc: fragment("split_part(?, ':', 1) COLLATE \"C\"", item.target_id),
-            asc: item.id
-          ],
-          lock: "FOR UPDATE"
-        )
-        |> Repo.all()
-
+      items = open_article_items(article_ids)
       supersede_deleted_targets(items, operation_ref)
     end
   end
@@ -280,6 +284,22 @@ defmodule GroupherServer.AlertWall.Persist do
         lock: "FOR UPDATE"
       )
     )
+  end
+
+  defp open_article_items([]), do: []
+
+  defp open_article_items(article_ids) do
+    from(item in Item,
+      where:
+        item.owner == :cms and item.target_type == :article and item.status == :open and
+          fragment("split_part(?, ':', 1) COLLATE \"C\"", item.target_id) in ^article_ids,
+      order_by: [
+        asc: fragment("split_part(?, ':', 1) COLLATE \"C\"", item.target_id),
+        asc: item.id
+      ],
+      lock: "FOR UPDATE"
+    )
+    |> Repo.all()
   end
 
   defp deleted_target_items(target_type, target_id) do

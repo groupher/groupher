@@ -17,8 +17,7 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
     ArticleCoAuthor,
     ArticleCoAuthorRequest,
     Author,
-    CommunityLifecycle,
-    DocsTrashedArticle
+    CommunityLifecycle
   }
 
   alias Helper.ORM
@@ -327,7 +326,10 @@ defmodule GroupherServer.CMS.Articles.CoAuthors.Query do
         MapSet.new()
 
       ids ->
-        from(doc in DocsTrashedArticle, where: doc.article_id in ^ids, select: doc.article_id)
+        from(doc in GroupherServer.CMS.Docs.Trash.unplaced(),
+          where: doc.article_id in ^ids,
+          select: doc.article_id
+        )
         |> Repo.all()
         |> MapSet.new()
     end

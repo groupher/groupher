@@ -96,6 +96,78 @@ export type RemoveCommunityAdminVariables = {
   commandId: string
 }
 
+export type ImportSource =
+  | { platform: 'github'; repo: string; branch: string; contentRoot: string }
+  | { platform: 'archive'; sourceKey: string; artifactRef: string }
+
+export type ImportTarget = {
+  targetKey: string
+  sourceCollectionKeys: string[]
+} & (
+  | { existingCollectionId: string; newCollectionSpec?: never }
+  | {
+      existingCollectionId?: never
+      newCollectionSpec: { name: string; slug: string; requestKey: string }
+    }
+)
+
+export type ImportDecision = {
+  targetKey: string
+} & (
+  | {
+      contentKey: string
+      sourceCollectionKey?: never
+      nodeKey?: never
+      action:
+        | 'keepLocal'
+        | 'useSource'
+        | 'skip'
+        | 'independentCopy'
+        | 'share'
+        | 'confirmMapping'
+        | 'confirmMappingKeepLocal'
+        | 'confirmMappingUseSource'
+    }
+  | {
+      contentKey?: never
+      sourceCollectionKey: string
+      nodeKey: string
+      action: 'keepLocal' | 'useSource'
+    }
+)
+
+export type ImportJob = {
+  jobId: string
+  status: string
+  planRevision: number
+  expiresAt: string
+  progress: JsonValue
+  sourceCollections: JsonValue[]
+  targets: JsonValue[]
+  plan: JsonValue
+  errorCode: string | null
+  retryable: boolean
+  retryGeneration: string | null
+  actions: string[]
+}
+
+export type ImportJobVariables = { community: string; jobId: string }
+export type StartDocImportVariables = { community: string; source: ImportSource; commandId: string }
+export type RetryDocImportVariables = ImportJobVariables & {
+  commandId: string
+  retryGeneration: string
+}
+export type SelectDocImportTargetsVariables = ImportJobVariables & {
+  planRevision: number
+  targets: ImportTarget[]
+  decisions: ImportDecision[]
+}
+export type ConfirmDocImportVariables = ImportJobVariables & {
+  planRevision: number
+  commandId: string
+  decisions: ImportDecision[]
+}
+
 export type GraphQLRequestOptions = {
   endpoint: URL
   document: string

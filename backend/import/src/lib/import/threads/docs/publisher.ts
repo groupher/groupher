@@ -1,28 +1,23 @@
 /**
- * Prepares title provenance once per Apply Workflow, then publishes and stages
- * one selected source document per durable step.
- *
- *   Analysis -> selected title sources
- *   R2 Markdown + title source -> BodyBag -> Phoenix staging -> Job status
- *
- * @see docs/import/markdown-title-normalization.md
- * @see docs/import/import-error-handling.md
+ * 将来源 Markdown 转为编辑器节点，再由发布器生成单篇暂存结果。
+ * Markdown -> 规范正文 -> BodyBag、跳过或失败
  */
-import { ArtimentPublisherError, publishArtiment } from '@groupher/publisher'
+import { ArtimentPublisherError, publishArtiment, type TArtimentBodyBag } from '@groupher/publisher'
 
 import { DocumentImporterError } from '../../../document-importer/error'
 import { deserializeMarkdown, type TMarkdownSource } from '../../../document-importer/markdown'
-import type { PreviewStore } from '../../core/preview-store'
-import {
-  MAX_BATCH_BYTES,
-  MAX_BODY_BAG_BYTES,
-  stageDocImportBodies,
-  stageDocImportRequestBytes,
-  type TDocImportFailed,
-  type TDocImportStageItem,
-} from '../../transport/phoenix/docsImport'
 import { extractDocumentSource } from './analyzer/documentFile'
 import { consumePromotedHeading, type TDocumentTitleSource } from './documentTitle'
+
+export const MAX_BODY_BAG_BYTES = 5 * 1024 * 1024
+export type TDocImportFailed = {
+  externalRef: string
+  failed: { code: string; message: string; stage: 'source' | 'conversion' }
+}
+export type TDocImportStageItem =
+  | TDocImportFailed
+  | { externalRef: string; bodyBag: TArtimentBodyBag }
+  | { externalRef: string; skipped: { code: 'content_too_large' } }
 
 const MARKDOWN_SOURCE_BY_FRAMEWORK = {
   docusaurus: 'docusaurus',
@@ -34,70 +29,32 @@ const MARKDOWN_SOURCE_BY_FRAMEWORK = {
   vitepress: 'vitepress',
 } satisfies Record<string, TMarkdownSource>
 
-const markdownSourceForFramework = (framework: string): TMarkdownSource =>
+/**
+ * 选择框架对应的 Markdown 方言，未知框架使用 groupher。
+ * @example
+ * markdownSourceForFramework('mkdocs') // 'mkdocs-material'
+ */
+export const markdownSourceForFramework = (framework: string): TMarkdownSource =>
   MARKDOWN_SOURCE_BY_FRAMEWORK[framework as keyof typeof MARKDOWN_SOURCE_BY_FRAMEWORK] ?? 'groupher'
 
-type TPreviewAttempt = { attemptRef: string; previewRef: string }
-
-/** Checkpoints only the codec and ordered title origins needed by subsequent steps. */
-export const prepareDocStaging = async (
-  store: Pick<PreviewStore, 'getAnalysis'>,
-  { previewRef, attemptRef }: TPreviewAttempt,
-  sourceRefs: readonly string[],
-): Promise<{ markdownSource: TMarkdownSource; titleSources: (TDocumentTitleSource | null)[] }> => {
-  const analysis = await store.getAnalysis(previewRef, attemptRef)
-  if (!analysis) throw new Error('Preview analysis is missing.')
-  const titles = new Map(analysis.documents.map((doc) => [doc.sourceRef, doc.titleSource]))
-  return {
-    markdownSource: markdownSourceForFramework(analysis.tree.source.framework),
-    titleSources: sourceRefs.map((ref) => titles.get(ref) ?? null),
-  }
-}
-
-/** Reads one source body by key and returns the Job status after staging its outcome. */
-export const stagePreviewDoc = async (
-  store: Pick<PreviewStore, 'getSource'>,
-  {
-    community,
-    jobRef,
-    previewRef,
-    attemptRef,
-  }: TPreviewAttempt & { community: string; jobRef: string },
-  sourceRef: string,
-  markdownSource: TMarkdownSource,
-  titleSource: TDocumentTitleSource | null,
-): Promise<string> => {
-  const source = await store.getSource(previewRef, attemptRef, sourceRef)
-  let item: TDocImportStageItem
-  if (!source) {
-    item = sourceFailure(sourceRef, `Preview source ${sourceRef} is missing.`)
-  } else if (!titleSource) {
-    item = sourceFailure(sourceRef, `Preview metadata ${sourceRef} is missing.`)
-  } else {
-    item = await publishSource(sourceRef, source.markdown, markdownSource, titleSource)
-  }
-  if (stageDocImportRequestBytes(community, jobRef, [item]) > MAX_BATCH_BYTES) {
-    throw new Error(`Preview source ${sourceRef} exceeds the GraphQL request byte limit.`)
-  }
-  return stageDocImportBodies(community, jobRef, [item], {
-    serviceSubject: 'service:import',
-  })
-}
-
-const sourceFailure = (externalRef: string, message: string): TDocImportFailed => ({
-  externalRef,
-  failed: { code: 'source_missing', message, stage: 'source' },
-})
-
-const publishSource = async (
-  externalRef: string,
+/** 提取正文并按来源方言解析，仅在标题来自正文时处理已提升的标题。 */
+export const normalizeSource = (
   markdown: string,
   source: TMarkdownSource,
   titleSource: TDocumentTitleSource,
+) =>
+  consumePromotedHeading(
+    deserializeMarkdown(extractDocumentSource(markdown).body, { source }),
+    titleSource,
+  )
+
+/** 生成 BodyBag，超出容量时返回跳过项，转换失败时返回带来源标识的错误项。 */
+export const publishSource = async (
+  externalRef: string,
+  body: unknown,
 ): Promise<TDocImportStageItem> => {
   try {
-    const value = deserializeMarkdown(extractDocumentSource(markdown).body, { source })
-    const bodyBag = await publishArtiment(consumePromotedHeading(value, titleSource))
+    const bodyBag = await publishArtiment(body)
     if (Buffer.byteLength(JSON.stringify(bodyBag), 'utf8') > MAX_BODY_BAG_BYTES) {
       return { externalRef, skipped: { code: 'content_too_large' } }
     }

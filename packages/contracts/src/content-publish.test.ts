@@ -145,10 +145,10 @@ describe('content publish command parser', () => {
     ).toMatchObject({ ok: false, issues: [{ path: 'action', code: 'unknown_action' }] })
   })
 
-  it('requires both Queue and queued-copy revisions for a Docs save', () => {
+  it('requires the collection and both revisions for a Docs queue save', () => {
     const command = {
       action: CONTENT_PUBLISH_ACTION.SAVE_DOC_QUEUE_COPY,
-      target: { community: 'home', articleId: 'doc' },
+      target: { community: 'home', collectionId: 'cloud-id', articleId: 'doc' },
       payload: {
         content: { format: CONTENT_SOURCE_FORMAT.PLATE, value: [] },
         title: 'Doc',
@@ -160,6 +160,9 @@ describe('content publish command parser', () => {
       queueRevision: 2,
     }
     expect(parseContentPublishCommand(command)).toEqual({ ok: true, value: command })
+    expect(
+      parseContentPublishCommand({ ...command, target: { community: 'home', articleId: 'doc' } }),
+    ).toMatchObject({ ok: false, issues: [{ path: 'target.collectionId' }] })
     expect(parseContentPublishCommand({ ...command, queueRevision: -1 })).toMatchObject({
       ok: false,
       issues: [{ path: 'queueRevision' }],

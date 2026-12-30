@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
 import { browserGraphQLRequest } from '~/graphql/client'
+import type { DocCoverQuery } from '~/graphql/generated/graphql'
 import { graphqlQueryOptions } from '~/query'
 import { executeCommand } from '~/query/mutation/optimistic/execute'
 import type { TDocCoverLayout } from '~/spec'
@@ -15,16 +16,12 @@ import type {
   TDocCovers,
   TDocCoverPinnedDocAppearance,
 } from '~/unit/DocCovers/spec'
+import { collectionCover } from '~/unit/DocThread/cover'
 
 import DashboardSchema from '../../../schema/docs'
 import { SIDE_TREE_NODE_TYPE } from '../Editor/SideTree/constant'
 import { workspaceTabs } from '../Editor/SideTree/helper/workspace'
 import type { TSideTreeGroup, TSideTreePage, TWorkspaceNode } from '../Editor/SideTree/spec'
-
-const EMPTY_DOC_COVERS: TDocCovers = {
-  cards: [],
-  pinnedDocs: [],
-}
 
 type TRet = {
   community: string
@@ -65,15 +62,16 @@ const collectPages = (
 /**
  * Dashboard cover consumes the display-ready docCover query directly.
  */
-export default function useLogic(): TRet {
+export default function useLogic(collectionId: string, collectionSlug: string): TRet {
   const { slug: community } = useCommunity()
   const { accountScope } = useAccount()
   const dashboard = useDsbShell()
   const { data, refetch: reloadCover } = useQuery(
-    graphqlQueryOptions<{ docCover?: TDocCovers }>(
+    graphqlQueryOptions<DocCoverQuery>(
       S.docCover,
       {
         community,
+        collectionId,
         view: DOC_COVER_VIEW.DASHBOARD,
       },
       { accountScope },
@@ -84,11 +82,15 @@ export default function useLogic(): TRet {
       DashboardSchema.docsWorkspaceTree,
       {
         community,
+        collectionId,
       },
       { accountScope },
     ),
   )
-  const coverData = data?.docCover ?? EMPTY_DOC_COVERS
+  const coverData = useMemo(
+    () => collectionCover(data?.docCover, collectionSlug),
+    [data?.docCover, collectionSlug],
+  )
   const docs = useMemo<TCoverDocOption[]>(
     () =>
       workspaceTabs(treeData?.docsWorkspaceTree?.nodes ?? []).flatMap((tab) =>
@@ -116,7 +118,7 @@ export default function useLogic(): TRet {
   const pinDoc = async (nodeId: string): Promise<void> => {
     await executeCommand({
       request: (variables) => browserGraphQLRequest(DashboardSchema.pinDocToCover, variables),
-      variables: { community, nodeId },
+      variables: { community, collectionId, nodeId },
     })
     reload()
   }
@@ -124,7 +126,7 @@ export default function useLogic(): TRet {
   const unpinDoc = async (nodeId: string): Promise<void> => {
     await executeCommand({
       request: (variables) => browserGraphQLRequest(DashboardSchema.unpinDocFromCover, variables),
-      variables: { community, nodeId },
+      variables: { community, collectionId, nodeId },
     })
     reload()
   }
@@ -133,7 +135,7 @@ export default function useLogic(): TRet {
     await executeCommand({
       request: (variables) =>
         browserGraphQLRequest(DashboardSchema.reorderDocCoverPinnedDocs, variables),
-      variables: { community, nodeIds: pinnedDocs.map((doc) => doc.nodeId) },
+      variables: { community, collectionId, nodeIds: pinnedDocs.map((doc) => doc.nodeId) },
     })
     void reloadCover()
   }
@@ -145,7 +147,7 @@ export default function useLogic(): TRet {
     await executeCommand({
       request: (variables) =>
         browserGraphQLRequest(DashboardSchema.updatePinnedDocAppearance, variables),
-      variables: { community, nodeId, appearance: JSON.stringify(appearance) },
+      variables: { community, collectionId, nodeId, appearance: JSON.stringify(appearance) },
     })
     void reloadCover()
   }

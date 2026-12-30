@@ -59,6 +59,7 @@ defmodule GroupherServer.CMS.Model.Community do
   def max_pinned_article_count_per_thread, do: @max_pinned_article_count_per_thread
 
   schema "communities" do
+    field(:docs_collection_id, Ecto.UUID, virtual: true)
     field(:ref, :string, read_after_writes: true)
     field(:title, :string)
     field(:aka, :string)

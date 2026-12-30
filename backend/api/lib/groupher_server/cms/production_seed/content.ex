@@ -127,10 +127,19 @@ defmodule GroupherServer.CMS.ProductionSeed.Content do
     resources =
       Enum.zip(@fixtures, input["entries"])
       |> Map.new(fn {{name, thread, slug}, attrs} ->
+        community = communities[slug]
+
+        community =
+          if thread == :doc do
+            command!(CMS.Docs.Collections.ensure_default(community), name)
+          else
+            community
+          end
+
         public =
           command!(
             create_public_article(
-              communities[slug],
+              community,
               thread,
               %{
                 title: attrs["title"],
@@ -145,7 +154,13 @@ defmodule GroupherServer.CMS.ProductionSeed.Content do
           )
 
         article = Repo.get!(Article, public.id)
-        {name, describe(article, communities[slug], public)}
+        resource = describe(article, community, public)
+
+        if thread == :doc do
+          {name, Map.put(resource, "collectionId", community.docs_collection_id)}
+        else
+          {name, resource}
+        end
       end)
 
     Privileges.with_temporary_root!(admin.id, fn ->

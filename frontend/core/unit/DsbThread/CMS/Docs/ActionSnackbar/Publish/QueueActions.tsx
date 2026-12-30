@@ -5,8 +5,11 @@ import type { DocsMergeField, DocsMergeSide } from '~/graphql/generated/graphql'
 import useTrans from '~/hooks/useTrans'
 import BaseDrawer from '~/ui/Drawer'
 
+import useCollectionId from '../../Editor/collection'
 import useDocsEditor from '../../Editor/store/hooks'
 import QueueEditorDrawer from './QueueEditorDrawer'
+import QueueNavigation from './QueueNavigation'
+import ReleaseImpact from './ReleaseImpact'
 import useActionSalon from './salon/action_group'
 import useDrawerSalon from './salon/drawer'
 import type { TPublishQueueController } from './usePublishQueue'
@@ -24,6 +27,7 @@ const APPROVAL_LABELS = {
 
 const QueueActions: FC<TProps> = ({ queue }) => {
   const { t } = useTrans()
+  const collectionId = useCollectionId()
   const action = useActionSalon()
   const drawer = useDrawerSalon()
   const { docDraftInfo, publishView } = useDocsEditor()
@@ -41,6 +45,14 @@ const QueueActions: FC<TProps> = ({ queue }) => {
 
   return (
     <>
+      {queue.pendingRelease && (
+        <ReleaseImpact
+          impact={queue.pendingRelease.impact}
+          refreshed={queue.pendingRelease.refreshed}
+          onCancel={queue.cancelRelease}
+          onConfirm={queue.confirmRelease}
+        />
+      )}
       {publication && (
         <Suspense fallback={null}>
           <Publication queue={queue} onClose={() => setPublication(false)} />
@@ -188,6 +200,7 @@ const QueueActions: FC<TProps> = ({ queue }) => {
                   </button>
                 </div>
               ))}
+              {show && queue.queue && <QueueNavigation queue={queue} blocked={blocked} />}
               {!!queue.queue?.treeChanges.length && (
                 <div>
                   {t('dsb.doc.queue.tree_changes')}: {queue.queue.treeChanges.length}
@@ -221,6 +234,7 @@ const QueueActions: FC<TProps> = ({ queue }) => {
       {editing && (
         <QueueEditorDrawer
           {...editing}
+          collectionId={collectionId}
           onClose={() => setEditing(null)}
           onSaved={() => void queue.refetch()}
         />

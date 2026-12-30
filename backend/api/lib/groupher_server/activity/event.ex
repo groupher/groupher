@@ -189,6 +189,13 @@ defmodule GroupherServer.Activity.Event do
       Activity.Event.log(Activity.Post, post, :created, actor: actor)
   """
   def log(handler, resource, action, opts) do
+    with {:ok, attrs} <- validated_attrs(handler, resource, action, opts) do
+      insert(handler.schema(), attrs)
+    end
+  end
+
+  @doc false
+  def validated_attrs(handler, resource, action, opts) do
     with {:ok, _} <- validate_action(action),
          {:ok, contract} <- fetch_contract(handler, action),
          {:ok, descriptor} <- handler.describe(resource, action, opts),
@@ -216,9 +223,7 @@ defmodule GroupherServer.Activity.Event do
           rejection_code: outcome.rejection_code
         })
 
-      schema = handler.schema()
-
-      insert(schema, attrs)
+      {:ok, attrs}
     else
       error -> ErrorCat.normalize_result(error)
     end

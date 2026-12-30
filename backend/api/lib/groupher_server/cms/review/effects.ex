@@ -21,6 +21,12 @@ defmodule GroupherServer.CMS.Review.Effects do
     register(request_attrs(request_id, operation_ref, defer_wakeup))
   end
 
+  @doc "使用与单条审核完全相同的事件身份和交付配置。"
+  def enqueue_doc_reviews_batch(requests) do
+    attrs = Enum.map(requests, &request_attrs(&1.id, &1.operation_ref, false))
+    CMS.Outbox.send_batch(attrs)
+  end
+
   @doc "交接原审核请求，保留原始请求身份及输入。"
   def handoff(%ArtimentReview{} = request) do
     with {:ok, event} <- register(directed_attrs(request)),

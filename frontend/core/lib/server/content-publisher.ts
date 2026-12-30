@@ -378,6 +378,7 @@ const saveDocQueueCopy = async (
       bodyBag: graphqlBodyBag(bodyBag),
       commandId: command.commandId,
       community: command.target.community,
+      collectionId: command.target.collectionId,
       queueRevision: command.queueRevision,
       workingCopyRevision: command.revision,
       title: command.payload.title,

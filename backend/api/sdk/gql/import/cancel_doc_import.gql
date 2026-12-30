@@ -1,0 +1,16 @@
+mutation CancelDocImport($community: String!, $jobId: ID!) {
+  cancelDocImport(community: $community, jobId: $jobId) {
+    jobId
+    status
+    planRevision
+    expiresAt
+    progress
+    targets
+    sourceCollections
+    plan
+    errorCode
+    retryable
+    retryGeneration
+    actions
+  }
+}

@@ -21,7 +21,7 @@ defmodule GroupherServer.CMS.Widgets.ItemEdits do
 
   def list(user, community, target) do
     Repo.transact(fn ->
-      with {:ok, owner} <- admitted_owner(user, community, target),
+      with {:ok, owner} <- admitted_owner(user, community, target, :read),
            {:ok, context} <- context(owner, user, community.id) do
         {:ok, Enum.flat_map([:annotation, :attachment], &Repo.all(items(context, &1)))}
       else
@@ -57,7 +57,7 @@ defmodule GroupherServer.CMS.Widgets.ItemEdits do
   def upload(user, community, target, type, id, command_id, file) do
     Repo.transact(fn ->
       with {:ok, command} <- uuid(command_id),
-           {:ok, owner} <- admitted_owner(user, community, target),
+           {:ok, owner} <- admitted_owner(user, community, target, :upload),
            {:ok, context} <- context(owner, user, community.id),
            {:ok, _} <- visible_item(context, type, id) do
         CMS.Assets.Upload.create_bound_intent(context.widget_id, community, user, command, file)
@@ -97,21 +97,39 @@ defmodule GroupherServer.CMS.Widgets.ItemEdits do
 
   def apply_changes(_, _, _, _, _), do: {:error, :invalid_widget_item}
 
-  defp admitted_owner(user, community, %{working_copy_id: work_id, article: path} = target)
+  defp check_copy_access(user, community, %Article{thread: :doc} = article, :upload) do
+    CMS.Gate.check_in_transaction(user, :edit_article, article, community)
+  end
+
+  defp check_copy_access(user, community, article, _operation) do
+    CMS.Gate.check_working_copy_read_in_transaction(user, article, community)
+  end
+
+  defp admitted_owner(
+         user,
+         community,
+         %{working_copy_id: work_id, article: path} = target,
+         operation
+       )
        when not is_map_key(target, :comment_inner_id) do
     with {:ok, id} <- uuid(work_id),
          {:ok, article} <- CMS.FrontDesk.article(path, user, view: :identity),
-         {:ok, _} <-
-           CMS.Gate.check_working_copy_read_in_transaction(user, article, community),
+         {:ok, _} <- check_copy_access(user, community, article, operation),
          %ArticleWorkingCopy{article_id: article_id} = work <- Repo.get(ArticleWorkingCopy, id),
-         true <- article_id == article.id do
+         true <- article_id == article.id,
+         {:ok, :pass} <- CMS.Articles.WorkingCopy.Access.generic_save(article, work) do
       {:ok, work}
     else
       _ -> {:error, :permission_denied}
     end
   end
 
-  defp admitted_owner(user, _community, %{comment_inner_id: reply, article: path} = target)
+  defp admitted_owner(
+         user,
+         _community,
+         %{comment_inner_id: reply, article: path} = target,
+         _operation
+       )
        when not is_map_key(target, :working_copy_id) do
     with {:ok, comment} <- CMS.FrontDesk.comment(%{article: path, inner_id: reply}, user),
          {:ok, canonical} <-
@@ -122,7 +140,7 @@ defmodule GroupherServer.CMS.Widgets.ItemEdits do
     end
   end
 
-  defp admitted_owner(_, _, _), do: {:error, :permission_denied}
+  defp admitted_owner(_, _, _, _), do: {:error, :permission_denied}
 
   defp context(owner, %{id: author, type: :registered}, community) do
     sources =

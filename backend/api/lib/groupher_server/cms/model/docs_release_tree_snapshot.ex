@@ -12,6 +12,7 @@ defmodule GroupherServer.CMS.Model.DocsReleaseTreeSnapshot do
 
   schema "doc_tree_snapshots" do
     field(:community_id, :integer)
+    field(:collection_id, Ecto.UUID)
     field(:tree_json, :map)
     field(:created_at, :utc_datetime)
   end
@@ -19,7 +20,8 @@ defmodule GroupherServer.CMS.Model.DocsReleaseTreeSnapshot do
   @doc "Builds one complete V1 tree snapshot in its publication transaction."
   def changeset(snapshot, attrs) do
     snapshot
-    |> cast(attrs, [:community_id, :tree_json, :created_at])
-    |> validate_required([:community_id, :tree_json, :created_at])
+    |> cast(attrs, [:community_id, :collection_id, :tree_json, :created_at])
+    |> validate_required([:community_id, :collection_id, :tree_json, :created_at])
+    |> foreign_key_constraint(:collection_id)
   end
 end

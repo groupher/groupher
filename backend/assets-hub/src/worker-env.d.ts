@@ -54,6 +54,14 @@ type MessageBatch<Body = unknown> = {
 interface Env {
   ASSET_DELETE_QUEUE: Queue
   ASSETS_BUCKET: R2Bucket
+  DOC_IMAGES_BUCKET: {
+    get(key: string): Promise<R2ObjectBody | null>
+    put(
+      key: string,
+      bytes: Uint8Array,
+      options: { onlyIf?: { etagDoesNotMatch: string }; httpMetadata: { contentType: string } },
+    ): Promise<R2Object | null>
+  }
   ASSETS_HUB_CAPABILITY_SECRET?: string
   GENERATED_IMAGE_BATCHES: DurableObjectNamespace<
     import('./generated-batch-do').GeneratedImageBatchDO

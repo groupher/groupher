@@ -12,6 +12,7 @@ defmodule GroupherServer.CMS.DocCover.Commands.UpdatePinnedDocAppearance do
 
   alias GroupherServer.CMS
   alias CMS.DocCover.Persist
+  alias CMS.DocTree.Commands.CollectionTarget
   alias CMS.Model.Community
 
   @doc """
@@ -28,9 +29,11 @@ defmodule GroupherServer.CMS.DocCover.Commands.UpdatePinnedDocAppearance do
     gate(fn candidate -> CMS.Gate.check_in_transaction(actor, :manage_docs, candidate) end)
 
     change(fn canonical, operation_ref ->
-      CMS.DocTree.Publication.Presentation.write(canonical, operation_ref, fn ->
-        Persist.update_pinned_doc_appearance(canonical, node_id, appearance)
-      end)
+      with {:ok, canonical} <- CollectionTarget.restore(community, canonical) do
+        CMS.DocTree.Publication.Presentation.write(canonical, operation_ref, fn ->
+          Persist.update_pinned_doc_appearance(canonical, node_id, appearance)
+        end)
+      end
     end)
   end
 end

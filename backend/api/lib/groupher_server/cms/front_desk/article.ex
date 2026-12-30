@@ -644,7 +644,7 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
   def read_snapshot(article_id, snapshot_id, %Community{} = community, actor, opts \\ []) do
     with {:ok, _article_id} <- Ecto.UUID.cast(article_id),
          {:ok, _snapshot_id} <- Ecto.UUID.cast(snapshot_id) do
-      read_version(article_id, community, actor, opts, fn article ->
+      read_version(article_id, community, actor, opts, :snapshot, fn article ->
         CMS.Articles.snapshot(article, community, snapshot_id)
       end)
     else
@@ -658,25 +658,31 @@ defmodule GroupherServer.CMS.FrontDesk.Article do
   def read_working_copy(article_id, working_copy_id, %Community{} = community, actor, opts \\ []) do
     with {:ok, _article_id} <- Ecto.UUID.cast(article_id),
          {:ok, _working_copy_id} <- Ecto.UUID.cast(working_copy_id) do
-      read_version(article_id, community, actor, opts, fn article ->
-        with {:ok, :pass} <-
-               CMS.Articles.CoAuthors.reject_member_working_copy_access(article, actor) do
-          CMS.Articles.working_copy(article, community, working_copy_id)
-        end
+      read_version(article_id, community, actor, opts, :working_copy, fn article ->
+        CMS.Articles.working_copy(article, community, working_copy_id)
       end)
     else
       _ -> {:error, ArticleErrorCat.article_not_found("Article WorkingCopy not found")}
     end
   end
 
-  defp read_version(article_id, community, actor, opts, load_version) do
+  defp read_version(article_id, community, actor, opts, kind, load_version) do
     case Keyword.get(opts, :mode, :admin) do
       :admin when not is_nil(actor) ->
-        with {:ok, article} <- ORM.find(Article, article_id, preload: [author: :user]),
-             {:ok, canonical} <-
-               WorkingCopyAccess.access_check(actor, :edit, article, community),
-             {:ok, version} <- load_version.(canonical) do
-          {:ok, version}
+        with {:ok, article} <- ORM.find(Article, article_id, preload: [author: :user]) do
+          if kind == :working_copy and article.thread == :doc do
+            Repo.transact(fn ->
+              with {:ok, canonical} <-
+                     CMS.Gate.check_working_copy_read_in_transaction(actor, article, community) do
+                load_version.(canonical)
+              end
+            end)
+          else
+            with {:ok, canonical} <-
+                   WorkingCopyAccess.access_check(actor, :edit, article, community) do
+              load_version.(canonical)
+            end
+          end
         end
 
       :internal when is_nil(actor) ->

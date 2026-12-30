@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 
 import {
   CreateDocsWorkspaceNodeDocument,
+  DocsCollectionsDocument,
   DocsWorkspaceTreeDocument,
 } from '../../../core/lib/graphql/generated/graphql'
 import { visitSignedIn } from '../../fixtures/account-menu'
@@ -31,14 +32,19 @@ test(
     const pinTitle = 'Project reference'
 
     await visitSignedIn(owner, portal)
+    const { docsCollections } = await updateDashboard(owner, DocsCollectionsDocument, { community })
+    const collectionId = docsCollections.defaultCollectionId
+    expect(collectionId).toBeTruthy()
     const { docsWorkspaceTree } = await updateDashboard(owner, DocsWorkspaceTreeDocument, {
       community,
+      collectionId,
     })
     const { createDocsWorkspaceNode: tab } = await updateDashboard(
       owner,
       CreateDocsWorkspaceNodeDocument,
       {
         community,
+        collectionId,
         treeRevision: docsWorkspaceTree.treeRevision,
         input: { type: 'TAB', title: tabTitle },
       },
@@ -48,6 +54,7 @@ test(
       CreateDocsWorkspaceNodeDocument,
       {
         community,
+        collectionId,
         treeRevision: tab.treeRevision,
         parentNodeId: tab.nodeId,
         input: {
@@ -137,7 +144,10 @@ test(
     await tabs.getByRole('button', { name: renamedTab, exact: true }).click()
     await expect(pinLink).toBeVisible()
     await expect(pinMask).toHaveCSS('mask-image', /\/icons\/lucide\/bookmark\.svg/)
-    const savedTree = await updateDashboard(owner, DocsWorkspaceTreeDocument, { community })
+    const savedTree = await updateDashboard(owner, DocsWorkspaceTreeDocument, {
+      community,
+      collectionId,
+    })
     expect(savedTree.docsWorkspaceTree.nodes).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ nodeId: tab.nodeId, title: renamedTab }),

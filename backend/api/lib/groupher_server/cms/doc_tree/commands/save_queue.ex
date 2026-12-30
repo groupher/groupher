@@ -7,16 +7,17 @@ defmodule GroupherServer.CMS.DocTree.Commands.SaveQueue do
   use GroupherServer.CommandPipeline, adapter: GroupherServer.CMS.CommandPipelineAdapter
   alias GroupherServer.{Accounts, CMS}
   alias Accounts.Model.User
-  alias CMS.DocTree.Commands.{QueueAccess, SaveQueueConfirmation}
+  alias CMS.DocTree.Commands.{CollectionTarget, QueueAccess, SaveQueueConfirmation}
   alias CMS.DocTree.Publish.Queue
   alias CMS.Model.Community
 
   @pipeline operation: :docs_save_queue,
             confirmation: SaveQueueConfirmation,
             target: :community,
-            params: [:queue_revision, :article_id, :work_revision, :attrs]
+            params: [:collection_id, :queue_revision, :article_id, :work_revision, :attrs]
   receipt_pipeline run_receipt(
                      community,
+                     collection_id,
                      queue_revision,
                      article_id,
                      work_revision,
@@ -24,6 +25,8 @@ defmodule GroupherServer.CMS.DocTree.Commands.SaveQueue do
                      actor,
                      command_id
                    ) do
+    prepare(fn -> CollectionTarget.prepare(community, collection_id) end)
+
     gate(fn candidate -> QueueAccess.authorize_body_write(candidate, article_id, actor) end)
 
     change(fn canonical, operation_ref ->
@@ -47,6 +50,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.SaveQueue do
        %SaveQueueConfirmation{
          data: %{
            "community_id" => community.id,
+           "collection_id" => collection_id,
            "article_id" => result.working_copy.article_id,
            "queue_revision" => result.queue.queue_revision,
            "working_copy_revision" => result.working_copy.revision
@@ -72,6 +76,7 @@ defmodule GroupherServer.CMS.DocTree.Commands.SaveQueue do
              is_binary(command_id) do
     run_receipt(
       community,
+      community.docs_collection_id,
       queue_revision,
       article_id,
       work_revision,
@@ -91,11 +96,12 @@ defmodule GroupherServer.CMS.DocTree.Commands.SaveQueue do
              "queue_revision" => queue_revision,
              "working_copy_revision" => work_revision
            }
-         },
+         } = confirmation,
          %Community{id: id} = community,
          actor
        ) do
-    with {:ok, _} <-
+    with {:ok, community} <- CollectionTarget.replay(community, confirmation),
+         {:ok, _} <-
            QueueAccess.authorize_body_write_after_commit(community, article_id, actor) do
       {:ok, %{queue_revision: queue_revision, working_copy_revision: work_revision}}
     end

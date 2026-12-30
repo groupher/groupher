@@ -27,7 +27,7 @@ import { blog as blogDocument } from '~/schemas/pages/blog'
 import { changelog, changelogPage } from '~/schemas/pages/changelog'
 import { commentPage } from '~/schemas/pages/comment'
 import { community as communityDocument } from '~/schemas/pages/community'
-import { doc, docPublicTree } from '~/schemas/pages/doc'
+import { doc, docPublicNode, docPublicTree, docsCollections } from '~/schemas/pages/doc'
 import { post as postDocument, postPage } from '~/schemas/pages/post'
 import {
   postTicketProgress as postTicketProgressDocument,
@@ -312,30 +312,64 @@ const loadPostTicketProgress = createServerFn({ method: 'GET', strict: false })
     return (result.data?.postTicketProgress ?? []) as unknown as readonly TPostTicketProgress[]
   })
 
-const loadDocTree = createServerFn({ method: 'GET', strict: false })
+const loadDocCollections = createServerFn({ method: 'GET', strict: false })
   .validator((data: { community: string }) => data)
   .handler(async ({ data }) => {
-    setCommunityPageCacheHeaders(data.community, [CACHE_TAG.docTreeCache(data.community)])
-    // 导航树只允许匿名公开投影，私有社区的已授权正文可独立阅读。
+    setCommunityPageCacheHeaders(data.community, [CACHE_TAG.docTreeCache(data.community)], true)
+    const result = await withArticlePageCachePolicy(() =>
+      fetchGraphQL<ResultOf<typeof docsCollections>>(
+        docsCollections,
+        { community: data.community },
+        getPrivateRequestToken(),
+        { allowErrorCodes: [5504] },
+      ),
+    )
+    if (!result.data?.docsCollections) setPrivateCacheHeader()
+    return result.data?.docsCollections ?? null
+  })
+
+const loadDocNode = createServerFn({ method: 'GET', strict: false })
+  .validator((data: { community: string; collectionId: string; nodeId: string }) => data)
+  .handler(async ({ data }) => {
+    setPrivateCacheHeader()
+    const result = await fetchGraphQL<ResultOf<typeof docPublicNode>>(
+      docPublicNode,
+      data,
+      getPrivateRequestToken(),
+      {
+        allowErrorCodes: [5504],
+      },
+    )
+    return result.data?.docPublicNode ?? null
+  })
+
+const loadDocTree = createServerFn({ method: 'GET', strict: false })
+  .validator((data: { community: string; collectionId: string; anonymous?: boolean }) => data)
+  .handler(async ({ data }) => {
+    setCommunityPageCacheHeaders(data.community, [CACHE_TAG.docTreeCache(data.community)], true)
+    // 共享 Query 只能写入匿名投影，成员直读随当前请求授权。
     const result = await withArticlePageCachePolicy(() =>
       fetchGraphQL<ResultOf<typeof docPublicTree>>(
         docPublicTree,
-        { community: data.community },
-        null,
+        { community: data.community, collectionId: data.collectionId },
+        data.anonymous ? null : getPrivateRequestToken(),
         { allowErrorCodes: [5504] },
       ),
     )
     if (!result.data?.docPublicTree) setPrivateCacheHeader()
-    return result.data?.docPublicTree as unknown as TDocPublicTree | null
+    return (result.data?.docPublicTree ?? null) as unknown as TDocPublicTree | null
   })
 
 const loadDoc = createServerFn({ method: 'GET', strict: false })
-  .validator((data: { community: string; innerId: string }) => data)
+  .validator((data: { community: string; innerId: string; anonymous?: boolean }) => data)
   .handler(async ({ data }) => {
-    setCommunityPageCacheHeaders(data.community, [
-      CACHE_TAG.articleCache(data.community, THREAD.DOC, data.innerId),
-    ])
-    const token = getPrivateRequestToken()
+    // 镜像正文和绑定可独立于目录版本变化，直达请求必须读取当前公开头。
+    setCommunityPageCacheHeaders(
+      data.community,
+      [CACHE_TAG.articleCache(data.community, THREAD.DOC, data.innerId)],
+      true,
+    )
+    const token = data.anonymous ? null : getPrivateRequestToken()
     const result = await withArticlePageCachePolicy(() =>
       fetchGraphQL<ResultOf<typeof doc>>(
         doc,
@@ -380,6 +414,8 @@ export {
   loadComments,
   loadCommunity,
   loadDoc,
+  loadDocCollections,
+  loadDocNode,
   loadDocTree,
   loadKanban,
   loadPost,

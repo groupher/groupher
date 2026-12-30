@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { SIDE_TREE_NODE_TYPE } from '../SideTree/constant'
 import {
   composeDocDraftInfo,
+  composeDraftSaveInput,
+  composeEditorDraft,
+  draftBodySnapshot,
   composeEditorDraftFromSession,
   composeEditorDraftMeta,
   composeWorkingCopySession,
@@ -10,6 +13,23 @@ import {
 } from './helper'
 
 describe('Docs working copy editor session', () => {
+  it('stores cloneable rich text snapshots when the editor exposes nested proxies', () => {
+    const leaf = new Proxy({ text: 'Desktop install v1' }, {})
+    const draft = composeEditorDraft({
+      docId: 'guide',
+      slug: 'guide',
+      title: 'Guide',
+      subtitle: '',
+      bodyValue: [{ type: 'p', children: [leaf] }],
+    })
+    const saved = composeDraftSaveInput(draft, 'guide')
+    leaf.text = 'later edit'
+    expect(structuredClone(saved.value)).toEqual([
+      { type: 'p', children: [{ text: 'Desktop install v1' }] },
+    ])
+    expect(structuredClone(draftBodySnapshot(draft))).toEqual(saved.value)
+  })
+
   it('loads the saved body, Article identity and optimistic revision', () => {
     const session = composeWorkingCopySession(
       {

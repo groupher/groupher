@@ -2,7 +2,9 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import useTrans from '~/hooks/useTrans'
 import { dsbRoutes, Link } from '~/platform'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
+import DocExport from '~/unit/DsbThread/CMS/Docs/Export'
 import Portal from '~/unit/DsbThread/Portal'
 import useSalon from '~/unit/DsbThread/salon/placeholder'
 import useWorkspaceMenuAccess from '~/unit/DsbThread/SideMenu/useWorkspaceMenuAccess'
@@ -14,6 +16,7 @@ export const Route = createFileRoute('/$community/import-export')({
 function ImportExportPage() {
   const { t } = useTrans()
   const { slug } = useCommunity()
+  const { accountScope } = useAccount()
   const { canAccess } = useWorkspaceMenuAccess()
   const s = useSalon()
   return (
@@ -29,7 +32,7 @@ function ImportExportPage() {
             {t('dsb.menu.doc.import')}
           </Link>
         )}
-        <div className={s.holder}>{t('dsb.workspace.import_export_unavailable')}</div>
+        <DocExport key={JSON.stringify([slug, accountScope])} />
       </div>
     </div>
   )

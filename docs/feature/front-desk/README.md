@@ -22,6 +22,8 @@ F2 与 F5 的独立联验中，评论创建、回复和编辑一次投影 `versi
 
 > 2026-11-20 工作区已实施：[Article 读取统一与版本接口](../../migrations/frontdesk-article-unification.md)。普通读取统一返回带当前社区的扁平 Article；ArticleView/with_community 已删除；指定 Snapshot、WorkingCopy 有独立入口。读取 mode 使用 `:admin`，内部 policy mode 使用 `:owner`。命名迁移覆盖 Article、Community、Doc、Comment 和 ArticleLog；Community 的 Admin 读取允许所有者或 Admin，owner 仅所有者，并修正 `Communities.fetch` 将 owner 请求扩大为 admin 的转换。Article public 批量接受 actor，但不改变公开可见集合。发布记录见上述迁移文档。
 
+公开批量读取可直接将路径列表交给 `GroupherServer.FrontDesk.article/1`。最多 100 项，保留可见项的输入顺序并跳过缺失或不可见项。写入前的完整性检查仍由命令负责。
+
 FrontDesk 负责 User、Community、Article、Comment 等顶层资源的稳定读取、Article/Comment 有界批量读取，以及少量稳定业务关系。
 
 单资源/批量转发与 list/pagi Query 的已确认边界、现存绕行和待实施验收见

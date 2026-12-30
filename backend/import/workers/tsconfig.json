@@ -9,5 +9,10 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["../cf-worker.ts", "importWorkflow.ts"]
+  "include": [
+    "../cf-worker.ts",
+    "importWorkflow.ts",
+    "../src/importApply.test.ts",
+    "../src/lib/import/archive.test.ts"
+  ]
 }

@@ -18,10 +18,12 @@ defmodule GroupherServer.CMS.DocTree.PostPublishConflictRead do
   }
 
   @doc "Returns the conflict and current revisions, or nil when no conflict exists."
-  def read(%Community{} = community, article_id, %User{} = actor) when is_binary(article_id) do
+  def read(%Community{docs_collection_id: collection_id} = community, article_id, %User{} = actor)
+      when is_binary(collection_id) and is_binary(article_id) do
     Repo.transact(fn ->
       with {:ok, article_id} <- Ecto.UUID.cast(article_id),
-           {:ok, community} <- CMS.Gate.Access.Check.community(actor, :manage_docs, community),
+           {:ok, authorized} <- CMS.Gate.Access.Check.community(actor, :manage_docs, community),
+           {:ok, community} <- CMS.Docs.Collections.target(authorized, collection_id),
            {:ok, :acquired} <- SiteLock.acquire(community),
            {:ok, :pass} <- QueueAccess.authorize(community, article_id, actor) do
         case Repo.one(
@@ -32,7 +34,10 @@ defmodule GroupherServer.CMS.DocTree.PostPublishConflictRead do
                      w.scope_id == c.article_id,
                  join: p in ArticlePublic,
                  on: p.article_id == c.article_id and p.snapshot_id == c.published_snapshot_id,
-                 where: c.community_id == ^community.id and c.article_id == ^article_id,
+                 where:
+                   c.community_id == ^community.id and
+                     c.collection_id == ^community.docs_collection_id and
+                     c.article_id == ^article_id,
                  select: %{
                    public_snapshot_id: c.published_snapshot_id,
                    working_copy_id: w.id,
@@ -43,7 +48,10 @@ defmodule GroupherServer.CMS.DocTree.PostPublishConflictRead do
           nil ->
             if Repo.exists?(
                  from(c in DocsPostPublishConflict,
-                   where: c.community_id == ^community.id and c.article_id == ^article_id
+                   where:
+                     c.community_id == ^community.id and
+                       c.collection_id == ^community.docs_collection_id and
+                       c.article_id == ^article_id
                  )
                ) do
               {:error, :invalid_doc_conflict_owner}

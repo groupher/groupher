@@ -12,6 +12,7 @@ defmodule GroupherServer.CMS.Model.DocsRelease do
 
   schema "doc_publish_releases" do
     field(:community_id, :integer)
+    field(:collection_id, Ecto.UUID)
     field(:tree_snapshot_id, :integer)
     field(:queue_revision, :integer)
     field(:base_release_id, :integer)
@@ -27,6 +28,7 @@ defmodule GroupherServer.CMS.Model.DocsRelease do
     release
     |> cast(attrs, [
       :community_id,
+      :collection_id,
       :tree_snapshot_id,
       :queue_revision,
       :base_release_id,
@@ -38,11 +40,13 @@ defmodule GroupherServer.CMS.Model.DocsRelease do
     ])
     |> validate_required([
       :community_id,
+      :collection_id,
       :tree_snapshot_id,
       :queue_revision,
       :plan_format_version,
       :published_by_id,
       :published_at
     ])
+    |> foreign_key_constraint(:collection_id)
   end
 end

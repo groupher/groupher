@@ -14,7 +14,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.TargetTree do
   alias CMS.DocTree.Const
 
   @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden)a
-  @target_fields @fields -- [:node_id]
+  @node_fields [:unlisted | @fields]
+  @target_fields @node_fields -- [:node_id]
   @types [:tab, :group, :page, :link, :pin]
   @max_depth Const.max_depth()
 
@@ -78,6 +79,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.TargetTree do
       node.type in @types and is_integer(node.index) and node.index >= 0 and
       is_binary(node.title) and String.trim(node.title) != "" and
       String.length(node.title) <= 100 and is_boolean(node.hidden) and
+      is_boolean(Map.get(node, :unlisted, false)) and
+      (node.type == :page or not Map.get(node, :unlisted, false)) and
       (is_nil(node.marker) or is_map(node.marker)) and
       (is_nil(node.badge) or is_binary(node.badge)) and valid_shape?(node)
   end
@@ -85,10 +88,10 @@ defmodule GroupherServer.CMS.DocTree.Publish.TargetTree do
   defp valid_node?(_), do: false
 
   defp normalize_node(%{type: :page} = node) do
-    node |> Map.take(@fields) |> Map.update!(:doc_id, &Ecto.UUID.cast!/1)
+    node |> Map.take(@node_fields) |> Map.update!(:doc_id, &Ecto.UUID.cast!/1)
   end
 
-  defp normalize_node(node), do: Map.take(node, @fields)
+  defp normalize_node(node), do: Map.take(node, @node_fields)
 
   defp valid_shape?(%{type: :tab, parent_node_id: nil, doc_id: nil, href: nil}), do: true
 

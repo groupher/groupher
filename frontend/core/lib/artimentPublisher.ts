@@ -18,6 +18,7 @@ export type TSaveDocWorkingCopyInput = {
 }
 
 export type TSaveDocQueueCopyInput = Omit<TSaveDocWorkingCopyInput, 'workingCopyId'> & {
+  collectionId: string
   queueRevision: number
 }
 
@@ -36,6 +37,7 @@ export type TSaveArticleBodyWorkingCopyInput = {
 export const saveDocQueueCopy = async <TResult>({
   value,
   community,
+  collectionId,
   articleId,
   title,
   subtitle,
@@ -46,7 +48,7 @@ export const saveDocQueueCopy = async <TResult>({
 }: TSaveDocQueueCopyInput): Promise<TResult> =>
   publishContentCommand<TResult>({
     action: CONTENT_PUBLISH_ACTION.SAVE_DOC_QUEUE_COPY,
-    target: { community, articleId },
+    target: { community, collectionId, articleId },
     payload: { content: { format: CONTENT_SOURCE_FORMAT.PLATE, value }, slug, subtitle, title },
     revision,
     queueRevision,

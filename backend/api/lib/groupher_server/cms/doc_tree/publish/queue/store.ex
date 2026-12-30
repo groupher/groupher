@@ -25,28 +25,45 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Store do
   @content_versions @versions -- [:approval_policy_revision]
 
   @doc "Reads the Queue or its unpersisted empty state without initializing a row."
-  def read(%Community{id: id}) when is_integer(id) and id > 0 do
-    case Repo.get_by(DocsPublishQueue, community_id: id) do
-      nil -> {:ok, %DocsPublishQueue{community_id: id}}
-      queue -> {:ok, queue}
+  def read(%Community{id: id, docs_collection_id: collection_id} = community)
+      when is_integer(id) and id > 0 and is_binary(collection_id) do
+    with {:ok, target} <- CMS.Docs.Collections.target(community, collection_id) do
+      case Repo.get_by(DocsPublishQueue,
+             community_id: id,
+             collection_id: target.docs_collection_id
+           ) do
+        nil ->
+          {:ok, %DocsPublishQueue{community_id: id, collection_id: target.docs_collection_id}}
+
+        queue ->
+          {:ok, queue}
+      end
     end
   end
 
   def read(_community), do: {:error, :invalid_docs_site}
 
-  @doc "Initializes and locks the site's single Queue inside the caller transaction."
+  @doc "Initializes and locks the Collection's Queue inside the caller transaction."
   def lock_or_create(%Community{id: id} = community) when is_integer(id) and id > 0 do
     with {:ok, :acquired} <- SiteLock.acquire(community) do
       now = DateTime.utc_now(:second)
 
       Repo.insert_all(
         DocsPublishQueue,
-        [%{id: Ecto.UUID.generate(), community_id: id, inserted_at: now, updated_at: now}],
+        [
+          %{
+            id: Ecto.UUID.generate(),
+            community_id: id,
+            collection_id: community.docs_collection_id,
+            inserted_at: now,
+            updated_at: now
+          }
+        ],
         on_conflict: :nothing,
-        conflict_target: [:community_id]
+        conflict_target: [:collection_id]
       )
 
-      case locked_queue(id) do
+      case locked_queue(community) do
         %DocsPublishQueue{} = queue -> {:ok, queue}
         nil -> {:error, :queue_initialization_failed}
       end
@@ -59,7 +76,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Store do
   def advance(%Community{id: id} = community, %DocsPublishQueue{id: queue_id}, expected, changes)
       when is_integer(id) and id > 0 and is_binary(queue_id) and is_map(expected) and
              is_list(changes) and changes == [] do
-    advance_locked(community, id, queue_id, expected, changes, nil)
+    advance_locked(community, queue_id, expected, changes, nil)
   end
 
   def advance(%Community{}, %DocsPublishQueue{}, expected, changes)
@@ -81,7 +98,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Store do
              is_list(changes) and is_binary(operation_ref) do
     case Ecto.UUID.cast(operation_ref) do
       {:ok, operation_ref} ->
-        advance_locked(community, id, queue_id, expected, changes, operation_ref)
+        advance_locked(community, queue_id, expected, changes, operation_ref)
 
       :error ->
         {:error, :invalid_operation_ref}
@@ -92,10 +109,10 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Store do
     {:error, :invalid_queue_versions}
   end
 
-  defp advance_locked(community, id, queue_id, expected, changes, operation_ref) do
+  defp advance_locked(community, queue_id, expected, changes, operation_ref) do
     with {:ok, :pass} <- validate_versions(expected, changes),
          {:ok, :acquired} <- SiteLock.acquire(community),
-         %DocsPublishQueue{id: ^queue_id} = queue <- locked_queue(id),
+         %DocsPublishQueue{id: ^queue_id} = queue <- locked_queue(community),
          {:ok, :pass} <- check_expected(queue, expected),
          {:ok, :pass} <- check_overflow(queue, changes) do
       case changes do
@@ -123,7 +140,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Store do
              is_binary(operation_ref) and
              is_boolean(approval_required) and is_boolean(allow_self_approval) do
     with {:ok, :acquired} <- SiteLock.acquire(community),
-         %DocsPublishQueue{id: ^queue_id} = queue <- locked_queue(id),
+         %DocsPublishQueue{id: ^queue_id} = queue <- locked_queue(community),
          {:ok, :pass} <- check_expected(queue, %{approval_policy_revision: expected_revision}) do
       if queue.approval_required == approval_required and
            queue.allow_self_approval == allow_self_approval do
@@ -155,10 +172,12 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Store do
     {:error, :invalid_queue_policy}
   end
 
-  defp locked_queue(community_id) do
+  defp locked_queue(community) do
     Repo.one(
       from(queue in DocsPublishQueue,
-        where: queue.community_id == ^community_id,
+        where:
+          queue.community_id == ^community.id and
+            queue.collection_id == ^community.docs_collection_id,
         lock: "FOR UPDATE"
       )
     )

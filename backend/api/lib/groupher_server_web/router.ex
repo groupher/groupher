@@ -56,6 +56,11 @@ defmodule GroupherServerWeb.Router do
     plug(GroupherServerWeb.Context)
   end
 
+  scope "/api/docs/assets", log: false do
+    pipe_through(:submission_asset)
+    get("/:assetPublicRef", GroupherServerWeb.Controller.DocAsset, :show)
+  end
+
   scope "/api/submission-attachments" do
     pipe_through(:submission_asset)
 
@@ -120,6 +125,26 @@ defmodule GroupherServerWeb.Router do
 
     post("/mcp-calls", GroupherServerWeb.Controller.McpMonitor, :record)
     post("/mcp-feedbacks", GroupherServerWeb.Controller.McpMonitor, :feedback)
+  end
+
+  scope "/api/docs/export", log: false do
+    pipe_through(:graph_no_store)
+    post("/prepare", GroupherServerWeb.Controller.DocExport, :prepare)
+    post("/download", GroupherServerWeb.Controller.DocExport, :download)
+  end
+
+  scope "/internal/import", log: false do
+    pipe_through(:graph_no_store)
+    post("/archive/authorize", GroupherServerWeb.Controller.Import, :authorize_archive)
+    post("/archive", GroupherServerWeb.Controller.Import, :archive)
+    post("/plan", GroupherServerWeb.Controller.Import, :plan)
+    post("/claim", GroupherServerWeb.Controller.Import, :claim)
+    post("/complete", GroupherServerWeb.Controller.Import, :complete)
+    post("/fail", GroupherServerWeb.Controller.Import, :fail)
+    post("/assets", GroupherServerWeb.Controller.Import, :asset)
+    post("/stage", GroupherServerWeb.Controller.Import, :stage)
+    post("/resume", GroupherServerWeb.Controller.Import, :resume)
+    post("/apply", GroupherServerWeb.Controller.Import, :apply)
   end
 
   scope "/internal/event-hub", log: false do

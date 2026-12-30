@@ -11,6 +11,8 @@ defmodule GroupherServer.Test.CMS.DocTree.HistoryPurgeTest do
     ArticleWorkingCopy,
     CommunityLifecycle,
     ArticleHistoryOwner,
+    DocsCollection,
+    DocsCollectionSetting,
     DocsPublishQueue,
     DocsQueueArticle
   }
@@ -21,6 +23,10 @@ defmodule GroupherServer.Test.CMS.DocTree.HistoryPurgeTest do
 
   test "a failed history deletion rolls back Community destroy and every content change" do
     {community, doc, _, user} = mock_article(:doc)
+
+    {:ok, other_collection} =
+      CMS.Docs.Collections.create(community, %{title: "Other", slug: "other"})
+
     {_, ordinary, _, _} = mock_article(:post, community, user)
     {_, other, _, _} = mock_article(:post)
 
@@ -78,6 +84,12 @@ defmodule GroupherServer.Test.CMS.DocTree.HistoryPurgeTest do
     end
 
     assert Repo.get_by!(CommunityLifecycle, community_id: community.id).state == :pending_destroy
+
+    assert Repo.get!(DocsCollectionSetting, community.id).default_collection_id ==
+             community.docs_collection_id
+
+    assert Repo.get!(DocsCollection, community.docs_collection_id)
+    assert Repo.get!(DocsCollection, other_collection.docs_collection_id)
     assert Repo.get!(ArticlePublic, doc.id).snapshot_id == snapshot.id
     assert Repo.get!(CMS.Model.BindingInstance, original.id) == original
     assert Repo.get!(CMS.Model.BindingInstance, ordinary_instance.id) == ordinary_instance
@@ -91,7 +103,10 @@ defmodule GroupherServer.Test.CMS.DocTree.HistoryPurgeTest do
     assert {:ok, %{state: :destroy}} =
              CMS.Communities.Lifecycle.destroy(community.id, operation_ref: Ecto.UUID.generate())
 
+    refute Repo.get(DocsCollectionSetting, community.id)
+    refute Repo.get(DocsCollection, community.docs_collection_id)
     refute Repo.get(Article, doc.id)
+    refute Repo.get(DocsCollection, other_collection.docs_collection_id)
     assert Repo.get!(CMS.Model.BindingInstance, original.id).close_reason == :purge
     assert Repo.get!(CMS.Model.BindingInstance, ordinary_instance.id).close_reason == :purge
     refute Repo.get(ArticleSnapshot, snapshot.id)
@@ -124,6 +139,7 @@ defmodule GroupherServer.Test.CMS.DocTree.HistoryPurgeTest do
              )
 
     assert {:ok, queue} = Queue.read(community)
+    assert queue.collection_id == community.docs_collection_id
     member = Repo.get_by!(DocsQueueArticle, queue_id: queue.id, article_id: doc.id)
     queue_work = Repo.get!(ArticleWorkingCopy, member.working_copy_id)
     assert queue_work.id != work.id
@@ -150,6 +166,8 @@ defmodule GroupherServer.Test.CMS.DocTree.HistoryPurgeTest do
     refute Repo.get(ArticleWorkingCopy, work.id)
     refute Repo.get(ArticleWorkingCopy, queue_work.id)
     refute Repo.get(ArticleSnapshot, public.snapshot_id)
+    refute Repo.get(DocsCollectionSetting, community.id)
+    refute Repo.get(DocsCollection, community.docs_collection_id)
     refute Repo.get(Article, doc.id)
     refute Repo.get(DocsPublishQueue, queue.id)
     assert Repo.get_by!(CommunityLifecycle, community_id: community.id).state == :destroy

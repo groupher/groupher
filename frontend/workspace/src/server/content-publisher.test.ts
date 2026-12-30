@@ -44,13 +44,14 @@ describe('handleContentPublishRequest', () => {
         subtitle: '',
         slug: 'queue',
       },
-      target: { articleId: 'doc-id', community: 'home' },
+      target: { articleId: 'doc-id', community: 'home', collectionId: 'cloud-id' },
     }
     const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       const upstream = JSON.parse(String(init?.body))
       expect(upstream.query).toContain('saveDocsQueueCopy(')
       expect(upstream.variables).toMatchObject({
         articleId: 'doc-id',
+        collectionId: 'cloud-id',
         queueRevision: 5,
         workingCopyRevision: 3,
         title: 'Queue',
@@ -142,6 +143,29 @@ describe('handleContentPublishRequest', () => {
       expect(await response.json()).toMatchObject({ error: { code: 'command_account_mismatch' } })
     },
   )
+
+  it('保存带编辑器段落 ID 和无 ID 图片的草稿，保留资源引用和版本', async () => {
+    const value = [
+      { type: 'p', id: 'paragraph-1', children: [{ text: '草稿验证专用' }] },
+      { type: 'img', assetPublicRef: 'asset_diagram', children: [{ text: '' }] },
+    ]
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const { variables } = JSON.parse(String(init?.body))
+      expect(variables.revision).toBe(command.revision)
+      expect(JSON.parse(variables.bodyBag.json)).toEqual(value)
+      expect(variables.bodyBag.html).toContain('data-asset-public-ref="asset_diagram"')
+      return Response.json({ data: { saveWorkingCopy: { docId: 'doc-id', version: 4 } } })
+    })
+    const response = await handleContentPublishRequest(
+      request({
+        ...command,
+        payload: { ...command.payload, content: { ...command.payload.content, value } },
+      }),
+      { backendToken: 'user-token', fetcher: fetcher as typeof fetch, serviceAuthClient },
+    )
+    expect(response.status).toBe(200)
+    expect(fetcher).toHaveBeenCalledOnce()
+  })
 
   it('uses a fixed operation and separates service and user credentials', async () => {
     const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {

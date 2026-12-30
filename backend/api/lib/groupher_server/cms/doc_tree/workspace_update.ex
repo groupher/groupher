@@ -13,8 +13,8 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceUpdate do
   alias CMS.DocTree.{Publish.Queue.Dependencies, WorkspacePersist}
   alias CMS.Model.{Article, Community, DocsPublishQueue, DocsQueueTreeChange, DocsTreeNode}
 
-  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden)a
-  @patch_fields ~w(title href marker badge hidden)a
+  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden unlisted)a
+  @patch_fields ~w(title href marker badge hidden unlisted)a
 
   @doc "Updates one node, automatically staging its visible Queue change when applicable."
   def run(
@@ -29,7 +29,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceUpdate do
       when is_integer(revision) and revision >= 0 and is_binary(node_id) and is_map(patch) do
     with {:ok, patch} <- normalize_patch(patch),
          {:ok, queue} <- Queue.advance(community, queue, %{tree_lock_version: revision}, []),
-         rows <- WorkspacePersist.lock_nodes(community),
+         rows when is_list(rows) <- WorkspacePersist.lock_nodes(community),
          draft <- Enum.map(rows, &Map.take(&1, @fields)),
          {:ok, updated_draft} <- update_node(draft, node_id, patch),
          public <- public_nodes(community),
@@ -76,7 +76,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceUpdate do
       when is_integer(revision) and revision >= 0 and is_binary(node_id) and
              (is_binary(parent) or is_nil(parent)) and is_integer(position) and position >= 0 do
     with {:ok, queue} <- Queue.advance(community, queue, %{tree_lock_version: revision}, []),
-         rows <- WorkspacePersist.lock_nodes(community),
+         rows when is_list(rows) <- WorkspacePersist.lock_nodes(community),
          draft <- Enum.map(rows, &Map.take(&1, @fields)),
          {:ok, %{target: target}} <- TreeOrder.move(draft, node_id, parent, position),
          public <- public_nodes(community),
@@ -108,11 +108,92 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceUpdate do
 
   def move(_, _, _, _, _, _, _, _), do: {:error, :invalid_tree_input}
 
+  @doc "仅将选定的独立导航加入当前队列，保持草稿及正文候选不变。"
+  def enqueue_navigation(
+        community,
+        queue,
+        tree_revision,
+        queue_revision,
+        ids,
+        actor,
+        operation_ref
+      ) do
+    expected = %{tree_lock_version: tree_revision, queue_revision: queue_revision}
+
+    with {:ok, queue} <- Queue.advance(community, queue, expected, []),
+         rows when is_list(rows) <- WorkspacePersist.lock_nodes(community),
+         draft <- Enum.map(rows, &Map.take(&1, @fields)),
+         {:ok, draft} <- TargetTree.build(draft, []),
+         public <- public_nodes(community),
+         {:ok, decoded} <- queue_changes(queue) |> TreeCodec.decode_changes(),
+         {:ok, current} <- TargetTree.build(public, decoded),
+         {:ok, selected} <- select_navigation(draft, public, current, ids),
+         {:ok, target} <- insert_navigation(draft, current, selected),
+         changed <- changed_ids(current, target),
+         {:ok, :pass} <- authorize_docs(community, [current, target], changed, actor),
+         {:ok, :pass} <- CMS.DocTree.Publish.NavigationTargets.verify(community, target, selected),
+         {:ok, result} <-
+           Queue.reconcile_tree(
+             community,
+             queue,
+             queue_revision,
+             public,
+             target,
+             actor,
+             operation_ref
+           ) do
+      {:ok, result}
+    end
+  end
+
+  defp select_navigation(draft, public, current, ids) do
+    requested = MapSet.new(ids)
+    selected = Enum.filter(draft, &MapSet.member?(requested, &1.node_id))
+    occupied = MapSet.new(public ++ current, & &1.node_id)
+    parents = MapSet.new(current, & &1.node_id)
+
+    cond do
+      length(selected) != length(ids) or Enum.any?(selected, &(&1.type not in [:pin, :link])) ->
+        {:error, :invalid_tree_input}
+
+      not MapSet.disjoint?(requested, occupied) ->
+        {:error, :docs_navigation_already_queued}
+
+      Enum.any?(selected, &(not MapSet.member?(parents, &1.parent_node_id))) ->
+        {:error, :docs_navigation_parent_missing}
+
+      true ->
+        {:ok, Enum.sort_by(selected, &{&1.parent_node_id, &1.index, &1.node_id})}
+    end
+  end
+
+  defp insert_navigation(draft, current, selected) do
+    Enum.reduce_while(selected, {:ok, current}, fn node, {:ok, nodes} ->
+      position = queue_position(draft, nodes, node)
+
+      with {:ok, %{target: target}} <- TreeOrder.insert(nodes, node, position),
+           true <- same_order?(draft, target, node) do
+        {:cont, {:ok, target}}
+      else
+        false -> {:halt, {:error, :docs_navigation_order_conflict}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp same_order?(draft, target, node) do
+    siblings = Enum.filter(target, &same_lane?(&1, node))
+    ids = MapSet.new(siblings, & &1.node_id)
+    expected = Enum.filter(draft, &MapSet.member?(ids, &1.node_id))
+    ordered = fn rows -> rows |> Enum.sort_by(& &1.index) |> Enum.map(& &1.node_id) end
+    ordered.(expected) == ordered.(siblings)
+  end
+
   @doc "Applies confirmed import navigation without publishing content or overwriting Q bodies."
   def import_nodes(%Community{} = community, imported, %User{} = actor, operation_ref)
       when is_list(imported) and is_binary(operation_ref) do
     with {:ok, queue} <- Queue.lock_or_create(community),
-         rows <- WorkspacePersist.lock_nodes(community),
+         rows when is_list(rows) <- WorkspacePersist.lock_nodes(community),
          draft <- Enum.map(rows, &Map.take(&1, @fields)),
          imported <- Enum.map(imported, &Map.take(&1, @fields)),
          ids <- MapSet.new(imported, & &1.node_id),
@@ -360,7 +441,9 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceUpdate do
   defp public_nodes(community) do
     Repo.all(
       from(n in DocsTreeNode,
-        where: n.community_id == ^community.id and n.stage == :public,
+        where:
+          n.community_id == ^community.id and n.collection_id == ^community.docs_collection_id and
+            n.stage == :public,
         order_by: n.node_id,
         lock: "FOR SHARE"
       )
@@ -371,7 +454,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceUpdate do
   defp queue_changes(queue) do
     Repo.all(
       from(c in DocsQueueTreeChange,
-        where: c.queue_id == ^queue.id,
+        where: c.queue_id == ^queue.id and c.collection_id == ^queue.collection_id,
         order_by: c.node_id,
         lock: "FOR UPDATE"
       )

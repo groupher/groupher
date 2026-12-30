@@ -1,70 +1,52 @@
 /**
- * Durable GitHub documentation analysis Workflow backed by R2 artifacts.
+ * 分析工作流固定来源修订并保留原始文件和数据集清单。
  *
- * GitHub revision -> parsed Dataset -> Preview artifacts in R2
+ * 领取尝试 -> GitHub 归档或原生 ZIP -> R2 清单 -> Phoenix 完成回调
  */
-import { createHash } from 'node:crypto'
 import { Readable, Transform, Writable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { createGunzip } from 'node:zlib'
 
 import type { R2Bucket } from '@cloudflare/workers-types'
+import { ARTIMENT_MAX_INPUT_BYTES } from '@groupher/publisher'
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers'
 import { NonRetryableError } from 'cloudflare:workflows'
 import tar from 'tar-stream'
 
+import { ArchiveTrace, isTimeout } from '../src/lib/import/archiveDiagnostics'
+import { DocsImportError } from '../src/lib/import/core/errors'
 import { createR2PreviewStore } from '../src/lib/import/core/preview-store/cloudflare'
-import {
-  READY_RECEIPT_SCHEMA_VERSION,
-  sha256Json,
-} from '../src/lib/import/core/preview-store/previewStore'
+import { sha256 } from '../src/lib/import/core/preview-store/previewStore'
+import type { Dispatch } from '../src/lib/import/core/workflowInstance'
 import { isCandidateSourceFile } from '../src/lib/import/platforms/github/repo/workspace/candidateFilter'
+import { isDocumentWithinRoot } from '../src/lib/import/threads/docs/analyzer/documentFile'
+import { archiveDataset } from '../src/lib/import/threads/docs/archiveDataset'
 import {
-  isDocumentWithinRoot,
-  parseDocument,
-  toDocumentTreeMetadata,
-  type TDocumentTreeMetadata,
-} from '../src/lib/import/threads/docs/analyzer/documentFile'
-import type {
-  TDocsDataset,
-  TDocImportPreview,
-  TDocImportSourceInfo,
-  TSourceAnalysis,
-  TSourceDocument,
+  ContractError,
+  type TSourceFile,
+  type TSourceWorkspace,
 } from '../src/lib/import/threads/docs/contracts'
-import type { TSourceFile, TSourceWorkspace } from '../src/lib/import/threads/docs/contracts'
+import type { Dataset } from '../src/lib/import/threads/docs/dataset'
+import { githubDataset } from '../src/lib/import/threads/docs/githubDataset'
 import {
-  previewDocImportTarget,
-  type TSourceInfo,
-} from '../src/lib/import/transport/phoenix/docsImport'
+  attemptFor,
+  CallbackError,
+  claimAttempt,
+  completeAttempt,
+  failAttempt,
+  type DatasetReceipt,
+  type GitHubSource,
+  type Source,
+} from '../src/lib/import/transport/phoenix/attempt'
 
-type TWorkflowPayload = {
-  attemptRef: string
-  community: string
-  previewRef: string
-  repoUrl: string
-}
 type TArtifactRef = TSourceFile & { artifactRef: string }
-type TWorkflowResult = {
-  analysisRef: string
-  artifactManifestRef: string
-  documentCount: number
-  expandedBytes: number
-  framework: string
-  retainedBytes: number
-  revision: string
-  repoUrl: string
-  sourceCommit: string
-  previewRef: string
-}
-
 type TExtractionStats = { expandedBytes: number; files: number; retainedBytes: number }
 
 const ARCHIVE_LIMITS = {
   expandedBytes: 500 * 1024 * 1024,
-  // The full 243-entry public docs repository has passed archive extraction.
-  files: 243,
-  documentBytes: 16 * 1024,
+  files: 5_000,
+  // Worker 独立的原始文本保护，转换后仍须校验 Plate、BodyBag 和请求大小。
+  documentBytes: ARTIMENT_MAX_INPUT_BYTES,
   pathBytes: 512,
   retainedBytes: 16 * 1024 * 1024,
   singleFileBytes: 10 * 1024 * 1024,
@@ -73,18 +55,8 @@ const ARCHIVE_LIMITS = {
 const MAX_COMPRESSED_ARCHIVE_BYTES = 50 * 1024 * 1024
 const R2_MULTIPART_PART_BYTES = 5 * 1024 * 1024
 const MAX_GITHUB_METADATA_BYTES = 1024 * 1024
-const MAX_ANALYZER_SOURCE_FILE_BYTES = 16 * 1024
 const MAX_GITHUB_REDIRECTS = 3
 const GITHUB_HOSTS = new Set(['api.github.com', 'codeload.github.com'])
-
-const isAnalyzerConfig = (path: string): boolean =>
-  /(^|\/)\.vitepress\/config(?:\/|\.)/.test(path) ||
-  /^(?:docusaurus\.config|sidebars)\.(?:[cm]?[jt]s)$/.test(path) ||
-  /^(?:mkdocs\.ya?ml|rspress\.config\.(?:[cm]?[jt]s)|source\.config\.ts)$/.test(path) ||
-  /(^|\/)astro\.config\.(?:[cm]?[jt]s)$/.test(path) ||
-  /(^|\/)\_meta\.(?:js|ts|tsx)$/.test(path) ||
-  path === 'app/_meta.global.tsx' ||
-  /(^|\/)meta\.json$/.test(path)
 
 const parsePublicGitHubRepo = (value: string) => {
   let url: URL
@@ -177,23 +149,21 @@ const readBoundedJson = async (response: Response) => {
     bytes.set(chunk, offset)
     offset += chunk.byteLength
   }
-  return JSON.parse(new TextDecoder().decode(bytes)) as { default_branch?: unknown; sha?: unknown }
+  return JSON.parse(new TextDecoder().decode(bytes)) as { sha?: unknown }
 }
 
 const resolveAndStoreGitHubArchive = async (
-  repoUrl: string,
+  input: GitHubSource,
   artifactRoot: string,
   bucket: R2Bucket,
 ) => {
-  const repo = parsePublicGitHubRepo(repoUrl)
-  const base = `https://api.github.com/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}`
-  const metadataResponse = await fetchGitHubResponse(base, 'application/vnd.github+json')
-  const metadata = await readBoundedJson(metadataResponse)
-  if (typeof metadata.default_branch !== 'string' || !metadata.default_branch) {
-    throw new NonRetryableError('github_default_branch_missing')
+  const repo = parsePublicGitHubRepo('https://github.com/' + input.repo)
+  if (input.branch === '.' || input.branch === '..') {
+    throw new NonRetryableError('invalid_github_branch')
   }
+  const base = `https://api.github.com/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}`
   const commitResponse = await fetchGitHubResponse(
-    `${base}/commits/${encodeURIComponent(metadata.default_branch)}`,
+    `${base}/commits/${encodeURIComponent(input.branch)}`,
     'application/vnd.github+json',
   )
   const commitMetadata = await readBoundedJson(commitResponse)
@@ -227,8 +197,6 @@ const resolveAndStoreGitHubArchive = async (
   await putUnknownLengthArchive(archiveRef, archive.body, contentLength, bucket)
   return {
     archiveRef,
-    branch: metadata.default_branch,
-    repoUrl: repo.repoUrl,
     sourceCommit: commitMetadata.sha,
   }
 }
@@ -301,6 +269,7 @@ const extractArchiveToR2 = async (
   archive: ReadableStream<Uint8Array>,
   artifactRoot: string,
   env: Env,
+  contentRoot: string,
 ): Promise<{ artifactRefs: TArtifactRef[]; stats: TExtractionStats }> => {
   const artifactRefs: TArtifactRef[] = []
   const paths = new Set<string>()
@@ -315,6 +284,10 @@ const extractArchiveToR2 = async (
   extract.on('entry', (rawHeader, entry, next) => {
     const header = rawHeader as { name: string; type: string; size: number }
     const processEntry = async () => {
+      if (!Number.isSafeInteger(header.size) || header.size < 0) {
+        throw new Error('invalid_archive_entry_size')
+      }
+      if (header.size > ARCHIVE_LIMITS.singleFileBytes) throw new Error('archive_single_file_limit')
       if (header.type === 'pax-header' || header.type === 'pax-global-header') {
         await pipeline(
           entry,
@@ -322,6 +295,7 @@ const extractArchiveToR2 = async (
         )
         return
       }
+      const path = archivePath(header.name)
       if (header.type === 'symlink' || header.type === 'link') {
         countFile()
         await pipeline(
@@ -334,7 +308,6 @@ const extractArchiveToR2 = async (
         throw new Error('unsafe_archive_entry')
       }
 
-      const path = archivePath(header.name)
       if (header.type === 'directory' || !path) {
         await pipeline(
           entry,
@@ -343,23 +316,31 @@ const extractArchiveToR2 = async (
         return
       }
       countFile()
+      if (paths.has(path)) throw new Error('duplicate_archive_path')
+      paths.add(path)
+      const markdown = /\.mdx?$/i.test(path)
+      const image =
+        /\.png$/i.test(path) && (contentRoot === '.' || path.startsWith(contentRoot + '/'))
+      const candidate =
+        image ||
+        (isCandidateSourceFile(path) && (!markdown || isDocumentWithinRoot(path, contentRoot)))
+      const fileLimit =
+        candidate && markdown ? ARCHIVE_LIMITS.documentBytes : ARCHIVE_LIMITS.singleFileBytes
+      if (header.size > fileLimit) throw new Error('archive_document_limit_exceeded')
+      if (candidate && stats.retainedBytes + header.size > ARCHIVE_LIMITS.retainedBytes) {
+        throw new Error('archive_retained_limit')
+      }
 
       let fileBytes = 0
       const countBytes = (size: number) => {
         fileBytes += size
-        stats.expandedBytes += size
-        if (fileBytes > ARCHIVE_LIMITS.singleFileBytes) throw new Error('archive_single_file_limit')
-        if (stats.expandedBytes > ARCHIVE_LIMITS.expandedBytes)
-          throw new Error('archive_expanded_limit')
+        if (fileBytes > fileLimit) throw new Error('archive_single_file_limit')
       }
 
-      if (!isCandidateSourceFile(path)) {
+      if (!candidate) {
         await pipeline(entry, byteSink(countBytes))
         return
       }
-      if (paths.has(path)) throw new Error('duplicate_archive_path')
-      paths.add(path)
-
       const counter = new Transform({
         transform(chunk: Buffer, _encoding, callback) {
           try {
@@ -376,17 +357,19 @@ const extractArchiveToR2 = async (
       })
       const key = `${artifactRoot}/source/${path}`
       const nodeStream = entry.pipe(counter) as Readable
-      if (!Number.isSafeInteger(header.size) || header.size < 0) {
-        throw new Error('invalid_archive_entry_size')
-      }
       const fixedLength = new FixedLengthStream(header.size)
       const persist = env.ARTIFACTS.put(key, fixedLength.readable, {
         httpMetadata: {
-          contentType: /\.mdx?$/i.test(path) ? 'text/markdown; charset=utf-8' : 'text/plain',
+          contentType: image
+            ? 'image/png'
+            : markdown
+              ? 'text/markdown; charset=utf-8'
+              : 'text/plain',
         },
       })
       const stream = nodeReadableToWebStream(nodeStream).pipeTo(fixedLength.writable)
       await Promise.all([persist, stream])
+      if (fileBytes !== header.size) throw new Error('invalid_archive_entry_size')
       artifactRefs.push({ artifactRef: key, path, sizeBytes: fileBytes })
     }
 
@@ -397,7 +380,18 @@ const extractArchiveToR2 = async (
   })
 
   try {
-    await pipeline(Readable.from(webChunks(archive)), createGunzip(), extract)
+    // 在 TAR 解析前计量完整解压流，包含目录、链接、PAX 元数据和填充。
+    const expanded = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        stats.expandedBytes += chunk.byteLength
+        if (stats.expandedBytes > ARCHIVE_LIMITS.expandedBytes) {
+          callback(new Error('archive_expanded_limit'))
+          return
+        }
+        callback(null, chunk)
+      },
+    })
+    await pipeline(Readable.from(webChunks(archive)), createGunzip(), expanded, extract)
   } catch (error) {
     const message = error instanceof Error ? error.message : 'invalid_repository_archive'
     if (
@@ -416,6 +410,7 @@ const extractArchiveToR2 = async (
 
 type Env = {
   ARTIFACTS: R2Bucket
+  IMPORT_COMPLETION_SECRET: string
 }
 
 const mergeChunks = (chunks: Uint8Array[], size: number): Uint8Array => {
@@ -491,19 +486,95 @@ const putUnknownLengthArchive = async (
   }
 }
 
-export class ImportWorkflow extends WorkflowEntrypoint<Env, TWorkflowPayload> {
-  async run(event: WorkflowEvent<TWorkflowPayload>, step: WorkflowStep): Promise<TWorkflowResult> {
-    const { attemptRef, community, previewRef } = event.payload
-    if (
-      !attemptRef ||
-      !community ||
-      !previewRef ||
-      !/^[a-zA-Z0-9_-]+$/.test(attemptRef) ||
-      !/^[a-zA-Z0-9_-]+$/.test(previewRef)
-    ) {
-      throw new NonRetryableError('docs_import_workflow_payload_invalid')
+const callback = async <T>(action: () => Promise<T> | T): Promise<T> => {
+  try {
+    return await action()
+  } catch (error) {
+    if (error instanceof CallbackError && !error.retryable) {
+      throw new NonRetryableError(error.code)
     }
-    const artifactRoot = `import/previews/${previewRef}/attempts/${attemptRef}/workflow/${event.instanceId}`
+    throw error
+  }
+}
+
+/** 核对实例与阶段，在工作流步骤中领取尝试并返回授权来源。 */
+export const claimWorkflow = async (
+  event: WorkflowEvent<Dispatch>,
+  step: WorkflowStep,
+  phase: Dispatch['phase'],
+) => {
+  const attempt = await callback(() => attemptFor(event.payload, event.instanceId))
+  if (attempt.phase !== phase) throw new NonRetryableError('import_input_invalid')
+  const claim = await step.do('claim import attempt', async () => {
+    const trace = new ArchiveTrace()
+    trace.begin('claim')
+    try {
+      const result = await callback(() => claimAttempt(attempt, trace))
+      trace.record('complete', 200)
+      return result
+    } catch (error) {
+      trace.record(
+        isTimeout(error)
+          ? 'timeout'
+          : error instanceof NonRetryableError
+            ? 'denied'
+            : 'service_error',
+      )
+      throw error
+    }
+  })
+  if (!(Date.parse(claim.expiresAt) > Date.now()))
+    throw new NonRetryableError('import_attempt_stale')
+  return { attempt, source: claim.source }
+}
+
+export class ImportWorkflow extends WorkflowEntrypoint<Env, Dispatch> {
+  async run(event: WorkflowEvent<Dispatch>, step: WorkflowStep): Promise<void> {
+    const { attempt, source } = await claimWorkflow(event, step, 'analyze')
+    let receipt: DatasetReceipt
+    try {
+      receipt = await this.analyze(source, attempt.instanceId, step)
+    } catch (error) {
+      const retryable =
+        error instanceof DocsImportError
+          ? error.retryable
+          : !(error instanceof NonRetryableError || error instanceof ContractError)
+      const code =
+        error instanceof DocsImportError
+          ? error.code
+          : error instanceof NonRetryableError && error.message.startsWith('archive_')
+            ? error.message
+            : error instanceof ContractError
+              ? 'import_input_invalid'
+              : 'doc_import_workflow_failed'
+      await step.do('record import failure', () =>
+        callback(() => failAttempt(attempt, code, retryable)),
+      )
+      throw error
+    }
+    // A lost completion response must replay the same receipt, never report a false failure.
+    await step.do('complete import attempt', () =>
+      callback(() => completeAttempt(attempt, receipt, this.env.IMPORT_COMPLETION_SECRET)),
+    )
+  }
+
+  private async analyze(
+    input: Source,
+    instanceId: string,
+    step: WorkflowStep,
+  ): Promise<DatasetReceipt> {
+    const artifactRoot = `import/previews/${instanceId}`
+    const store = createR2PreviewStore(this.env.ARTIFACTS)
+    const persist = async (dataset: Dataset): Promise<DatasetReceipt> => ({
+      datasetRef: `${artifactRoot}/dataset/manifest.json`,
+      sourceRevision: dataset.source.revision,
+      ...(await store.putManifest(instanceId, dataset)),
+    })
+    if (input.platform === 'archive') {
+      return step.do('validate native archive and persist Dataset', async () =>
+        persist(await archiveDataset(this.env.ARTIFACTS, store, instanceId, input)),
+      )
+    }
     const source = await step.do(
       'resolve and persist public GitHub archive',
       {
@@ -512,11 +583,7 @@ export class ImportWorkflow extends WorkflowEntrypoint<Env, TWorkflowPayload> {
       },
       async () => {
         try {
-          return await resolveAndStoreGitHubArchive(
-            event.payload.repoUrl,
-            artifactRoot,
-            this.env.ARTIFACTS,
-          )
+          return await resolveAndStoreGitHubArchive(input, artifactRoot, this.env.ARTIFACTS)
         } catch (error) {
           console.warn('[import] GitHub source fetch failed', {
             message: error instanceof Error ? error.message : String(error),
@@ -530,7 +597,12 @@ export class ImportWorkflow extends WorkflowEntrypoint<Env, TWorkflowPayload> {
     const extraction = await step.do('stream archive files into R2', async () => {
       const archive = await this.env.ARTIFACTS.get(archiveRef)
       if (!archive) throw new Error(`Workflow archive was not found: ${archiveRef}`)
-      const extracted = await extractArchiveToR2(archive.body, artifactRoot, this.env)
+      const extracted = await extractArchiveToR2(
+        archive.body,
+        artifactRoot,
+        this.env,
+        input.contentRoot,
+      )
       const artifactManifestRef = `${artifactRoot}/source-manifest.json`
       await this.env.ARTIFACTS.put(artifactManifestRef, JSON.stringify(extracted.artifactRefs), {
         httpMetadata: { contentType: 'application/json' },
@@ -554,199 +626,55 @@ export class ImportWorkflow extends WorkflowEntrypoint<Env, TWorkflowPayload> {
       files: artifactRefs
         .map(({ path, sizeBytes }) => ({ path, sizeBytes }))
         .sort((left, right) => left.path.localeCompare(right.path)),
-      revision: event.instanceId,
+      revision: source.sourceCommit,
+      readImage: async (path) => {
+        const reference = referencesByPath.get(path)
+        if (
+          !reference ||
+          !/\.png$/i.test(path) ||
+          (input.contentRoot !== '.' && !path.startsWith(input.contentRoot + '/'))
+        )
+          return null
+        const artifact = await this.env.ARTIFACTS.get(reference.artifactRef)
+        if (!artifact) return null
+        const bytes = new Uint8Array(await artifact.arrayBuffer())
+        if (bytes.byteLength !== reference.sizeBytes)
+          throw new ContractError('source', 'size mismatch')
+        return bytes
+      },
       readText: async (path) => {
         const reference = referencesByPath.get(path)
         if (!reference) throw new Error(`Workflow source file was not found: ${path}`)
         const artifact = await this.env.ARTIFACTS.get(reference.artifactRef)
         if (!artifact) throw new Error(`Workflow artifact was not found: ${reference.artifactRef}`)
-        return artifact.text()
+        const bytes = await artifact.arrayBuffer()
+        if (bytes.byteLength !== reference.sizeBytes)
+          throw new ContractError('source', 'size mismatch')
+        try {
+          return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+        } catch {
+          throw new ContractError('source', 'invalid UTF-8')
+        }
       },
     }
-    const { analyzeSourceTree } = await import('../src/lib/import/threads/docs/analyzer')
-    if (
-      workspace.files.some(
-        (file) => isAnalyzerConfig(file.path) && file.sizeBytes > MAX_ANALYZER_SOURCE_FILE_BYTES,
-      )
-    ) {
-      throw new NonRetryableError('source_analyzer_config_exceeds_free_cpu_budget')
-    }
-    const treePlan = await step.do('resolve Docs framework and content root', async () => {
-      const plan = await analyzeSourceTree(workspace, new Map())
-      return { source: plan.source }
-    })
-    const sourceFiles = workspace.files.filter((file) =>
-      isDocumentWithinRoot(file.path, treePlan.source.root),
-    )
-    if (sourceFiles.length + 7 > 1_024) {
-      throw new NonRetryableError('github_document_step_limit_exceeded')
-    }
-
-    const parsedDocuments: TSourceDocument[] = []
-    const treeDocuments = new Map<string, TDocumentTreeMetadata>()
-    const previewStore = createR2PreviewStore(this.env.ARTIFACTS)
-    if (!source.repoUrl || !source.sourceCommit) {
-      throw new NonRetryableError('docs_import_workflow_payload_invalid')
-    }
-    await step.do('validate import preview ownership', async () => {
-      const record = await previewStore.getRecord(previewRef)
-      if (!record || record.attemptRef !== attemptRef || record.community !== community) {
-        throw new NonRetryableError('docs_import_preview_record_missing')
-      }
-    })
-    for (const [index, file] of sourceFiles.entries()) {
-      const parsed = await step.do(`parse source document ${index + 1}`, async () => {
-        if (file.sizeBytes > ARCHIVE_LIMITS.documentBytes) {
-          throw new NonRetryableError(`source_document_exceeds_free_cpu_budget:${file.path}`)
-        }
-        const markdown = await workspace.readText(file.path)
-        const document = parseDocument(file.path, markdown, treePlan.source.root, file.sizeBytes)
-        if (
-          document.title.length > 512 ||
-          (document.metadataTitle?.length ?? 0) > 512 ||
-          (typeof document.frontmatter.sidebar_label === 'string' &&
-            document.frontmatter.sidebar_label.length > 512)
-        ) {
-          throw new NonRetryableError(`source_document_title_too_long:${file.path}`)
-        }
-        await previewStore.putDatasetSource(previewRef, attemptRef, {
-          markdown,
-          sourceRef: document.sourcePath,
+    return step.do('build GitHub Dataset', async () => {
+      const dataset = await githubDataset(store, instanceId, input, workspace)
+      for (const asset of dataset.assets) {
+        const bytes = await workspace.readImage!(asset.path)
+        if (!bytes || sha256(bytes) !== asset.digest)
+          throw new ContractError('asset', 'digest mismatch')
+        const key = artifactRoot + '/dataset/package/' + asset.path
+        const saved = await this.env.ARTIFACTS.put(key, bytes, {
+          onlyIf: { etagDoesNotMatch: '*' },
         })
-        return {
-          analysis: {
-            contentHash: `source-md-v1:${createHash('sha256').update(markdown).digest('hex')}`,
-            metadataTitle: document.metadataTitle,
-            route: document.route,
-            sizeBytes: document.sizeBytes,
-            sourceRef: document.sourcePath,
-            title: document.title,
-            titleSource: document.titleSource,
-          } satisfies TSourceDocument,
-          tree: toDocumentTreeMetadata(document),
+        if (!saved) {
+          const previous = await this.env.ARTIFACTS.get(key)
+          if (!previous || sha256(new Uint8Array(await previous.arrayBuffer())) !== asset.digest) {
+            throw new ContractError('asset', 'immutable source changed')
+          }
         }
-      })
-      parsedDocuments.push(parsed.analysis)
-      treeDocuments.set(parsed.tree.sourcePath, parsed.tree)
-    }
-
-    const analysisSummary = await step.do('build Docs tree and persist Dataset', async () => {
-      const tree = await analyzeSourceTree(workspace, treeDocuments)
-      const analysis: TSourceAnalysis = {
-        badSmells: [],
-        documents: parsedDocuments,
-        schemaVersion: 2,
-        tree,
       }
-      const analysisRef = `${artifactRoot}/source-analysis.json`
-      await this.env.ARTIFACTS.put(analysisRef, JSON.stringify(analysis), {
-        httpMetadata: { contentType: 'application/json; charset=utf-8' },
-      })
-
-      const record = await previewStore.getRecord(previewRef)
-      if (!record || record.attemptRef !== attemptRef || record.community !== community) {
-        throw new NonRetryableError('docs_import_preview_record_missing')
-      }
-
-      const sourceInfo: TDocImportSourceInfo = {
-        branch: source.branch || 'main',
-        commit: source.sourceCommit,
-        configPaths: analysis.tree.source.configPaths,
-        contentRoot: analysis.tree.source.root,
-        framework: analysis.tree.source.framework,
-        repo: source.repoUrl.replace('https://github.com/', ''),
-        repoUrl: source.repoUrl,
-      }
-      const datasetRef = `dset_${sha256Json({
-        documents: analysis.documents,
-        source: sourceInfo,
-        tree: analysis.tree,
-      }).slice(0, 40)}`
-      const dataset: TDocsDataset = {
-        analysisRef: 'dataset/analysis.json',
-        badSmellsRef: 'dataset/bad-smells.json',
-        bodiesRef: 'dataset/bodies/',
-        capabilities: {
-          actors: false,
-          assets: false,
-          comments: false,
-          reactions: false,
-          replies: false,
-        },
-        datasetRef,
-        schemaVersion: 1,
-        source: {
-          type: 'repo',
-          platform: 'github',
-          revision: source.sourceCommit,
-          scopeRef: sourceInfo.repo,
-        },
-        sourceInfo,
-        thread: 'doc',
-        treeRef: 'dataset/tree.json',
-      }
-      await previewStore.putDataset(previewRef, attemptRef, analysis, [])
-      await previewStore.putManifest(previewRef, attemptRef, dataset)
-
-      return {
-        analysisRef,
-        artifactManifestRef: extraction.artifactManifestRef,
-        documentCount: analysis.documents.length,
-        expandedBytes: extraction.stats.expandedBytes,
-        framework: analysis.tree.source.framework,
-        retainedBytes: extraction.stats.retainedBytes,
-        revision: workspace.revision,
-        repoUrl: source.repoUrl,
-        sourceCommit: source.sourceCommit,
-      }
+      return persist(dataset)
     })
-
-    await step.do('validate import target in Phoenix and mark Preview ready', async () => {
-      const { attemptRef, community, previewRef } = event.payload
-      if (!attemptRef || !community || !previewRef) {
-        throw new NonRetryableError('docs_import_workflow_payload_invalid')
-      }
-      const store = createR2PreviewStore(this.env.ARTIFACTS)
-      const [record, analysis, dataset] = await Promise.all([
-        store.getRecord(previewRef),
-        store.getAnalysis(previewRef, attemptRef),
-        store.getDataset(previewRef, attemptRef),
-      ])
-      if (
-        !record ||
-        record.attemptRef !== attemptRef ||
-        record.community !== community ||
-        !analysis ||
-        !dataset
-      ) {
-        throw new NonRetryableError('docs_import_dataset_missing')
-      }
-      const sourceInfo = dataset.sourceInfo as TSourceInfo
-      const target = await previewDocImportTarget(community, sourceInfo, analysis, {
-        serviceSubject: 'service:import',
-      })
-      const preview: TDocImportPreview = {
-        badSmells: analysis.badSmells,
-        conflicts: target.conflicts,
-        counts: target.counts,
-        expiresAt: record.expiresAt,
-        previewRef,
-        schemaVersion: 1,
-        sourceInfo,
-        targetRevision: target.targetRevision,
-        targetTree: target.targetTree,
-        tree: analysis.tree,
-      }
-      await store.putReview(previewRef, attemptRef, preview)
-      await store.markReady(previewRef, attemptRef, {
-        attemptRef,
-        datasetManifestHash: sha256Json(dataset),
-        datasetRef: dataset.datasetRef,
-        schemaVersion: READY_RECEIPT_SCHEMA_VERSION,
-        targetPreviewHash: sha256Json(preview),
-        targetRevision: preview.targetRevision,
-      })
-    })
-    return { ...analysisSummary, previewRef: event.payload.previewRef }
   }
 }

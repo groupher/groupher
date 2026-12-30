@@ -12,6 +12,8 @@
 import { GROUPHER_USER_AUTHORIZATION_HEADER } from '@groupher/contracts/headers'
 import { createServiceAuthClientFromEnv, type TServiceAuthClient } from '@groupher/service/auth'
 
+import { bounded, type ArchiveTrace } from './import/archiveDiagnostics'
+
 type TGraphQLError = {
   code?: unknown
   extensions?: { code?: unknown; reasonCode?: string }
@@ -36,6 +38,7 @@ export class GroupherGraphQLError extends Error {
 
 export type TGroupherGraphQLOptions = {
   backendToken?: string
+  trace?: ArchiveTrace
   fetchImpl?: typeof fetch
   graphqlEndpoint?: string
   serviceSubject?: string
@@ -43,7 +46,10 @@ export type TGroupherGraphQLOptions = {
 }
 
 /** Resolves delegation subject without leaking import routing details to callers. */
-export const resolveDelegationSubject = async (backendToken: string): Promise<string | null> => {
+export const resolveDelegationSubject = async (
+  backendToken: string,
+  trace?: ArchiveTrace,
+): Promise<string | null> => {
   const data = await requestGroupherGraphQL<{
     sessionState?: { delegationSubject?: string | null; isValid?: boolean | null } | null
   }>(
@@ -57,6 +63,7 @@ query ResolveDelegationSubject {
     {},
     {
       backendToken,
+      trace,
       serviceSubject: 'service:import',
       serviceScope: 'import:write',
     },
@@ -105,47 +112,57 @@ export const requestGroupherGraphQL = async <T>(
   query: string,
   variables: Record<string, unknown>,
   options: TGroupherGraphQLOptions,
-): Promise<T> => {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (options.serviceSubject) {
-    serviceTokenProvider ??= createServiceAuthClientFromEnv()
-    const token = await serviceTokenProvider.getToken({
-      resource: process.env.SERVICE_AUTH_PHOENIX_RESOURCE || 'https://api.groupher.com/import',
-      scopes: [options.serviceScope || 'import:write'],
-    })
-    headers.Authorization = `Bearer ${token}`
-  }
-  if (options.backendToken) {
-    headers[GROUPHER_USER_AUTHORIZATION_HEADER] = `Bearer ${options.backendToken}`
-  }
-  const response = await (options.fetchImpl ?? fetch)(
-    options.graphqlEndpoint ?? configuredGraphQLEndpoint(),
-    {
-      body: JSON.stringify({ query, variables }),
-      cache: 'no-store',
-      headers,
-      method: 'POST',
-    },
-  )
-  const payload = (await response.json().catch(() => null)) as TGraphQLPayload<T> | null
-  const errors = payload?.errors ?? []
-  const error = errors[0]
-  if (!response.ok || error) {
-    const upstreamCode = error?.extensions?.code ?? error?.code
-    const code =
-      error?.extensions?.reasonCode ?? (typeof upstreamCode === 'string' ? upstreamCode : undefined)
-    const message =
-      formatGraphQLErrorMessage(error?.message) ??
-      `Groupher GraphQL returned HTTP ${response.status}.`
-    throw new GroupherGraphQLError(
-      message,
-      code,
-      response.status,
-      typeof upstreamCode === 'string' || typeof upstreamCode === 'number'
-        ? upstreamCode
-        : undefined,
+): Promise<T> =>
+  bounded(async (signal) => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    if (options.serviceSubject) {
+      serviceTokenProvider ??= createServiceAuthClientFromEnv()
+      const token = await serviceTokenProvider.getToken({
+        resource: process.env.SERVICE_AUTH_PHOENIX_RESOURCE || 'https://api.groupher.com/import',
+        scopes: [options.serviceScope || 'import:write'],
+      })
+      headers.Authorization = `Bearer ${token}`
+    }
+    if (options.backendToken) {
+      headers[GROUPHER_USER_AUTHORIZATION_HEADER] = `Bearer ${options.backendToken}`
+    }
+    const response = await (options.fetchImpl ?? fetch)(
+      options.graphqlEndpoint ?? configuredGraphQLEndpoint(),
+      {
+        body: JSON.stringify({ query, variables }),
+        cache: 'no-store',
+        headers,
+        method: 'POST',
+        redirect: 'manual',
+        signal,
+      },
     )
-  }
-  if (!payload?.data) throw new Error('Groupher GraphQL returned no data.')
-  return payload.data
-}
+    options.trace?.record('headers', response.status)
+    if (response.status >= 300 && response.status < 400) {
+      options.trace?.record('redirect', response.status)
+      void response.body?.cancel().catch(() => undefined)
+      throw new GroupherGraphQLError('Unexpected upstream redirect.', undefined, response.status)
+    }
+    const payload = (await response.json().catch(() => null)) as TGraphQLPayload<T> | null
+    const errors = payload?.errors ?? []
+    const error = errors[0]
+    if (!response.ok || error) {
+      const upstreamCode = error?.extensions?.code ?? error?.code
+      const code =
+        error?.extensions?.reasonCode ??
+        (typeof upstreamCode === 'string' ? upstreamCode : undefined)
+      const message =
+        formatGraphQLErrorMessage(error?.message) ??
+        `Groupher GraphQL returned HTTP ${response.status}.`
+      throw new GroupherGraphQLError(
+        message,
+        code,
+        response.status,
+        typeof upstreamCode === 'string' || typeof upstreamCode === 'number'
+          ? upstreamCode
+          : undefined,
+      )
+    }
+    if (!payload?.data) throw new Error('Groupher GraphQL returned no data.')
+    return payload.data
+  })

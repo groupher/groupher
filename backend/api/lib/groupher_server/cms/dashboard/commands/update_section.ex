@@ -94,14 +94,18 @@ defmodule GroupherServer.CMS.Dashboard.Commands.UpdateSection do
       key == :enable and GroupherServer.Subs.enabled?() ->
         GroupherServer.Subs.update_post_module_in_transaction(community.ref, operation_ref, fn ->
           with {:ok, updated} <-
-                 CMS.DocTree.Publication.Presentation.write(community, operation_ref, write) do
+                 CMS.DocTree.Publication.Presentation.write_community(
+                   community,
+                   operation_ref,
+                   write
+                 ) do
             enabled = CMS.Communities.Enable.thread?(%{dashboard: updated}, :post) == {:ok, :post}
             {:ok, updated, enabled}
           end
         end)
 
       key in [:doc_faq, :layout, :enable] ->
-        CMS.DocTree.Publication.Presentation.write(community, operation_ref, write)
+        CMS.DocTree.Publication.Presentation.write_community(community, operation_ref, write)
 
       true ->
         write.()

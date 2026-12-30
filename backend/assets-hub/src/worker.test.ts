@@ -2,10 +2,25 @@ import { env, runInDurableObject } from 'cloudflare:test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { signPayload } from './capability'
+import { r2DocImages } from './doc-image-r2'
 import { GeneratedImageBatchDO } from './generated-batch-do'
 import worker, { ASSETS_HUB_INTERNAL_SCOPE, generatedBatchCleanupHttpStatus } from './worker'
 
 afterEach(() => vi.unstubAllGlobals())
+
+describe('Docs private object tombstones', () => {
+  it('blocks conditional creation after deletion without accessing the public bucket', async () => {
+    const key = crypto.randomUUID()
+    const store = r2DocImages(env.DOC_IMAGES_BUCKET as unknown as Env['DOC_IMAGES_BUCKET'])
+    const bytes = new Uint8Array([1, 2, 3])
+    expect(await store.putIfAbsent(key, bytes)).toBe(true)
+    expect(await store.putIfAbsent(key, bytes)).toBe(false)
+    expect(await env.ASSETS_BUCKET.get(key)).toBeNull()
+    await store.discard(key)
+    expect(await store.get(key)).toBeNull()
+    expect(await store.putIfAbsent(key, bytes)).toBe(false)
+  })
+})
 
 describe('Assets Hub delete queue', () => {
   it('deduplicates storage keys into one R2 bulk delete and ignores invalid messages', async () => {

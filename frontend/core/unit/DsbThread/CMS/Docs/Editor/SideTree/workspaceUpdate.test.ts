@@ -6,6 +6,7 @@ import S from '~/unit/DsbThread/schema/docs'
 import useSideTreePersistence from './usePersistence'
 
 const mocks = vi.hoisted(() => ({ request: vi.fn(), reloadQueue: vi.fn(), toast: vi.fn() }))
+vi.mock('../collection', () => ({ default: () => 'collection-a' }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.request }))
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
 vi.mock('~/stores/community/hooks', () => ({ default: () => ({ slug: 'home' }) }))
@@ -30,6 +31,7 @@ describe('workspace node update', () => {
       S.updateDocsWorkspaceNode,
       expect.objectContaining({
         community: 'home',
+        collectionId: 'collection-a',
         nodeId: 'node',
         treeRevision: 4,
         patch: { title: 'Renamed' },
@@ -58,6 +60,7 @@ describe('workspace node update', () => {
       S.moveDocsWorkspaceNode,
       expect.objectContaining({
         community: 'home',
+        collectionId: 'collection-a',
         nodeId: 'page',
         parentNodeId: 'group',
         position: 2,

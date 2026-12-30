@@ -24,6 +24,7 @@ defmodule GroupherServer.CMS.Import.ServicePrincipal do
 
   @import_audience "phoenix:import-api"
   @import_scope "import:write"
+  @import_subject "service:import"
 
   @doc "Builds a principal from verified service-token claims."
   @spec new(map() | t()) :: {:ok, t()} | {:error, ErrorCat.Error.t()}
@@ -49,7 +50,11 @@ defmodule GroupherServer.CMS.Import.ServicePrincipal do
   @spec authorize_import(t()) :: {:ok, t()} | {:error, ErrorCat.Error.t()}
   def authorize_import(%__MODULE__{} = principal) do
     with {:ok, principal} <- validate(principal),
-         %__MODULE__{audience: @import_audience, scopes: %MapSet{} = scopes} <- principal,
+         %__MODULE__{
+           audience: @import_audience,
+           subject: @import_subject,
+           scopes: %MapSet{} = scopes
+         } <- principal,
          true <- MapSet.member?(scopes, @import_scope) do
       {:ok, principal}
     else

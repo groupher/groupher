@@ -4,6 +4,7 @@ defmodule GroupherServer.CMS.Comments.NoticeOutbox do
 
       NoticeFact -> Outbox -> 原事实身份与渠道 -> 统一站内事实
   """
+  import Ecto.Query
   alias GroupherServer.{CMS, EventHub, Repo}
   alias CMS.Comments.{NoticeDelivery, NoticeReview}
   alias CMS.Outbox.Event
@@ -29,6 +30,63 @@ defmodule GroupherServer.CMS.Comments.NoticeOutbox do
       _ ->
         {:error, :invalid_comment_notice_route}
     end
+  end
+
+  @doc "按持久化路由区分监听器和原 Outbox，逐条保留来源及去重身份。"
+  def handoff_batch([]), do: {:ok, :pass}
+
+  def handoff_batch(events) do
+    ids = Enum.map(events, & &1.id)
+
+    routes =
+      Repo.all(from(e in Model.Event, where: e.id in ^ids, select: {e.id, e.expected_routes}))
+      |> Map.new()
+
+    with {:ok, legacy} <- legacy_events(events, routes),
+         {:ok, _} <- enqueue_batch(legacy),
+         {:ok, _} <-
+           EventHub.settle_source_only_batch(
+             EventHub.comment_outbox!(),
+             Enum.map(legacy, & &1.id)
+           ) do
+      {:ok, :pass}
+    end
+  end
+
+  defp legacy_events(events, routes) do
+    Enum.reduce_while(events, {:ok, []}, fn event, {:ok, acc} ->
+      case routes[event.id] do
+        %{"unused_reason" => @route} ->
+          {:cont, {:ok, [event | acc]}}
+
+        %{"listeners" => listeners}
+        when is_map_key(listeners, "post_comment_notice") or
+               is_map_key(listeners, "post_comment_review") ->
+          {:cont, {:ok, acc}}
+
+        _ ->
+          {:halt, {:error, :invalid_comment_notice_route}}
+      end
+    end)
+  end
+
+  defp enqueue_batch([]), do: {:ok, :pass}
+
+  defp enqueue_batch(events) do
+    attrs =
+      for event <- Enum.reverse(events) do
+        %{
+          event: "comment.inbox_delivery",
+          worker: GroupherServer.Jobs.CMSMentionNotifier,
+          resource_type: "comment_notice",
+          resource_id: event.id,
+          operation_ref: event.meta.operation_ref,
+          dedupe_key: CMS.Outbox.DedupeKey.encode([event.id]),
+          data: %{"origin_ref" => event.id}
+        }
+      end
+
+    CMS.Outbox.send_batch(attrs)
   end
 
   @doc "在同一事务收束无监听的原范围锚点。"

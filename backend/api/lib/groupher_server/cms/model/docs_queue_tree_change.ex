@@ -17,6 +17,7 @@ defmodule GroupherServer.CMS.Model.DocsQueueTreeChange do
     field(:queue_id, Ecto.UUID, primary_key: true)
     field(:node_id, :string, primary_key: true)
     field(:community_id, :integer)
+    field(:collection_id, Ecto.UUID)
     field(:change_type, Ecto.Enum, values: [:upsert, :delete])
     field(:target, :map)
     field(:source_event_id, :integer)
@@ -26,11 +27,19 @@ defmodule GroupherServer.CMS.Model.DocsQueueTreeChange do
   @doc "Builds a change after the caller validates the complete target tree."
   def changeset(change, attrs) do
     change
-    |> cast(attrs, [:queue_id, :node_id, :community_id, :change_type, :target, :source_event_id])
-    |> validate_required([:queue_id, :node_id, :community_id, :change_type])
+    |> cast(attrs, [
+      :queue_id,
+      :node_id,
+      :community_id,
+      :collection_id,
+      :change_type,
+      :target,
+      :source_event_id
+    ])
+    |> validate_required([:queue_id, :node_id, :community_id, :collection_id, :change_type])
+    |> foreign_key_constraint(:collection_id)
     |> check_constraint(:target, name: :docs_queue_tree_change_shape_check)
-    |> check_constraint(:source_event_id, name: :docs_queue_tree_changes_unavailable_event_check)
     |> foreign_key_constraint(:queue_id, name: :docs_queue_tree_change_queue_owner_fkey)
-    |> foreign_key_constraint(:source_event_id, name: :docs_queue_tree_change_event_owner_fkey)
+    |> foreign_key_constraint(:source_event_id, name: :docs_cutover_tree_change_event_owner_fkey)
   end
 end

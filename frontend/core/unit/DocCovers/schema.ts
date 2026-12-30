@@ -1,8 +1,8 @@
 import { graphql } from '~/graphql/authoring'
 
 const docCover = graphql(`
-  query DocCover($community: String!, $view: DocCoverView = PUBLIC) {
-    docCover(community: $community, view: $view) {
+  query DocCover($community: String!, $collectionId: ID!, $view: DocCoverView = PUBLIC) {
+    docCover(community: $community, collectionId: $collectionId, view: $view) {
       cards {
         id
         groupNodeId

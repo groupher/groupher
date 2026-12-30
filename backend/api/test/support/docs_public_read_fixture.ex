@@ -17,6 +17,7 @@ defmodule GroupherServer.Test.DocsPublicReadFixture do
     {x, first, _, actor} = Support.Factory.mock_article(:doc)
     {_, second, _, _} = Support.Factory.mock_article(:doc, x, actor)
     {:ok, y} = Support.Factory.mock_community(actor)
+    {:ok, y} = CMS.Docs.Collections.ensure_default(y)
     docs = [first, second]
     base = %{x: x, y: y, actor: actor, docs: docs}
     before_bind = Keyword.get(opts, :before_bind, fn _fixture -> {:ok, %{}} end)
@@ -34,7 +35,14 @@ defmodule GroupherServer.Test.DocsPublicReadFixture do
   end
 
   @doc "Adds a numbered binding and reachable public page in a new peer fixture Community."
+  def publish_peer(doc, %{docs_collection_id: nil} = community) do
+    {:ok, target} = CMS.Docs.Collections.ensure_default(community)
+    publish_peer(doc, target)
+  end
+
   def publish_peer(doc, community) do
+    {:ok, community} = CMS.Docs.Collections.target(community, community.docs_collection_id)
+
     {:ok, binding} =
       Repo.transact(fn ->
         with {:ok, binding} <-
@@ -55,6 +63,7 @@ defmodule GroupherServer.Test.DocsPublicReadFixture do
         Repo.insert!(
           DocsTreeNode.changeset(%DocsTreeNode{}, %{
             community_id: community.id,
+            collection_id: community.docs_collection_id,
             node_id: Ecto.UUID.generate(),
             parent_node_id: parent,
             stage: :public,

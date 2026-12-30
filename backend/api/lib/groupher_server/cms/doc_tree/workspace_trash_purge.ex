@@ -61,7 +61,9 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
          nodes <-
            Repo.all(
              from(n in DocsTrashedTreeNode,
-               where: n.trash_action_id == ^action.id and n.community_id == ^community.id,
+               where:
+                 n.trash_action_id == ^action.id and n.community_id == ^community.id and
+                   n.collection_id == ^community.docs_collection_id,
                order_by: n.node_id,
                lock: "FOR UPDATE"
              )
@@ -69,7 +71,9 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
          docs <-
            Repo.all(
              from(d in DocsTrashedArticle,
-               where: d.trash_action_id == ^action.id and d.community_id == ^community.id,
+               where:
+                 d.trash_action_id == ^action.id and d.community_id == ^community.id and
+                   d.collection_id == ^community.docs_collection_id,
                order_by: d.article_id,
                lock: "FOR UPDATE"
              )
@@ -81,10 +85,12 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
              [community.id],
              :exclusive
            ),
+         {:ok, :verified} <- CMS.Docs.Trash.verify_instances(community, docs),
          {:ok, articles} <- authorize(community, docs, actor),
+         {:ok, :pass} <- MutationLock.lock_article_rows(Enum.map(docs, & &1.article_id)),
          {:ok, :pass} <- unreferenced(community, queue, action, nodes, docs),
-         article_ids <- Enum.map(docs, & &1.article_id),
-         {:ok, :pass} <- MutationLock.lock_article_rows(article_ids),
+         last_docs <- last_references(action, docs),
+         article_ids <- Enum.map(last_docs, & &1.article_id),
          bindings <-
            Repo.all(
              from(b in CMS.Model.ArticleBinding,
@@ -98,7 +104,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
          {:ok, _} <-
            CMS.Articles.CoAuthors.Effects.docs_visibility_changed(article_ids, community.id),
          {:ok, _} <- CMS.SearchArtiments.SourceJoint.close_docs(article_ids, operation_ref),
-         {:ok, :pass} <- purge_documents(community, docs, articles, actor, command_id),
+         {:ok, :pass} <- purge_documents(community, last_docs, articles, actor, command_id),
          {:ok, :pass} <- remove_trash(action, nodes, docs),
          {:ok, _} <-
            CMS.DocTree.Effects.recheck_comment_notices(community, article_ids, operation_ref),
@@ -138,6 +144,128 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
     end
   end
 
+  # 同一社区的另一份回收记录仍需使用原绑定和工作副本，只有最后一次清理可删除。
+  defp last_references(action, docs) do
+    ids = Enum.map(docs, & &1.article_id)
+
+    retained =
+      Repo.all(
+        from(t in DocsTrashedArticle,
+          where:
+            t.article_id in ^ids and t.community_id == ^action.community_id and
+              t.trash_action_id != ^action.id,
+          select: t.article_id
+        )
+      )
+      |> MapSet.new()
+
+    Enum.reject(docs, &MapSet.member?(retained, &1.article_id))
+  end
+
+  @doc "批量投影永久删除的全局引用约束，写入时继续在锁内复核。"
+  def blocked_actions(_community, _action_ids, false), do: MapSet.new()
+
+  def blocked_actions(community, action_ids, true) do
+    nodes =
+      from(n in DocsTrashedTreeNode,
+        as: :trash_node,
+        where:
+          n.community_id == ^community.id and n.collection_id == ^community.docs_collection_id and
+            n.trash_action_id in ^action_ids,
+        where:
+          exists(
+            from(live in DocsTreeNode,
+              where:
+                live.community_id == ^community.id and
+                  live.collection_id == ^community.docs_collection_id and
+                  live.node_id == parent_as(:trash_node).node_id,
+              select: 1
+            )
+          ) or
+            exists(
+              from(other in DocsTrashedTreeNode,
+                where:
+                  other.community_id == ^community.id and
+                    other.collection_id == ^community.docs_collection_id and
+                    other.node_id == parent_as(:trash_node).node_id and
+                    other.trash_action_id != parent_as(:trash_node).trash_action_id,
+                select: 1
+              )
+            ) or
+            exists(
+              from(change in DocsQueueTreeChange,
+                where:
+                  change.community_id == ^community.id and
+                    change.collection_id == ^community.docs_collection_id and
+                    change.node_id == parent_as(:trash_node).node_id,
+                select: 1
+              )
+            ),
+        select: n.trash_action_id
+      )
+
+    docs =
+      from(d in DocsTrashedArticle,
+        as: :trash_doc,
+        where:
+          d.community_id == ^community.id and d.collection_id == ^community.docs_collection_id and
+            d.trash_action_id in ^action_ids,
+        where:
+          exists(
+            from(live in DocsTreeNode,
+              where: live.doc_id == parent_as(:trash_doc).article_id,
+              select: 1
+            )
+          ) or
+            exists(
+              from(other in DocsTrashedTreeNode,
+                where:
+                  other.community_id != ^community.id and
+                    other.doc_id == parent_as(:trash_doc).article_id,
+                select: 1
+              )
+            ) or
+            exists(
+              from(p in ArticlePublic,
+                where: p.article_id == parent_as(:trash_doc).article_id,
+                select: 1
+              )
+            ) or
+            exists(
+              from(t in ArticleBindingTrash,
+                where:
+                  t.community_id == ^community.id and
+                    t.article_id == parent_as(:trash_doc).article_id,
+                select: 1
+              )
+            ) or
+            exists(
+              from(m in DocsQueueArticle,
+                where: m.article_id == parent_as(:trash_doc).article_id,
+                select: 1
+              )
+            ) or
+            exists(
+              from(c in DocsPostPublishConflict,
+                where:
+                  c.collection_id != ^community.docs_collection_id and
+                    c.article_id == parent_as(:trash_doc).article_id,
+                select: 1
+              )
+            ) or
+            exists(
+              from(c in DocsQueueTreeChange,
+                where:
+                  fragment("?->>'doc_id' = ?::text", c.target, parent_as(:trash_doc).article_id),
+                select: 1
+              )
+            ),
+        select: d.trash_action_id
+      )
+
+    Repo.all(union(nodes, ^docs)) |> MapSet.new()
+  end
+
   defp unreferenced(community, queue, action, nodes, docs) do
     node_ids = Enum.map(nodes, & &1.node_id)
     doc_ids = Enum.map(docs, & &1.article_id)
@@ -146,24 +274,35 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
       Repo.exists?(
         from(n in DocsTreeNode,
           where:
-            n.community_id == ^community.id and (n.node_id in ^node_ids or n.doc_id in ^doc_ids)
+            n.doc_id in ^doc_ids or
+              (n.community_id == ^community.id and
+                 n.collection_id == ^community.docs_collection_id and
+                 n.node_id in ^node_ids)
         )
       ) or
         Repo.exists?(
           from(n in DocsTrashedTreeNode,
             where:
-              n.community_id == ^community.id and n.trash_action_id != ^action.id and
-                (n.node_id in ^node_ids or n.doc_id in ^doc_ids)
+              n.trash_action_id != ^action.id and
+                ((n.doc_id in ^doc_ids and n.community_id != ^community.id) or
+                   (n.community_id == ^community.id and
+                      n.collection_id == ^community.docs_collection_id and n.node_id in ^node_ids))
           )
         ) or
         Repo.exists?(from(p in ArticlePublic, where: p.article_id in ^doc_ids)) or
         binding_trash_references?(community.id, doc_ids) or
-        legacy_queue_references?(queue.id, doc_ids) or
+        Repo.exists?(from(m in DocsQueueArticle, where: m.article_id in ^doc_ids)) or
+        Repo.exists?(
+          from(c in DocsPostPublishConflict,
+            where: c.article_id in ^doc_ids and c.collection_id != ^community.docs_collection_id
+          )
+        ) or
         Repo.exists?(
           from(c in DocsQueueTreeChange,
             where:
-              c.queue_id == ^queue.id and
-                (c.node_id in ^node_ids or fragment("?->>'doc_id'", c.target) in ^doc_ids)
+              fragment("?->>'doc_id'", c.target) in ^doc_ids or
+                (c.queue_id == ^queue.id and c.collection_id == ^community.docs_collection_id and
+                   c.node_id in ^node_ids)
           )
         )
 
@@ -225,7 +364,10 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceTrashPurge do
          {_count, _} <-
            Repo.delete_all(
              from(c in DocsPostPublishConflict,
-               where: c.community_id == ^community.id and c.article_id == ^article.id
+               where:
+                 c.community_id == ^community.id and
+                   c.collection_id == ^community.docs_collection_id and
+                   c.article_id == ^article.id
              )
            ),
          {:ok, :deleted} <- delete_optional_default(article, work),

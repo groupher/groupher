@@ -13,7 +13,7 @@ defmodule GroupherServer.EventHub.Runner do
   @doc "校验角色后领取一批，只有确认全部处置才返回成功。"
   def consume(registry, key, partition, limit) do
     with {:ok, listener} <- Registry.listener(registry, key),
-         true <- listener.execution in [:runner, :grouped, :handoff] do
+         true <- listener.execution in [:runner, :grouped, :handoff, :external] do
       consume_batch(registry, listener, partition, limit)
     else
       false -> {:error, :unsupported_execution}
@@ -55,7 +55,19 @@ defmodule GroupherServer.EventHub.Runner do
     end
   end
 
+  # 网络等待不能占用其他尚未执行的领取租约。
+  defp consume_batch(registry, %{execution: :external} = listener, partition, limit)
+       when is_integer(limit) and limit in 1..100 do
+    consume_leases(registry, listener, partition, 1)
+  end
+
+  defp consume_batch(_, %{execution: :external}, _, _), do: {:error, :invalid_limit}
+
   defp consume_batch(registry, listener, partition, limit) do
+    consume_leases(registry, listener, partition, limit)
+  end
+
+  defp consume_leases(registry, listener, partition, limit) do
     with {:ok, rows} <- claim_batch(listener, partition, limit) do
       case rows do
         [] -> {:ok, []}
@@ -114,7 +126,7 @@ defmodule GroupherServer.EventHub.Runner do
   def run(registry, key, claims) when is_list(claims) and length(claims) in 1..100 do
     with false <- Repo.in_transaction?(),
          {:ok, listener} <- Registry.listener(registry, key),
-         true <- listener.execution in [:runner, :handoff],
+         true <- listener.execution in [:runner, :handoff, :external],
          {:ok, model} <- model(listener.work, claims) do
       groups = if listener.mode == :each, do: Enum.map(claims, &[&1]), else: [claims]
 
@@ -149,6 +161,35 @@ defmodule GroupherServer.EventHub.Runner do
     else
       {:error, :invalid_claims}
     end
+  end
+
+  # 外部交付只在两次短事务之间执行。租约过期或响应丢失时由原事件重投，
+  # 远端使用稳定身份去重，旧领取代次不能确认新的工作。
+  defp execute(registry, %{execution: :external} = listener, model, claims) do
+    key = Atom.to_string(listener.key)
+    started = System.monotonic_time()
+
+    prepared =
+      Repo.transact_result(fn ->
+        with {:ok, rows} <- Lease.lock_batch(model, key, claims),
+             {:ok, inputs} <- inputs(registry, listener, rows) do
+          {:ok, {rows, inputs}}
+        end
+      end)
+
+    result =
+      with {:ok, {rows, inputs}} <- prepared,
+           {:ok, reports} <- invoke_external(listener, inputs),
+           {:ok, outcomes} <- validate(rows, inputs, reports) do
+        Repo.transact_result(fn ->
+          with {:ok, _} <- Lease.lock_batch(model, key, claims) do
+            settle(outcomes, :lease)
+          end
+        end)
+      end
+
+    signal(listener, result, started)
+    result
   end
 
   defp execute(registry, listener, model, claims) do
@@ -244,6 +285,13 @@ defmodule GroupherServer.EventHub.Runner do
   end
 
   defp claim(row), do: %{identity: row.id, generation: row.claim_generation}
+
+  defp invoke_external(listener, [input] = inputs) do
+    case invoke(listener, inputs) do
+      {:error, {:rollback, failure}} -> {:ok, [%{claim: input.claim, result: failure}]}
+      result -> result
+    end
+  end
 
   defp invoke(%{mode: :batch, module: module}, inputs) do
     case module.handle_batch(inputs) do

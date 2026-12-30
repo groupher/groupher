@@ -9,6 +9,7 @@ import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 import QueueEditorDrawer from '~/unit/DsbThread/CMS/Docs/ActionSnackbar/Publish/QueueEditorDrawer'
 
+import { useDocCollection } from '../collection'
 import { queueEditorPermissions, queueMemberEditor } from '../schema'
 import useSalon from './Header/salon/action'
 
@@ -21,6 +22,8 @@ export default function QueueEditorAction({ articleId }: TProps) {
   const s = useSalon()
   const { t } = useTrans()
   const { slug: community } = useCommunity()
+  const { selected } = useDocCollection()
+  const collectionId = selected.id
   const { accountScope, user } = useAccount()
   const [show, setShow] = useState(false)
 
@@ -35,9 +38,13 @@ export default function QueueEditorAction({ articleId }: TProps) {
     permissions.includes('ARTICLE_READ_DRAFT') && permissions.includes('ARTICLE_UPDATE')
 
   const memberQuery = useQuery({
-    queryKey: ['doc-queue-member-editor', accountScope, community, articleId],
+    queryKey: ['doc-queue-member-editor', accountScope, community, collectionId, articleId],
     queryFn: () =>
-      browserGraphQLRequest<TMemberResponse>(queueMemberEditor, { community, articleId }),
+      browserGraphQLRequest<TMemberResponse>(queueMemberEditor, {
+        community,
+        collectionId,
+        articleId,
+      }),
     enabled: canEditQueueCopy && !!community,
   })
   const member = memberQuery.data?.docsQueueMember
@@ -51,6 +58,7 @@ export default function QueueEditorAction({ articleId }: TProps) {
       </button>
       {show && (
         <QueueEditorDrawer
+          collectionId={collectionId}
           articleId={articleId}
           onClose={() => setShow(false)}
           onSaved={() => void memberQuery.refetch()}

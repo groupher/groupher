@@ -22,6 +22,7 @@ import { Q } from './client'
 
 type TValue = {
   article: TArticle | null
+  isPending: boolean
   stats: TArticleStats | null
   viewerState: TArticleViewerState
   community: string
@@ -100,12 +101,20 @@ export default function ArticleQueryProvider({
 
   const articleQuery = useQuery({
     ...Q.article.detail(community, thread, innerId, accountScope),
-    initialData: initialArticle || undefined,
+    initialData: thread === 'DOC' ? undefined : initialArticle || undefined,
   })
-  const state = useArticleState(articleQuery.data)
+  // Docs 的 SSR 正文只在首屏渲染，不写入跨身份复用的 Query 缓存。
+  const content =
+    thread === 'DOC' && articleQuery.isError
+      ? null
+      : thread === 'DOC' && articleQuery.isPending
+        ? initialArticle
+        : articleQuery.data
+  const state = useArticleState(content)
   const value = useMemo(
     () => ({
       article: state?.content || null,
+      isPending: articleQuery.isPending,
       stats: state?.stats || null,
       viewerState: state?.viewerState || {
         articleKey: articlePathKey({ community, thread, innerId }),
@@ -118,7 +127,16 @@ export default function ArticleQueryProvider({
       showMentions,
       setFooterTab,
     }),
-    [community, innerId, state, thread, currentFooterState, showMentions, setFooterTab],
+    [
+      community,
+      innerId,
+      state,
+      thread,
+      currentFooterState,
+      showMentions,
+      setFooterTab,
+      articleQuery.isPending,
+    ],
   )
 
   return <ArticleQueryContext.Provider value={value}>{children}</ArticleQueryContext.Provider>

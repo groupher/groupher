@@ -20,6 +20,7 @@ export default function useArticle() {
 
   return {
     article,
+    isPending: queryArticle.isPending,
     stats,
     viewerState,
     viewModel: article ? ({ content: article, stats, viewerState } satisfies TArticleState) : null,

@@ -22,6 +22,7 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
     ArticlePublic,
     ArticleSnapshot,
     Author,
+    BindingInstance,
     Community,
     CommunityAdmin,
     DocsRelease
@@ -189,7 +190,11 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
   defp effect_key(dimensions, release_id), do: DedupeKey.encode(dimensions ++ [release_id])
 
   defp send_article(event, article_id, operation_ref, dedupe_key, data) do
-    CMS.Outbox.send(%{
+    CMS.Outbox.send(article_attrs(event, article_id, operation_ref, dedupe_key, data))
+  end
+
+  defp article_attrs(event, article_id, operation_ref, dedupe_key, data) do
+    %{
       event: event,
       worker: Jobs.CMSOutboxArticle,
       resource_type: "article",
@@ -197,10 +202,217 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
       operation_ref: operation_ref,
       dedupe_key: dedupe_key,
       data: data
-    })
+    }
   end
 
   defp invalid_arguments, do: {:error, :invalid_article_effect_arguments}
+
+  @doc "已封存发布的逐篇事实按原成员顺序登记。"
+  def enqueue_docs_release(
+        %Community{id: site} = community,
+        inputs,
+        deleted_bindings,
+        %DocsRelease{id: id, community_id: site, sealed: true},
+        operation_ref
+      )
+      when is_integer(id) and id > 0 and is_binary(operation_ref) and
+             is_list(inputs) and is_list(deleted_bindings) do
+    publications =
+      Enum.map(inputs, fn
+        %{
+          resource: %{
+            row: %{article: %Article{id: article_id}},
+            binding: %ArticleBinding{article_id: article_id, community_id: ^site} = binding,
+            snapshot: %ArticleSnapshot{article_id: article_id} = snapshot
+          },
+          first_publish?: first?
+        }
+        when is_boolean(first?) ->
+          event = if first?, do: "article.published", else: "article.updated"
+          dimensions = [site, binding.inner_id, operation_ref, snapshot.id]
+          data = Map.put(scope_data(binding, community), :snapshot_id, snapshot.id)
+
+          article_attrs(
+            event,
+            article_id,
+            operation_ref,
+            effect_key(dimensions, id),
+            with_release(data, id)
+          )
+
+        _ ->
+          nil
+      end)
+
+    removals =
+      Enum.map(deleted_bindings, fn
+        %ArticleBinding{article_id: article_id, community_id: ^site} = binding ->
+          dimensions = [site, binding.inner_id, operation_ref]
+
+          article_attrs(
+            "article.visibility_changed",
+            article_id,
+            operation_ref,
+            effect_key(dimensions, id),
+            with_release(scope_data(binding, community), id)
+          )
+
+        _ ->
+          nil
+      end)
+
+    rows = publications ++ removals
+    if Enum.any?(rows, &is_nil/1), do: invalid_arguments(), else: CMS.Outbox.send_batch(rows)
+  end
+
+  def enqueue_docs_release(_, _, _, _, _), do: invalid_arguments()
+
+  @doc "首发通知使用选版阶段已锁定的绑定与实例，原始接收人只冻结一次。"
+  def enqueue_first_publish_notifications(%Community{}, [], _, _, _) do
+    CMS.Outbox.send_batch([])
+  end
+
+  def enqueue_first_publish_notifications(
+        %Community{} = community,
+        entries,
+        actor_id,
+        %DateTime{} = occurred_at,
+        operation_ref
+      )
+      when is_list(entries) and is_integer(actor_id) and is_binary(operation_ref) do
+    with true <- Repo.in_transaction?(),
+         true <- Enum.all?(entries, &valid_entry?(&1, community)) do
+      ids = Enum.map(entries, fn {article, _, _, _} -> article.id end)
+      keys = Enum.map(ids, &DedupeKey.encode([&1, community.id]))
+
+      originals =
+        Repo.all(
+          from(e in CMS.Outbox.Event,
+            where:
+              e.event == "article.first_published_notification" and e.resource_type == "article" and
+                e.resource_id in ^ids and e.dedupe_key in ^keys,
+            order_by: [e.resource_id, e.dedupe_key],
+            lock: "FOR UPDATE"
+          )
+        )
+        |> Map.new(&{{&1.resource_id, &1.dedupe_key}, &1})
+
+      fresh =
+        Enum.reject(entries, fn {article, _, _, _} ->
+          Map.has_key?(originals, {article.id, DedupeKey.encode([article.id, community.id])})
+        end)
+
+      {recipients, authors} = notification_audience(community, fresh)
+
+      entries
+      |> Enum.reduce_while({:ok, []}, fn {article, snapshot, _, instance}, {:ok, acc} ->
+        key = DedupeKey.encode([article.id, community.id])
+
+        identity =
+          notification_identity(article, community, snapshot, actor_id, occurred_at, instance)
+
+        original = originals[{article.id, key}]
+
+        result =
+          if original do
+            publication_data(original, identity, operation_ref, community, snapshot)
+          else
+            freeze_notification(
+              identity,
+              community,
+              snapshot,
+              recipients,
+              authors[article.author_id]
+            )
+          end
+
+        case result do
+          {:ok, data} ->
+            attrs =
+              article_attrs(
+                "article.first_published_notification",
+                article.id,
+                operation_ref,
+                key,
+                data
+              )
+
+            {:cont, {:ok, [attrs | acc]}}
+
+          error ->
+            {:halt, error}
+        end
+      end)
+      |> case do
+        {:ok, attrs} -> CMS.Outbox.send_batch(Enum.reverse(attrs))
+        error -> error
+      end
+    else
+      false ->
+        if Repo.in_transaction?(), do: invalid_arguments(), else: {:error, :transaction_required}
+    end
+  end
+
+  def enqueue_first_publish_notifications(_, _, _, _, _), do: invalid_arguments()
+
+  defp valid_entry?(
+         {%Article{id: id}, %ArticleSnapshot{article_id: id},
+          %ArticleBinding{id: binding, article_id: id, community_id: site, thread: :doc},
+          %BindingInstance{
+            physical_binding_id: binding,
+            article_id: id,
+            community_id: site,
+            community_ref: ref,
+            closed_at: nil
+          }},
+         %Community{id: site, ref: ref}
+       ) do
+    is_binary(ref)
+  end
+
+  defp valid_entry?(_, _), do: false
+
+  defp notification_audience(_, []), do: {[], %{}}
+
+  defp notification_audience(community, entries) do
+    ids = Enum.map(entries, fn {article, _, _, _} -> article.author_id end)
+
+    recipients =
+      Repo.all(
+        from(a in CommunityAdmin,
+          where: a.community_id == ^community.id,
+          select: a.user_id,
+          order_by: a.user_id
+        )
+      )
+      |> Enum.uniq()
+
+    authors =
+      Repo.all(
+        from(a in Author,
+          join: u in User,
+          on: u.id == a.user_id,
+          where: a.id in ^ids,
+          select: {a.id, u}
+        )
+      )
+      |> Map.new()
+
+    {recipients, authors}
+  end
+
+  defp notification_identity(article, community, snapshot, actor_id, occurred_at, instance) do
+    %{
+      "article_id" => article.id,
+      "community_id" => community.id,
+      "snapshot_id" => snapshot.id,
+      "thread" => to_string(article.thread),
+      "author_id" => article.author_id,
+      "published_by_id" => actor_id,
+      "occurred_at" => DateTime.to_iso8601(occurred_at),
+      "binding_instance_id" => instance.id
+    }
+  end
 
   @doc "Freezes first-publish notification recipients and payload in the publish transaction."
   def enqueue_first_publish_notification(
@@ -214,21 +426,12 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
       when is_binary(operation_ref) and is_integer(actor_id) do
     dedupe_key = DedupeKey.encode([article.id, community.id])
 
-    identity = %{
-      "article_id" => article.id,
-      "community_id" => community.id,
-      "snapshot_id" => snapshot.id,
-      "thread" => to_string(article.thread),
-      "author_id" => article.author_id,
-      "published_by_id" => actor_id,
-      "occurred_at" => DateTime.to_iso8601(occurred_at)
-    }
-
     with %ArticleBinding{} = binding <-
            Repo.get_by(ArticleBinding, article_id: article.id, community_id: community.id),
          {:ok, [instance]} <-
            CMS.Articles.BindingInstances.resolve_active_scopes_in_transaction([binding]),
-         identity = Map.put(identity, "binding_instance_id", instance.id),
+         identity =
+           notification_identity(article, community, snapshot, actor_id, occurred_at, instance),
          {:ok, original} <- CMS.Outbox.first_publication(article.id, dedupe_key),
          {:ok, data} <- publication_data(original, identity, operation_ref, community, snapshot) do
       CMS.Outbox.send(%{
@@ -267,19 +470,7 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
              select: user
            )
          ) do
-      %User{} = author ->
-        {:ok,
-         Map.merge(identity, %{
-           "community_slug" => community.slug,
-           "title" => snapshot.title || "",
-           "digest" => Map.get(snapshot, :digest) || snapshot.title || "",
-           "author" => author |> CMS.Model.Embeds.User.from_account_user() |> Map.from_struct(),
-           "occurrence_ref" => Ecto.UUID.generate(),
-           "notify_user_ids" => recipients
-         })}
-
-      nil ->
-        {:error, :first_publish_author_not_found}
+      author -> freeze_notification(identity, community, snapshot, recipients, author)
     end
   end
 
@@ -293,6 +484,20 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
       {:error, :first_publication_identity_conflict}
     end
   end
+
+  defp freeze_notification(identity, community, snapshot, recipients, %User{} = author) do
+    {:ok,
+     Map.merge(identity, %{
+       "community_slug" => community.slug,
+       "title" => snapshot.title || "",
+       "digest" => Map.get(snapshot, :digest) || snapshot.title || "",
+       "author" => author |> CMS.Model.Embeds.User.from_account_user() |> Map.from_struct(),
+       "occurrence_ref" => Ecto.UUID.generate(),
+       "notify_user_ids" => recipients
+     })}
+  end
+
+  defp freeze_notification(_, _, _, _, nil), do: {:error, :first_publish_author_not_found}
 
   @doc "Atomically fans out external effects with replay-stable child identities."
   def dispatch(event) do

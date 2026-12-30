@@ -60,7 +60,7 @@ const Shell: FC<TProps> = ({ children, tree }) => {
     () => tree.tabs.find((tab) => tab.id === activeTabId) ?? tree.tabs[0] ?? null,
     [activeTabId, tree.tabs],
   )
-  const nodes = activeTab?.groups ?? []
+  const nodes = activeTab ? [...activeTab.pins, ...activeTab.groups] : []
   const groups = collectGroups(nodes)
   const hasTree = nodes.length > 0
   const sidePanelStyle = {
@@ -68,7 +68,9 @@ const Shell: FC<TProps> = ({ children, tree }) => {
   }
 
   useEffect(() => {
-    const matchingTab = tree.tabs.find((tab) => containsHref(tab.groups, pathname))
+    const matchingTab = tree.tabs.find(
+      (tab) => containsHref(tab.groups, pathname) || containsHref(tab.pins, pathname),
+    )
     if (matchingTab) setActiveTabId(matchingTab.id)
   }, [pathname, tree.tabs])
 

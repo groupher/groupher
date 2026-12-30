@@ -6,7 +6,6 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
 
   alias CMS.Model.{
     CommunityAdmin,
-    DocsPublishQueue,
     DocsTrashedTreeNode,
     TrashAction
   }
@@ -18,14 +17,13 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
       {:ok, owner} = db_insert(:user)
 
       {:ok, community} = mock_community(owner)
+      {:ok, community} = CMS.Docs.Collections.ensure_default(community)
+      ref = {community.slug, community.docs_collection_id}
 
       {:ok, actor} = db_insert(:user)
       admin_with_doc_trash_read(community, actor)
 
-      {:ok, queue} =
-        %DocsPublishQueue{}
-        |> Ecto.Changeset.change(%{community_id: community.id})
-        |> Repo.insert()
+      {:ok, queue} = Repo.transact(fn -> CMS.DocTree.Publish.Queue.lock_or_create(community) end)
 
       deleted_at = DateTime.utc_now(:second)
 
@@ -46,6 +44,7 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
         |> DocsTrashedTreeNode.changeset(%{
           trash_action_id: action.id,
           community_id: community.id,
+          collection_id: community.docs_collection_id,
           node_id: "trash-root",
           type: :group,
           draft_snapshot: %{
@@ -58,7 +57,7 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
         |> Repo.insert()
 
       {:ok, pagi} = GroupherServer.Pagi.from_input(nil)
-      assert {:ok, page} = CMS.page_community_trash(community.slug, actor, :doc, pagi)
+      assert {:ok, page} = CMS.page_community_trash(ref, actor, :doc, pagi)
       assert [%{id: id, thread: :doc, status: :effective} = item] = page.entries
       assert id == action.hash_id
       assert item.title == "Deleted group"
@@ -71,20 +70,22 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
       {:ok, unauthorized} = db_insert(:user)
 
       assert {:error, %{reason: :permission_denied}} =
-               CMS.page_community_trash(community.slug, unauthorized, :doc, pagi)
+               CMS.page_community_trash(ref, unauthorized, :doc, pagi)
 
-      assert {:ok, detail} = CMS.community_trash(community.slug, actor, :doc, action.hash_id)
+      assert {:ok, detail} = CMS.community_trash(ref, actor, :doc, action.hash_id)
       assert detail.id == action.hash_id
 
       assert {:error, %{reason: :resource_not_found}} =
-               CMS.community_trash(community.slug, actor, :doc, "member-node-id")
+               CMS.community_trash(ref, actor, :doc, "member-node-id")
 
       assert {:error, %{reason: :resource_not_found}} =
-               CMS.community_trash(community.slug, unauthorized, :doc, action.hash_id)
+               CMS.community_trash(ref, unauthorized, :doc, action.hash_id)
 
       members_query = """
-      query DocTrashMembers($communityRef: String!, $id: ID!, $pagi: PagiInput, $revision: String) {
-        communityArticleTrash(communityRef: $communityRef, thread: DOC, id: $id) {
+      query DocTrashMembers($communityRef: String!, $collectionId: ID!, $id: ID!,
+        $pagi: PagiInput, $revision: String) {
+        communityArticleTrash(communityRef: $communityRef, collectionId: $collectionId,
+          thread: DOC, id: $id) {
           id
           recordRevision
           ... on CommunityDocTreeTrashItem {
@@ -102,6 +103,7 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
 
       variables = %{
         "communityRef" => community.slug,
+        "collectionId" => community.docs_collection_id,
         "id" => action.hash_id,
         "pagi" => %{"offset" => %{"page" => 1, "size" => 20}}
       }
@@ -132,6 +134,28 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
                )
 
       assert members.entries == []
+
+      {:ok, other} = CMS.Docs.Collections.create(community, %{slug: "cloud", title: "Cloud"})
+      other_ref = {community.slug, other.docs_collection_id}
+      assert {:ok, %{entries: []}} = CMS.page_community_trash(other_ref, actor, :doc, pagi)
+
+      assert {:error, %{reason: :resource_not_found}} =
+               CMS.community_trash(other_ref, actor, :doc, action.hash_id)
+
+      assert {:error, %{reason: :resource_not_found}} =
+               CMS.page_community_trash_doc_members(
+                 other,
+                 actor,
+                 action.hash_id,
+                 item.record_revision,
+                 pagi
+               )
+
+      assert {:ok, %{data: %{"communityArticleTrash" => nil}, errors: [_ | _]}} =
+               Absinthe.run(members_query, Schema,
+                 variables: Map.put(variables, "collectionId", other.docs_collection_id),
+                 context: %{cur_user: actor}
+               )
 
       assert {:error, %{reason: :permission_denied}} =
                CMS.page_community_trash_doc_members(
@@ -166,10 +190,11 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
 
       # A record owned by another Community is not visible through Community A's root entries.
       {:ok, site_b} = mock_community(owner)
+      {:ok, site_b} = CMS.Docs.Collections.ensure_default(site_b)
       b_action = insert_trash_action(site_b, owner)
 
       assert {:error, %{reason: :resource_not_found}} =
-               CMS.community_trash(community.slug, actor, :doc, b_action.hash_id)
+               CMS.community_trash(ref, actor, :doc, b_action.hash_id)
 
       assert {:error, %{reason: :resource_not_found}} =
                CMS.page_community_trash_doc_members(
@@ -219,6 +244,18 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityDocTrashQueryTest do
         scheduled_permanent_deletion_at: DateTime.add(deleted_at, 30, :day)
       })
       |> Repo.insert()
+
+    Repo.insert!(
+      DocsTrashedTreeNode.changeset(%DocsTrashedTreeNode{}, %{
+        trash_action_id: action.id,
+        community_id: community.id,
+        collection_id: community.docs_collection_id,
+        node_id: action.root_ref,
+        type: :group,
+        draft_snapshot: %{"title" => "Deleted group", "parent_node_id" => nil, "index" => 0},
+        deleted_at: deleted_at
+      })
+    )
 
     action
   end

@@ -11,9 +11,34 @@ export const doc = graphql(`
   }
 `)
 
+export const docsCollections = graphql(`
+  query DocsCollections($community: String!) {
+    docsCollections(community: $community) {
+      defaultCollectionId
+      collections {
+        id
+        slug
+        title
+      }
+    }
+  }
+`)
+
+export const docPublicNode = graphql(`
+  query DocPublicNode($community: String!, $collectionId: ID!, $nodeId: ID!) {
+    docPublicNode(community: $community, collectionId: $collectionId, nodeId: $nodeId) {
+      id
+      type
+      docId
+      href
+      unlisted
+    }
+  }
+`)
+
 export const docPublicTree = graphql(`
-  query DocPublicTree($community: String!) {
-    docPublicTree(community: $community) {
+  query DocPublicTree($community: String!, $collectionId: ID!) {
+    docPublicTree(community: $community, collectionId: $collectionId) {
       tabs {
         ...DocPublicTreeNodeFields
         pins {

@@ -39,6 +39,20 @@ defmodule GroupherServer.CMS.Articles.Effects do
   defdelegate review_changed(binding, community, operation_ref), to: Outbox
   @doc "Records a Docs removal under its sealed site Release."
   defdelegate release_removed(binding, community, release, operation_ref), to: Outbox
+  @doc "按原发布成员顺序登记文章发布、更新和移除。"
+  defdelegate enqueue_docs_release(community, inputs, deleted_bindings, release, operation_ref),
+    to: Outbox
+
+  @doc "按首发成员冻结各自通知身份和接收人。"
+  defdelegate enqueue_first_publish_notifications(
+                community,
+                entries,
+                actor_id,
+                occurred_at,
+                operation_ref
+              ),
+              to: Outbox
+
   @doc "Freezes first-publish notification facts in the owning publish transaction."
   defdelegate enqueue_first_publish_notification(
                 article,

@@ -14,11 +14,14 @@ import SideTreeDndContext from './Dnd/SideTreeDndContext'
 import SortableSideTreeGroup from './Dnd/SortableSideTreeGroup'
 import Footer from './Footer'
 import Group from './Group'
+import MirrorPageModal from './MirrorPageModal'
 import PinList from './PinList'
+import { PublicMirrorContext } from './publicMirrorContext'
 import useSalon, { SIDE_TREE_CLASS } from './salon'
 import { SIDE_TREE_SPACING } from './salon/constant'
 import type { TSideTreeController, TSideTreeGroup, TSideTreeNavigationNode } from './spec'
 import Toolbar from './Toolbar'
+import usePublicMirrorIds from './usePublicMirrorIds'
 import useStickyViewportHeight from './useStickyViewportHeight'
 
 const GROUP_LAYOUT_TRANSITION = {
@@ -75,6 +78,7 @@ const SideTree: FC<TProps> = ({ controller, viewportLayoutKey }) => {
     viewportLayoutKey,
   )
   const [groupListRef] = useAutoAnimate(GROUP_LAYOUT_TRANSITION)
+  const [mirrorTarget, setMirrorTarget] = useState<TSideTreeGroup | null>(null)
   const [searching, setSearching] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
 
@@ -106,6 +110,7 @@ const SideTree: FC<TProps> = ({ controller, viewportLayoutKey }) => {
     reload,
     reorderGroups,
   } = controller
+  const publicMirrorIds = usePublicMirrorIds(groups)
   const deferredSearchQuery = useDeferredValue(searchQuery)
   const normalizedDeferredSearchQuery = normalizeSearchQuery(deferredSearchQuery)
   const searchActive = searching && normalizedDeferredSearchQuery.length > 0
@@ -133,6 +138,14 @@ const SideTree: FC<TProps> = ({ controller, viewportLayoutKey }) => {
       }}
     >
       <CoverWarningModal message={coverWarning} onClose={clearCoverWarning} />
+      {mirrorTarget && (
+        <MirrorPageModal
+          group={mirrorTarget}
+          treeRevision={controller.workspaceRevision}
+          onClose={() => setMirrorTarget(null)}
+          onCreated={reload}
+        />
+      )}
       <Toolbar
         query={searchQuery}
         searching={searching}
@@ -177,33 +190,36 @@ const SideTree: FC<TProps> = ({ controller, viewportLayoutKey }) => {
                   target?.intent === 'inside' && target.parentNodeId === (activeTabId || '')
                 }
               >
-                {columns.map((group, groupIndex) => (
-                  <Group
-                    key={group.id}
-                    group={group}
-                    coveredByAncestor={false}
-                    activeId={activeId}
-                    depth={0}
-                    editingTarget={editingTarget}
-                    index={groupIndex}
-                    searchQuery={deferredSearchQuery}
-                    searching={searching}
-                    target={searching ? null : target}
-                    onActivate={activate}
-                    onToggle={toggleGroup}
-                    onAddNestedGroup={controller.addNestedGroup}
-                    onAddChild={addChild}
-                    onCoverGroupAction={toggleCoverGroup}
-                    onDeleteGroup={deleteGroup}
-                    onRenameGroup={renameGroup}
-                    onRenameChild={renameChild}
-                    onRenameLink={renameLink}
-                    onCancelEdit={cancelEdit}
-                    onEdit={edit}
-                    onChildAction={handleChildAction}
-                    onChildStyleChange={updateChildStyle}
-                  />
-                ))}
+                <PublicMirrorContext.Provider value={publicMirrorIds}>
+                  {columns.map((group, groupIndex) => (
+                    <Group
+                      key={group.id}
+                      group={group}
+                      coveredByAncestor={false}
+                      activeId={activeId}
+                      depth={0}
+                      editingTarget={editingTarget}
+                      index={groupIndex}
+                      searchQuery={deferredSearchQuery}
+                      searching={searching}
+                      target={searching ? null : target}
+                      onActivate={activate}
+                      onToggle={toggleGroup}
+                      onMirror={setMirrorTarget}
+                      onAddNestedGroup={controller.addNestedGroup}
+                      onAddChild={addChild}
+                      onCoverGroupAction={toggleCoverGroup}
+                      onDeleteGroup={deleteGroup}
+                      onRenameGroup={renameGroup}
+                      onRenameChild={renameChild}
+                      onRenameLink={renameLink}
+                      onCancelEdit={cancelEdit}
+                      onEdit={edit}
+                      onChildAction={handleChildAction}
+                      onChildStyleChange={updateChildStyle}
+                    />
+                  ))}
+                </PublicMirrorContext.Provider>
               </SortableSideTreeGroup>
             )}
           </div>

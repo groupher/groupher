@@ -76,6 +76,32 @@ defmodule GroupherServer.CMS.Mentions.Persist do
 
   def sync(selection, current, targets) do
     now = DateTime.utc_now(:second)
+    {result, changed} = delta(selection, current, targets, now)
+
+    with {:ok, _} <- revoke(result.removed, now),
+         {:ok, _} <- store(changed) do
+      {:ok, result}
+    end
+  end
+
+  def sync_many(changes) do
+    now = DateTime.utc_now(:second)
+
+    rows =
+      Enum.map(changes, fn {selection, source, current, targets, mode} ->
+        {result, changed} = delta(selection, current, targets, now)
+        {{selection, source, current, result, mode}, changed}
+      end)
+
+    ids = Enum.flat_map(rows, fn {{_, _, _, result, _}, _} -> result.removed end)
+
+    with {:ok, _} <- revoke(ids, now),
+         {:ok, _} <- store(Enum.flat_map(rows, &elem(&1, 1))) do
+      {:ok, Enum.map(rows, &elem(&1, 0))}
+    end
+  end
+
+  defp delta(selection, current, targets, now) do
     prior = Map.new(current, &{identity(&1), &1})
     source = source_fields(selection)
 
@@ -100,10 +126,8 @@ defmodule GroupherServer.CMS.Mentions.Persist do
     changed = for {key, row} <- desired, row != Map.get(prior, key), do: row
     ids = Enum.map(removed, & &1.id)
 
-    with {:ok, _} <- revoke(ids, now),
-         {:ok, _} <- store(changed) do
-      {:ok, %{selection_key: selection.selection_key, current: Map.values(desired), removed: ids}}
-    end
+    {%{selection_key: selection.selection_key, current: Map.values(desired), removed: ids},
+     changed}
   end
 
   # 只沿用旧范围已有的规范目标，保留旧实例与原绑定，不从另一镜像补建。

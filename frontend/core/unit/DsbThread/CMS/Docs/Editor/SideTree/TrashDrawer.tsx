@@ -15,6 +15,7 @@ import Pagi from '~/ui/Pagi'
 import { toast } from '~/ui/Toaster'
 import S from '~/unit/DsbThread/schema/docs'
 
+import useCollectionId from '../collection'
 import { reloadDocsPublishQueue } from '../helper'
 import ConfirmDeleteModal from './ConfirmDeleteModal'
 import { SIDE_TREE_NODE_TYPE } from './constant'
@@ -26,6 +27,7 @@ import type {
   TSideTreeGroup,
   TSideTreeTab,
 } from './spec'
+import TrashMemberBinding from './TrashMemberBinding'
 
 type TProps = {
   pageInfo?: import('~/spec').TGraphQLPagiPageInfo
@@ -140,6 +142,7 @@ const TrashDrawer: FC<TProps> = ({
   onReload,
   onRestored,
 }) => {
+  const collectionId = useCollectionId()
   const s = useSalon()
   const { t } = useTrans()
   const { accountScope } = useAccount()
@@ -154,7 +157,7 @@ const TrashDrawer: FC<TProps> = ({
   const [expandedTrashId, setExpandedTrashId] = useState<string | null>(null)
   const [memberRecordRevision, setMemberRecordRevision] = useState<string | null>(null)
   const memberPosition = usePagiPosition(
-    `${community}:doc-trash-members:${expandedTrashId ?? 'closed'}`,
+    `${community}:${collectionId}:doc-trash-members:${expandedTrashId ?? 'closed'}`,
   )
   const memberPageNumber = memberPosition.request.api === 'offset' ? memberPosition.request.page : 1
   const memberRevisionForRequest = trashMembersRevisionForRequest(
@@ -166,6 +169,7 @@ const TrashDrawer: FC<TProps> = ({
       S.communityDocTrashMembers,
       {
         communityRef: community,
+        collectionId,
         thread: 'DOC',
         id: expandedTrashId ?? '',
         pagi: memberPosition.input,
@@ -208,6 +212,7 @@ const TrashDrawer: FC<TProps> = ({
     targetParentNodeId?: string,
   ): Promise<void> => {
     if (
+      !item.canRestore ||
       baseRevision === null ||
       queueRevision === null ||
       restoringId !== null ||
@@ -225,6 +230,7 @@ const TrashDrawer: FC<TProps> = ({
           }>(S.restoreDocsWorkspaceNode, variables),
         variables: {
           community,
+          collectionId,
           trashActionId: item.id,
           recordRevision: item.recordRevision,
           treeRevision: baseRevision,
@@ -261,7 +267,12 @@ const TrashDrawer: FC<TProps> = ({
   }
 
   const purgeItem = async (item: TDocTreeTrashItem, revision: number): Promise<void> => {
-    if (queueRevision !== revision || restoringId !== null || purgingId !== null) {
+    if (
+      !item.canPurge ||
+      queueRevision !== revision ||
+      restoringId !== null ||
+      purgingId !== null
+    ) {
       onReload()
       return
     }
@@ -273,7 +284,7 @@ const TrashDrawer: FC<TProps> = ({
             S.purgeDocsWorkspaceTrash,
             variables,
           ),
-        variables: { community, queueRevision: revision, trashActionId: item.id },
+        variables: { community, collectionId, queueRevision: revision, trashActionId: item.id },
       })
       if (!data?.purgeDocsWorkspaceTrash?.done) throw new Error('Unable to delete item')
       setExpandedTrashId(null)
@@ -336,7 +347,7 @@ const TrashDrawer: FC<TProps> = ({
           ) : (
             <div className={s.list}>
               {items.map((item) => {
-                const parentRequired = parentRequiredId === item.id
+                const parentRequired = item.canRestore && parentRequiredId === item.id
                 const selectedParent = selectedParentByItem[item.id] ?? ''
                 const parentOptions = parentRequired
                   ? buildRestoreParentOptions(tabs, item.type).filter(
@@ -369,6 +380,7 @@ const TrashDrawer: FC<TProps> = ({
                         type='button'
                         className={s.restoreButton}
                         disabled={
+                          !item.canRestore ||
                           baseRevision === null ||
                           queueRevision === null ||
                           restoringId !== null ||
@@ -393,7 +405,10 @@ const TrashDrawer: FC<TProps> = ({
                         type='button'
                         className={s.restoreButton}
                         disabled={
-                          queueRevision === null || restoringId !== null || purgingId !== null
+                          !item.canPurge ||
+                          queueRevision === null ||
+                          restoringId !== null ||
+                          purgingId !== null
                         }
                         aria-busy={purgingId === item.id}
                         onClick={() =>
@@ -423,6 +438,13 @@ const TrashDrawer: FC<TProps> = ({
                                   {member.title || member.id} ·{' '}
                                   {member.deletionStatus.toLowerCase()}
                                   {member.removedFromPublic ? ' · removed from public' : ''}
+                                  <TrashMemberBinding
+                                    key={member.bindingInstanceId}
+                                    member={member}
+                                    community={community}
+                                    collectionId={collectionId}
+                                    onUnbound={refreshMembers}
+                                  />
                                 </li>
                               ))}
                             </ul>

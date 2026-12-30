@@ -1,5 +1,6 @@
 import { validateValue } from '@groupher/rich-editor/node'
 
+import { splitDocImages, type TDocPart } from './docImages'
 import { ArtimentPublisherError } from './error'
 
 export const ARTIMENT_MAX_INPUT_BYTES = 2 * 1024 * 1024
@@ -78,14 +79,26 @@ const assertEncodedSize = (value: unknown): void => {
 }
 
 /** Enforces shared byte, depth, node-count, and rich-editor schema limits. */
-export const assertValidArtimentValue = (value: unknown): void => {
+export const validateArtimentParts = (value: unknown): TDocPart[] | null => {
   assertStructureLimits(value)
   assertEncodedSize(value)
 
-  const validation = validateValue(value)
+  const parts =
+    Array.isArray(value) && value.some((node) => node?.type === 'img' && 'assetPublicRef' in node)
+      ? splitDocImages(value)
+      : null
+  const blocks = parts?.flatMap((part) => ('blocks' in part ? part.blocks : [])) ?? value
+  if (parts && Array.isArray(blocks) && !blocks.length) return parts
+  const validation = validateValue(blocks)
   if (!validation.valid) {
     throw new ArtimentPublisherError('invalid_value', 'Editor value is invalid.', {
       diagnostics: validation.diagnostics,
     })
   }
+  return parts
+}
+
+/** 校验发布正文，成功时返回 void，结构或大小不符合要求时抛出发布错误。 */
+export const assertValidArtimentValue = (value: unknown): void => {
+  validateArtimentParts(value)
 }

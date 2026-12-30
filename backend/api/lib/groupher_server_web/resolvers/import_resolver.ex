@@ -1,133 +1,116 @@
 defmodule GroupherServerWeb.Resolvers.Import do
   @moduledoc """
-  Thin GraphQL boundary for community-scoped GitHub Docs imports.
+  从登录会话取得操作者，向 CMS 提交社区导入任务及来源管理操作。
+  详情查询按计划版本和来源位置定位单项，由 CMS 复核当前权限。
 
-      Dashboard Node -> GraphQL resolver -> Validator / Jobs / Staging / Workflow
-
-  Resolvers adapt names and auth context only. Source parsing belongs to Node;
-  target validation and transactional persistence belong to Phoenix.
-
-  See `docs/import/import-architecture.md`.
+      importJob -> Import.job -> CMS.doc_import_job -> ImportContract.projection
+      docImportDifference -> Import.difference -> CMS.doc_import_difference
   """
 
-  alias GroupherServer.{Accounts, CMS}
-  alias Accounts.Model.User
+  alias GroupherServer.CMS
+  alias GroupherServerWeb.ImportContract
 
-  alias CMS.Gate.Decision
-  alias CMS.Model.Community
+  def difference(_, %{community: community, job_id: id} = args, info) do
+    input = Map.take(args, [:plan_revision, :target_key, :source_collection_key, :node_key])
+    input = Map.put(input, :content_key, args[:content_key])
 
-  @doc "Checks whether the current caller can import Docs into the resolved Community."
-  def can_import_docs(
-        _root,
-        %{community: %Community{} = community},
-        %{context: %{cur_user: %User{} = user}}
-      ) do
-    case CMS.check_resource_access(user, :import_docs, community) do
-      {:ok, _canonical_community} -> {:ok, true}
-      {:error, %Decision{allowed: false}} -> {:ok, false}
-      {:error, reason} -> {:error, reason}
+    case CMS.doc_import_difference(community, id, info.context.cur_user, input) do
+      {:ok, difference} -> {:ok, difference}
+      error -> result(error)
     end
   end
 
-  @doc "Returns read-only target planning for a bounded SourceTree."
-  def preview_target(
-        _root,
-        %{community: %Community{} = community, source_info: source_info, tree: tree},
-        _info
-      ) do
-    GroupherServer.CMS.preview_doc_import(
-      community,
-      stringify_keys(source_info),
-      tree
-    )
+  def sources(_, %{community: community}, info) do
+    case CMS.doc_import_sources(community, info.context.cur_user) do
+      {:ok, sources} -> {:ok, Enum.map(sources, &source_projection/1)}
+      error -> result(error)
+    end
   end
 
-  @doc "Creates or resumes the ImportJob for one confirmed Preview intent."
-  def start(
-        _root,
-        %{
-          bad_smells: bad_smells,
-          community: %Community{} = community,
-          dataset_ref: dataset_ref,
-          documents: documents,
-          preview_ref: preview_ref,
-          source_info: source_info,
-          target_revision: target_revision,
-          target_tree: target_tree
-        },
-        %{context: %{cur_user: %User{} = user}}
-      ) do
-    CMS.start_doc_import(community, user, %{
-      bad_smells: bad_smells,
-      dataset_ref: dataset_ref,
-      documents: Enum.map(documents, &stringify_keys/1),
-      preview_ref: preview_ref,
-      source_info: stringify_keys(source_info),
-      target_revision: target_revision,
-      target_tree: target_tree
+  def check_source(_, args, info) do
+    CMS.check_doc_import_source(args.community, info.context.cur_user, source_input(args))
+    |> result()
+  end
+
+  def disconnect_source(_, args, info) do
+    case CMS.disconnect_doc_import_source(
+           args.community,
+           info.context.cur_user,
+           source_input(args)
+         ) do
+      {:ok, source} -> {:ok, source_projection(source)}
+      error -> result(error)
+    end
+  end
+
+  defp source_input(args) do
+    %{source_id: args.connection_id, version: args.version, command_id: args.command_id}
+  end
+
+  defp source_projection(source) do
+    mappings =
+      Enum.map(source.mappings, fn mapping ->
+        case mapping.synced_at do
+          %DateTime{} = time -> %{mapping | synced_at: DateTime.to_iso8601(time)}
+          _ -> mapping
+        end
+      end)
+
+    %{
+      connection_id: source.source_id,
+      platform: source.platform,
+      repo: source.repo,
+      branch: source.branch,
+      content_root: source.content_root,
+      source_key: source.source_key,
+      status: source.status,
+      version: source.version,
+      actions: source.actions,
+      mappings: mappings
+    }
+  end
+
+  def start(_, %{community: community, command_id: command_id, source: source}, info) do
+    CMS.start_doc_import(community, info.context.cur_user, %{
+      command_id: command_id,
+      source: source
     })
+    |> result()
   end
 
-  @doc "Returns the current public Job projection."
-  def job(
-        _root,
-        %{community: %Community{} = community, job_ref: job_ref},
-        %{context: %{cur_user: %User{} = user}}
-      ) do
-    CMS.doc_import_job(community, job_ref, user)
+  def job(_, %{community: community, job_id: id}, info) do
+    CMS.doc_import_job(community, id, info.context.cur_user) |> result()
   end
 
-  @doc "Applies a ready Job through the atomic Import Workflow."
-  def apply(_root, %{community: %Community{} = community, job_ref: job_ref}, info) do
-    with {:ok, principal} <- service_principal(info) do
-      CMS.apply_doc_import(community, job_ref, principal)
-    end
+  def cancel(_, %{community: community, job_id: id}, info) do
+    CMS.cancel_doc_import(community, id, info.context.cur_user) |> result()
   end
 
-  @doc "Stages one bounded batch of BodyBags or terminal per-item outcomes."
-  def stage(
-        _root,
-        %{community: %Community{} = community, job_ref: job_ref, items: items},
-        info
-      ) do
-    with {:ok, principal} <- service_principal(info) do
-      CMS.stage_doc_import_bodies(
-        community,
-        job_ref,
-        principal,
-        Enum.map(items, &stringify_keys/1)
-      )
-    end
+  def retry(_, %{community: community, job_id: id} = args, info) do
+    CMS.retry_doc_import(
+      community,
+      id,
+      info.context.cur_user,
+      args.command_id,
+      args.retry_generation
+    )
+    |> result()
   end
 
-  @doc "Records a workflow-level terminal failure on an unfinished Job."
-  def fail(
-        _root,
-        %{community: %Community{} = community, job_ref: job_ref, code: code, message: message},
-        info
-      ) do
-    with {:ok, principal} <- service_principal(info) do
-      CMS.fail_doc_import(community, job_ref, principal, code, message)
-    end
+  def confirm(_, %{community: community, job_id: id} = args, info) do
+    input = Map.take(args, [:plan_revision, :command_id, :decisions])
+    CMS.confirm_doc_import(community, id, info.context.cur_user, input) |> result()
   end
 
-  @doc "Cancels an unfinished Job and discards its staged BodyBags."
-  def cancel(_root, %{community: %Community{} = community, job_ref: job_ref}, info) do
-    with {:ok, principal} <- service_principal(info) do
-      CMS.cancel_doc_import(community, job_ref, principal)
-    end
+  def select(_, %{community: community, job_id: id} = args, info) do
+    input = Map.take(args, [:plan_revision, :targets, :decisions])
+    CMS.select_doc_import_targets(community, id, info.context.cur_user, input) |> result()
   end
 
-  defp service_principal(%{context: %{service_actor: actor}}) do
-    CMS.build_import_service_principal(actor)
-  end
+  defp result({:ok, job}), do: {:ok, ImportContract.projection(job)}
 
-  defp service_principal(_info), do: CMS.build_import_service_principal(nil)
-
-  defp stringify_keys(map) do
-    Map.new(map, fn {key, value} ->
-      value = if is_map(value), do: stringify_keys(value), else: value
-      {to_string(key), value}
-    end)
+  defp result({:error, reason}) do
+    {_, code, retryable} = ImportContract.error(reason)
+    {:error, %{message: code, extensions: %{code: code, reasonCode: code, retryable: retryable}}}
   end
 end

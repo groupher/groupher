@@ -42,7 +42,18 @@ defmodule GroupherServer.CMS.DocTree.Publish.TreeCodec do
 
   def encode_target(_, _), do: {:error, :invalid_tree_target}
 
-  @doc "Decodes and validates a V1 release tree JSON object."
+  @doc "Decodes the structural tree, validating any sealed Page version references separately."
+  def decode(%{"page_snapshots" => snapshots} = tree) when is_map(snapshots) do
+    with {:ok, nodes} <- decode(Map.delete(tree, "page_snapshots")),
+         ids = for(%{type: :page, doc_id: id} <- nodes, do: id),
+         true <- Enum.sort(ids) == Enum.sort(Map.keys(snapshots)),
+         true <- Enum.all?(snapshots, fn {_, id} -> match?({:ok, ^id}, Ecto.UUID.cast(id)) end) do
+      {:ok, nodes}
+    else
+      _ -> {:error, :invalid_tree_snapshot}
+    end
+  end
+
   def decode(%{"version" => @version, "nodes" => nodes} = tree) when is_list(nodes) do
     with true <- MapSet.new(Map.keys(tree)) == MapSet.new(["version", "nodes"]),
          {:ok, decoded} <- map_nodes(nodes),
@@ -106,20 +117,27 @@ defmodule GroupherServer.CMS.DocTree.Publish.TreeCodec do
   defp decode_node(_), do: {:error, :invalid_tree_snapshot}
 
   defp decode_target(target) when is_map(target) do
-    with true <- MapSet.new(Map.keys(target)) == MapSet.new(@fields),
-         {:ok, type} <- Map.fetch(@type_values, target["type"]) do
-      {:ok,
-       %{
-         type: type,
-         parent_node_id: target["parent_node_id"],
-         index: target["index"],
-         title: target["title"],
-         href: target["href"],
-         doc_id: target["doc_id"],
-         marker: target["marker"],
-         badge: target["badge"],
-         hidden: target["hidden"]
-       }}
+    with true <- MapSet.new(Map.keys(Map.delete(target, "unlisted"))) == MapSet.new(@fields),
+         {:ok, type} <- Map.fetch(@type_values, target["type"]),
+         unlisted = Map.get(target, "unlisted", false),
+         true <- is_boolean(unlisted) and (type == :page or not unlisted) do
+      node = %{
+        type: type,
+        parent_node_id: target["parent_node_id"],
+        index: target["index"],
+        title: target["title"],
+        href: target["href"],
+        doc_id: target["doc_id"],
+        marker: target["marker"],
+        badge: target["badge"],
+        hidden: target["hidden"]
+      }
+
+      if Map.has_key?(target, "unlisted") do
+        {:ok, Map.put(node, :unlisted, unlisted)}
+      else
+        {:ok, node}
+      end
     else
       _ -> {:error, :invalid_tree_target}
     end
@@ -128,7 +146,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.TreeCodec do
   defp decode_target(_), do: {:error, :invalid_tree_target}
 
   defp encode_node(node) do
-    %{
+    encoded = %{
       "node_id" => node.node_id,
       "type" => Atom.to_string(node.type),
       "parent_node_id" => node.parent_node_id,
@@ -140,5 +158,11 @@ defmodule GroupherServer.CMS.DocTree.Publish.TreeCodec do
       "badge" => node.badge,
       "hidden" => node.hidden
     }
+
+    if Map.has_key?(node, :unlisted) do
+      Map.put(encoded, "unlisted", node.unlisted)
+    else
+      encoded
+    end
   end
 end

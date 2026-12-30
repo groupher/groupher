@@ -14,11 +14,13 @@ defmodule GroupherServer.CMS.DocCover.Commands.ConfirmationSupport do
   alias CMS.DocCover.Commands.DocCoverConfirmation
 
   @doc "Wraps a DocCover result with the command identity for Receipt storage."
-  @spec confirmation(term(), Ecto.UUID.t()) :: DocCoverConfirmation.t()
-  def confirmation(result, command_id) do
+  @spec confirmation(term(), Ecto.UUID.t(), CMS.Model.Community.t()) :: DocCoverConfirmation.t()
+  def confirmation(result, command_id, community) do
     %DocCoverConfirmation{
       data: %{
         "command_id" => command_id,
+        "community_id" => community.id,
+        "collection_id" => community.docs_collection_id,
         "operation_result" => normalize_result(result)
       }
     }

@@ -18,6 +18,7 @@ vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => ({
     options,
     useParams: () => ({ community: 'home', id: '23', slug: 'guide' }),
+    useRouteContext: () => ({ docPublicTree: { tabs: [] } }),
     useLoaderData: () => ({
       restricted: state.restricted ? { title: 'Restricted' } : null,
       ticket: state.restricted ? null : state.ticket,

@@ -99,7 +99,7 @@ export type TSaveWorkingCopyCommand = TCommandBase<
 > & { revision: number }
 export type TSaveDocQueueCopyCommand = TCommandBase<
   typeof CONTENT_PUBLISH_ACTION.SAVE_DOC_QUEUE_COPY,
-  { community: string; articleId: string },
+  { community: string; collectionId: string; articleId: string },
   { content: TContentSource; title: string; subtitle: string; slug: string }
 > & { revision: number; queueRevision: number }
 export type TCreateCommentCommand = TCommandBase<
@@ -423,6 +423,8 @@ export const parseContentPublishCommand = (input: unknown): TContentPublishParse
     case CONTENT_PUBLISH_ACTION.SAVE_DOC_QUEUE_COPY: {
       const community = readString(target, 'community', 'target.community')
       if (failed(community)) return community
+      const collectionId = readString(target, 'collectionId', 'target.collectionId')
+      if (failed(collectionId)) return collectionId
       const articleId = readString(target, 'articleId', 'target.articleId')
       if (failed(articleId)) return articleId
       const title = readString(payload, 'title', 'payload.title')
@@ -443,7 +445,7 @@ export const parseContentPublishCommand = (input: unknown): TContentPublishParse
         ok: true,
         value: {
           action,
-          target: { community, articleId },
+          target: { community, collectionId, articleId },
           payload: { content, title, subtitle: payload.subtitle, slug },
           commandId,
           revision,

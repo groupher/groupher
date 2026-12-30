@@ -37,11 +37,14 @@ type RootQueryType {
   "UTC weekly traffic cells for built-in community Analysis"
   analysisTrendTraffic(community: String!, days: Int = 7): AnalysisTrendTrafficSection
 
+  "社区公开文档集合及默认入口"
+  docsCollections(community: String!): DocsCollections!
+
   "public community docs side tree"
-  docPublicTree(community: String!): DocPublicTree
+  docPublicTree(community: String!, collectionId: ID!): DocPublicTree
 
   "public community docs cover"
-  docCover(community: String!, view: DocCoverView = PUBLIC): DocCover
+  docCover(community: String!, collectionId: ID!, view: DocCoverView = PUBLIC): DocCover
 
   "Look up a community by slug."
   community(slug: String!, incViews: Boolean = true): Community
@@ -1040,6 +1043,17 @@ enum DocCoverView {
 
   "Cover as seen from the dashboard."
   DASHBOARD
+}
+
+type DocsCollection {
+  id: ID!
+  slug: String!
+  title: String!
+}
+
+type DocsCollections {
+  defaultCollectionId: ID!
+  collections: [DocsCollection!]!
 }
 
 type DocPublicTreeNode {

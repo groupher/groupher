@@ -26,7 +26,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
 
   alias CMS.Model.{DocsQueueTreeChange, DocsTreeNode, DocsTrashedArticle, DocsTrashedTreeNode}
 
-  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden)a
+  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden unlisted)a
 
   @doc "Calculates the complete removal and its Q-only edit confirmation under the site lock."
   def preview(
@@ -96,7 +96,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
              %{tree_lock_version: tree_revision, queue_revision: queue_revision},
              []
            ),
-         rows <- WorkspacePersist.lock_nodes(community),
+         rows when is_list(rows) <- WorkspacePersist.lock_nodes(community),
          draft <- Enum.map(rows, &Map.take(&1, @fields)),
          {:ok, draft_ids} <- subtree(draft, node_id),
          public <- nodes(community, :public),
@@ -116,6 +116,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
          operation <- %{
            "type" => "delete_workspace_node",
            "community_id" => community.id,
+           "collection_id" => community.docs_collection_id,
            "node_id" => node_id,
            "tree_revision" => tree_revision,
            "article_ids" => member_ids
@@ -302,8 +303,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
               not MapSet.member?(public_pages, lifecycle.article_id)
 
           :published ->
-            MapSet.member?(public_heads, lifecycle.article_id) and
-              MapSet.member?(public_pages, lifecycle.article_id)
+            MapSet.member?(public_heads, lifecycle.article_id)
 
           _ ->
             false
@@ -318,8 +318,8 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
                root_type: :doc_tree_node,
                root_ref: plan.root_id
              }),
-           {:ok, :pass} <- insert_docs(community, action, lifecycles, actor, now),
-           {:ok, :pass} <- insert_nodes(community, action, plan, public, actor, now) do
+           {:ok, :pass} <- insert_nodes(community, action, plan, public, actor, now),
+           {:ok, :pass} <- insert_docs(community, action, lifecycles, actor, now) do
         {:ok, action}
       end
     end
@@ -330,6 +330,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
       attrs = %{
         trash_action_id: action.id,
         community_id: community.id,
+        collection_id: community.docs_collection_id,
         article_id: lifecycle.article_id,
         restore_state: lifecycle.state,
         deleted_by_id: actor.id,
@@ -356,6 +357,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
       attrs = %{
         trash_action_id: action.id,
         community_id: community.id,
+        collection_id: community.docs_collection_id,
         node_id: node.node_id,
         doc_id: node.doc_id,
         type: node.type,
@@ -381,7 +383,8 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
       Repo.delete_all(
         from(n in DocsTreeNode,
           where:
-            n.community_id == ^community.id and n.stage == :draft and n.node_id in ^plan.draft_ids
+            n.community_id == ^community.id and n.collection_id == ^community.docs_collection_id and
+              n.stage == :draft and n.node_id in ^plan.draft_ids
         )
       )
 
@@ -438,7 +441,9 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
   defp nodes(community, stage) do
     Repo.all(
       from(n in DocsTreeNode,
-        where: n.community_id == ^community.id and n.stage == ^stage,
+        where:
+          n.community_id == ^community.id and n.collection_id == ^community.docs_collection_id and
+            n.stage == ^stage,
         order_by: n.node_id,
         lock: "FOR SHARE"
       )
@@ -449,7 +454,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
   defp changes(queue) do
     Repo.all(
       from(c in DocsQueueTreeChange,
-        where: c.queue_id == ^queue.id,
+        where: c.queue_id == ^queue.id and c.collection_id == ^queue.collection_id,
         order_by: c.node_id,
         lock: "FOR UPDATE"
       )

@@ -8,7 +8,7 @@ defmodule GroupherServer.CMS.DocTree.Publication.Effects do
   alias CMS.Outbox.DedupeKey
   @doc "Enqueues one uniquely identified approval transition."
   def notify(queue, status, recipients, operation_ref)
-      when is_binary(operation_ref) and is_list(recipients) do
+      when is_binary(queue.collection_id) and is_binary(operation_ref) and is_list(recipients) do
     CMS.Outbox.send(%{
       event: "docs.approval_status",
       resource_type: "docs_queue",
@@ -26,6 +26,7 @@ defmodule GroupherServer.CMS.DocTree.Publication.Effects do
       worker: Jobs.CMSOutboxDocs,
       data: %{
         community_id: queue.community_id,
+        collection_id: queue.collection_id,
         status: status,
         queue_revision: queue.queue_revision,
         recipients: recipients
@@ -33,12 +34,15 @@ defmodule GroupherServer.CMS.DocTree.Publication.Effects do
     })
   end
 
+  def notify(_, _, _, _), do: {:error, :invalid_docs_collection}
+
   @doc "Projects immutable business fields for duplicate Outbox comparison."
   def payload_projection(event, data) do
     case event do
       "docs.approval_status" ->
         CMS.Outbox.Event.project_fields(data, [
           "community_id",
+          "collection_id",
           "status",
           "queue_revision",
           "recipients"

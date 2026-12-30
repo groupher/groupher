@@ -7,9 +7,10 @@ defmodule GroupherServer.CMS.DocTree.Commands.ReleaseQueueConfirmation do
 
   use GroupherServer.CMS.Command.ConfirmationDefinition,
     operation: :doc_release_queue,
-    data_keys: ["community_id", "release_id", "queue_revision"],
+    data_keys: ["community_id", "collection_id", "release_id", "queue_revision"],
     field_types: %{
       "community_id" => :integer,
+      "collection_id" => :string,
       "release_id" => :integer,
       "queue_revision" => :integer
     }

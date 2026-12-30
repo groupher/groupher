@@ -36,6 +36,98 @@ defmodule Helper.ORM.AdvisoryLock do
   end
 
   @doc """
+  在当前事务内按调用方提供的顺序获取共享锁或独占锁。序号保留业务身份的顺序，
+  避免按散列值重新排序。空批次无需访问数据库。
+  """
+  @spec acquire_batch!([binary() | integer()], :shared | :exclusive) :: {:ok, :acquired}
+  def acquire_batch!([], mode) when mode in [:shared, :exclusive], do: {:ok, :acquired}
+
+  def acquire_batch!(lock_keys, mode) when is_list(lock_keys) and mode in [:shared, :exclusive] do
+    lock_keys
+    |> Enum.chunk_every(10_000)
+    |> Enum.each(&lock_batch!(&1, mode))
+
+    {:ok, :acquired}
+  end
+
+  defp lock_batch!(lock_keys, mode) do
+    keys = Enum.map(lock_keys, &normalize_key/1)
+
+    rows = Enum.with_index(keys, fn key, position -> %{lock_key: key, position: position} end)
+    types = %{lock_key: :integer, position: :integer}
+    items = from(item in values(rows, types), order_by: item.position)
+
+    query =
+      case mode do
+        :shared ->
+          from(item in items,
+            select: fragment("pg_advisory_xact_lock_shared(?)::text", item.lock_key)
+          )
+
+        :exclusive ->
+          from(item in items, select: fragment("pg_advisory_xact_lock(?)::text", item.lock_key))
+      end
+
+    true = length(Repo.all(query)) == length(keys)
+  end
+
+  @doc """
+  按输入顺序获取绑定共享锁。逐键尝试，遇到竞争时检查当前连接已持有的父独占锁。
+  父锁未独占时在当前键等待，阻止后续绑定提前加锁。父锁须已由调用方取得。
+  """
+  @spec acquire_shared_scoped_batch!([{binary() | integer(), binary() | integer()}]) ::
+          {:ok, :acquired}
+  def acquire_shared_scoped_batch!([]), do: {:ok, :acquired}
+
+  def acquire_shared_scoped_batch!(pairs) when is_list(pairs) do
+    pairs
+    |> Enum.chunk_every(10_000)
+    |> Enum.each(&lock_scoped_batch!/1)
+
+    {:ok, :acquired}
+  end
+
+  defp lock_scoped_batch!(pairs) do
+    rows =
+      Enum.with_index(pairs, fn {key, parent}, position ->
+        %{lock_key: normalize_key(key), parent_key: normalize_key(parent), position: position}
+      end)
+
+    types = %{lock_key: :integer, parent_key: :integer, position: :integer}
+    held = exclusive_parent()
+
+    query =
+      from(item in values(rows, types),
+        as: :item,
+        order_by: item.position,
+        select:
+          fragment(
+            "CASE WHEN pg_try_advisory_xact_lock_shared(?) THEN TRUE WHEN ? THEN TRUE ELSE pg_advisory_xact_lock_shared(?)::text IS NOT NULL END",
+            item.lock_key,
+            exists(subquery(held)),
+            item.lock_key
+          )
+      )
+
+    results = Repo.all(query)
+    true = length(results) == length(pairs) and Enum.all?(results, &(&1 == true))
+  end
+
+  defp exclusive_parent do
+    from(held in "pg_locks",
+      where: held.pid == fragment("pg_backend_pid()") and held.locktype == "advisory",
+      where: held.granted and held.mode == "ExclusiveLock" and held.objsubid == 1,
+      where:
+        fragment("?::bigint", held.classid) ==
+          fragment("(? >> 32) & 4294967295::bigint", parent_as(:item).parent_key),
+      where:
+        fragment("?::bigint", held.objid) ==
+          fragment("? & 4294967295::bigint", parent_as(:item).parent_key),
+      select: 1
+    )
+  end
+
+  @doc """
   Acquires a scoped lock unless the transaction already owns its exclusive parent.
 
   A concurrent writer can hold the scoped lock while waiting on this transaction's

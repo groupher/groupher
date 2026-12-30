@@ -18,6 +18,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Enqueue do
   alias CMS.Model.{
     Article,
     ArticleBinding,
+    ArticleSnapshot,
     ArticleWorkingCopy,
     Community,
     DocsPostPublishConflict,
@@ -106,7 +107,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Enqueue do
     conflicts =
       Repo.all(
         from(c in DocsPostPublishConflict,
-          where: c.community_id == ^community.id and c.article_id in ^ids,
+          where:
+            c.community_id == ^community.id and
+              c.collection_id == ^community.docs_collection_id and c.article_id in ^ids,
           order_by: c.article_id,
           lock: "FOR UPDATE",
           select: c.article_id
@@ -136,7 +139,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Enqueue do
 
   defp validate_defaults(entries, articles, defaults) do
     articles = Map.new(articles, &{&1.id, &1})
-    defaults = Map.new(defaults, &{&1.article_id, &1})
+    defaults = defaults |> Repo.preload(:body) |> Map.new(&{&1.article_id, &1})
 
     Enum.reduce_while(entries, {:ok, []}, fn {id, revision}, {:ok, acc} ->
       case defaults[id] do
@@ -160,29 +163,36 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Enqueue do
   end
 
   defp fork_batch(locked, queue, actor, command_id) do
-    Enum.reduce_while(locked, {:ok, []}, fn {article, default}, {:ok, acc} ->
-      with {:ok, snapshot} <- Snapshotter.freeze_locked(article, default, actor, command_id),
-           {:ok, copy} <-
-             Snapshotter.fork_snapshot_in_transaction(
-               snapshot.id,
-               %{article_id: article.id, scope_type: :workspace, scope_id: queue.id},
-               actor
-             ) do
-        entry = %{
-          article_id: article.id,
-          default_revision: default.revision,
-          source_snapshot_id: snapshot.id,
-          working_copy_id: copy.id
-        }
+    with {:ok, forks} <-
+           Snapshotter.fork_docs_batch_in_transaction(locked, queue.id, actor, command_id),
+         true <- length(forks) == length(locked) do
+      Enum.zip(locked, forks)
+      |> Enum.reduce_while({:ok, []}, fn
+        {{article, default}, {%ArticleSnapshot{} = snapshot, %ArticleWorkingCopy{} = copy}},
+        {:ok, acc}
+        when snapshot.article_id == article.id and copy.article_id == article.id and
+               snapshot.source_working_copy_id == default.id and
+               snapshot.source_revision == default.revision and
+               copy.scope_type == :workspace and copy.scope_id == queue.id and copy.revision == 1 ->
+          entry = %{
+            article_id: article.id,
+            default_revision: default.revision,
+            source_snapshot_id: snapshot.id,
+            working_copy_id: copy.id
+          }
 
-        {:cont, {:ok, [entry | acc]}}
-      else
-        {:error, _reason} = error -> {:halt, error}
+          {:cont, {:ok, [entry | acc]}}
+
+        _, _ ->
+          {:halt, {:error, :invalid_queue_member_owner}}
+      end)
+      |> case do
+        {:ok, entries} -> {:ok, Enum.reverse(entries)}
+        error -> error
       end
-    end)
-    |> case do
-      {:ok, entries} -> {:ok, Enum.reverse(entries)}
-      error -> error
+    else
+      false -> {:error, :invalid_queue_member_owner}
+      {:error, _} = error -> error
     end
   end
 end

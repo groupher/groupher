@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   resetDraft: vi.fn(),
   applyDraftPatch: vi.fn(),
 }))
+vi.mock('../../collection', () => ({ default: () => 'collection-a' }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest: mocks.request }))
 vi.mock('~/hooks/useEvent', () => ({ default: vi.fn() }))
 vi.mock('~/stores/community/hooks', () => ({ default: () => ({ slug: 'home' }) }))
@@ -57,7 +58,7 @@ describe('Docs default working copy loader', () => {
     )
     expect(mocks.request).toHaveBeenCalledWith(
       S.docsEditor,
-      { community: 'home', articleId: 'doc' },
+      { community: 'home', collectionId: 'collection-a', articleId: 'doc' },
       expect.any(Object),
     )
   })

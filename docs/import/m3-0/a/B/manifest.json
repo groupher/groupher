@@ -1,0 +1,125 @@
+{
+  "version": 2,
+  "sourceKey": "product-manual",
+  "scope": "draft",
+  "contents": [
+    {
+      "contentKey": "desktop-intro",
+      "codec": "plate-v1",
+      "path": "content/desktop-intro.json",
+      "digest": "5514c994fd0cfe63fa348ccb767e1cc94961b777b20742eeeb559c1ebd5ecc1d"
+    },
+    {
+      "contentKey": "cloud-intro",
+      "codec": "plate-v1",
+      "path": "content/cloud-intro.json",
+      "digest": "06ef84b945ad1817d94e166ec7c03ed8b566159704a1cc041895f6ce8065d42d"
+    },
+    {
+      "contentKey": "setup",
+      "codec": "plate-v1",
+      "path": "content/setup.json",
+      "digest": "1c6cf6c03cc842a315655ad462ad5e6b3d29e84f0477a06b0ecc6b1e551307a7"
+    }
+  ],
+  "assets": [
+    {
+      "assetKey": "diagram",
+      "path": "assets/setup.png",
+      "digest": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460"
+    }
+  ],
+  "collections": [
+    {
+      "sourceCollectionKey": "desktop",
+      "title": "Desktop",
+      "slug": "desktop",
+      "tabs": [
+        {
+          "nodeKey": "guide",
+          "title": "指南",
+          "groups": [
+            {
+              "nodeKey": "start",
+              "title": "入门",
+              "pages": [
+                {
+                  "type": "page",
+                  "nodeKey": "intro",
+                  "contentKey": "desktop-intro",
+                  "title": "快速开始"
+                },
+                {
+                  "type": "group",
+                  "nodeKey": "more",
+                  "title": "进阶",
+                  "pages": [
+                    {
+                      "type": "page",
+                      "nodeKey": "setup",
+                      "contentKey": "setup",
+                      "title": "本地安装",
+                      "hidden": true
+                    }
+                  ]
+                },
+                {
+                  "type": "link",
+                  "nodeKey": "shortcut",
+                  "title": "安装说明",
+                  "target": {
+                    "sourceCollectionKey": "desktop",
+                    "nodeKey": "setup",
+                    "contentKey": "setup"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "nodeKey": "intro"
+        }
+      ]
+    },
+    {
+      "sourceCollectionKey": "cloud",
+      "title": "Cloud",
+      "slug": "cloud",
+      "tabs": [
+        {
+          "nodeKey": "guide",
+          "title": "指南",
+          "groups": [
+            {
+              "nodeKey": "start",
+              "title": "入门",
+              "pages": [
+                {
+                  "type": "page",
+                  "nodeKey": "intro",
+                  "contentKey": "cloud-intro",
+                  "title": "快速开始"
+                },
+                {
+                  "type": "page",
+                  "nodeKey": "setup",
+                  "contentKey": "setup",
+                  "title": "云端准备",
+                  "unlisted": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "nodeKey": "intro"
+        }
+      ]
+    }
+  ]
+}

@@ -156,6 +156,33 @@ defmodule GroupherServer.Subs.ResourceEvents do
 
   @doc "每个已封存的 Doc 发布成员只登记一次原发生。"
   def register_doc(release, member, instance, domain, operation) do
+    with {:ok, [event]} <- register_docs(release, [{member, instance}], domain, operation) do
+      {:ok, event}
+    end
+  end
+
+  def register_docs(_, [], _, _), do: {:ok, []}
+
+  def register_docs(release, members, domain, operation) do
+    with true <-
+           Enum.all?(members, fn {_, instance} ->
+             instance.community_id == release.community_id
+           end),
+         {:ok, boundary} <- CMS.private_membership_boundary_in_transaction(release.community_id),
+         true <- boundary == Map.get(domain, :private_boundary) do
+      rows =
+        Enum.map(members, fn {member, instance} ->
+          doc_fact(release, member, instance, domain, operation, boundary)
+        end)
+
+      EventHub.persist_batch(registry!(), :subs_doc_release_scan, 1, rows)
+    else
+      false -> {:error, :private_membership_unverified}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp doc_fact(release, member, instance, domain, operation, boundary) do
     payload =
       scope(member.snapshot_id, instance, domain)
       |> Map.merge(%{
@@ -170,14 +197,8 @@ defmodule GroupherServer.Subs.ResourceEvents do
       suboperation_ref: "#{instance.id}:first"
     }
 
-    with {:ok, boundary} <- CMS.private_membership_boundary_in_transaction(instance.community_id),
-         true <- boundary == Map.get(domain, :private_boundary) do
-      payload = if boundary, do: Map.put(payload, :private_boundary, boundary), else: payload
-      EventHub.persist(registry!(), :subs_doc_release_scan, 1, payload, meta)
-    else
-      false -> {:error, :private_membership_unverified}
-      {:error, _} = error -> error
-    end
+    payload = if boundary, do: Map.put(payload, :private_boundary, boundary), else: payload
+    {payload, meta}
   end
 
   @doc false

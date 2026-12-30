@@ -179,6 +179,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "Paged ordinary Article Trash for one Community Binding"
     field :community_article_trash_items, non_null(:community_article_trash_page) do
+      @desc "文档回收站必须指定集合。"
+      arg(:collection_id, :id)
       arg(:community_ref, non_null(:string))
       arg(:thread, non_null(:community_article_trash_thread))
       pagi()
@@ -189,6 +191,8 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
 
     @desc "One ordinary Article Trash record for a Community Binding"
     field :community_article_trash, :community_article_trash_item do
+      @desc "文档回收站必须指定集合。"
+      arg(:collection_id, :id)
       arg(:community_ref, non_null(:string))
       arg(:thread, non_null(:community_article_trash_thread))
       arg(:id, non_null(:id))
@@ -200,77 +204,93 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "Read the approval policy for the community Docs queue."
     field :docs_queue_policy, :json do
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.docs_queue_policy/3)
     end
 
     @desc "Preview the changes in the current Docs release queue."
     field :docs_queue_preview, :json do
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
       arg(:article_id, :id)
       arg(:versions, :json)
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.docs_queue_preview/3)
     end
 
     @desc "Compare Docs changes against the selected publication or approval baseline."
     field :docs_approval_diff, :json do
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
       arg(:article_id, :id)
       arg(:versions, :json)
       arg(:baseline, :docs_diff_baseline)
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.docs_approval_diff/3)
     end
 
     @desc "List previous Docs releases for the community."
     field :docs_release_history, :json do
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
       arg(:before_id, :integer)
       arg(:limit, :integer)
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.docs_release_history/3)
     end
 
     @desc "Read one Docs release by its release ID."
     field :docs_release_detail, :json do
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
       arg(:release_id, non_null(:integer))
       arg(:article_id, :id)
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.docs_release_detail/3)
     end
 
     @desc "List saved snapshots for the specified Doc."
     field :docs_snapshot_history, :json do
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
       arg(:article_id, non_null(:id))
       arg(:snapshot_id, :id)
       arg(:cursor, :json)
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.docs_snapshot_history/3)
     end
 
     @desc "List publication notices for the community."
     field :docs_publication_notices, :json do
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.docs_publication_notices/3)
     end
 
     @desc "Read the current post-publication conflict for an editable Doc"
     field :docs_post_publish_conflict, :docs_post_publish_conflict do
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
       arg(:article_id, non_null(:id))
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.docs_post_publish_conflict/3)
     end
 
@@ -640,18 +660,32 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
     @desc "Read a Doc's editable copy and current public snapshot."
     field :docs_editor, :docs_editor do
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
       arg(:article_id, non_null(:id))
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.docs_editor/3)
     end
 
     @desc "Read the editable Docs navigation tree and its revisions."
     field :docs_workspace_tree, :docs_workspace_tree do
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.docs_workspace_tree/3)
+    end
+
+    @desc "社区公开文档集合及默认入口"
+    field :docs_collections, non_null(:docs_collections) do
+      meta(:open, true)
+      middleware(M.Passport, action: Action.doc_read(), public: true)
+      arg(:community, non_null(:string))
+
+      middleware(M.FrontDesk, :community)
+      resolve(&R.CMS.Docs.docs_collections/3)
     end
 
     @desc "public community docs side tree"
@@ -659,48 +693,81 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       meta(:open, true)
       middleware(M.Passport, action: Action.doc_read(), public: true)
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
 
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.doc_public_tree/3)
+    end
+
+    @desc "按集合和节点定位已授权的公开 Page，包含未列出页。"
+    field :doc_public_node, :doc_public_node do
+      middleware(M.Passport, action: Action.doc_read(), public: true)
+      arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
+      arg(:node_id, non_null(:id))
+
+      middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
+      resolve(&R.CMS.Docs.doc_public_node/3)
+    end
+
+    @desc "预览队列发布范围，传入文章列表时仅展示已有镜像。"
+    field :docs_impact, :docs_impact do
+      arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
+      arg(:article_ids, list_of(non_null(:id)))
+      middleware(M.Authorize, :login)
+      middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
+      resolve(&R.CMS.Docs.docs_impact/3)
     end
 
     @desc "Current authorized Docs publication queue"
     field :docs_publish_queue, :docs_publish_queue do
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
 
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.docs_publish_queue/3)
     end
 
     @desc "One Article's existing Queue member editor source"
     field :docs_queue_member, :docs_queue_member_editor do
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
       arg(:article_id, non_null(:id))
 
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.docs_queue_member/3)
     end
 
     @desc "Check whether removing Docs from the Queue discards unique edits"
     field :docs_dequeue_preview, :docs_dequeue_preview do
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
       arg(:queue_revision, non_null(:integer))
       arg(:article_ids, non_null(list_of(non_null(:id))))
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.docs_dequeue_preview/3)
     end
 
     @desc "Preview a workspace deletion and any Queue-only edits it would discard"
     field :docs_workspace_delete_preview, :docs_workspace_delete_preview do
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
       arg(:tree_revision, non_null(:integer))
       arg(:queue_revision, non_null(:integer))
       arg(:node_id, non_null(:id))
       middleware(M.Authorize, :login)
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       resolve(&R.CMS.Docs.docs_workspace_delete_preview/3)
     end
 
@@ -709,9 +776,11 @@ defmodule GroupherServerWeb.Schema.CMS.Queries do
       meta(:open, true)
       middleware(M.Passport, action: Action.doc_read(), public: true)
       arg(:community, non_null(:string))
+      arg(:collection_id, non_null(:id))
       arg(:view, :doc_cover_view, default_value: :public)
 
       middleware(M.FrontDesk, :community)
+      middleware(M.DocsCollection)
       middleware(M.PutCurrentUser)
       resolve(&R.CMS.Docs.doc_cover/3)
     end

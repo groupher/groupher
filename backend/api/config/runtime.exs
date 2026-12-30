@@ -225,6 +225,9 @@ config :groupher_server, GroupherServerWeb.ServiceAuth.Verifier,
     "phoenix:view-api"
   ]
 
+config :groupher_server, GroupherServer.CMS.Import.Dispatch,
+  origin: System.get_env("IMPORT_APP_ENDPOINT") || "https://import.groupher.com"
+
 config :groupher_server, GroupherServer.ServiceAuth.Client,
   token_endpoint:
     System.get_env("SERVICE_AUTH_TOKEN_ENDPOINT") || "#{service_auth_origin}/oauth2/token",

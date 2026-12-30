@@ -8,8 +8,14 @@ import useSalon from '../salon/dashboard_layout'
 import CommunityBrief from './CommunityBrief'
 import { workspaceCommunityHref } from './public-links'
 
-export default function DsbLayout({ monitoring = false }: { monitoring?: boolean }) {
-  const s = useSalon(monitoring)
+export default function DsbLayout({
+  monitoring = false,
+  compactImport = false,
+}: {
+  monitoring?: boolean
+  compactImport?: boolean
+}) {
+  const s = useSalon(monitoring, compactImport)
 
   const { enterView, leaveView } = useCommunityDigestViewport()
 
@@ -18,7 +24,7 @@ export default function DsbLayout({ monitoring = false }: { monitoring?: boolean
       <div className={s.inner}>
         <div className={s.content}>
           <div className={s.baseInfo}>
-            <CommunityBrief />
+            <CommunityBrief compactImport={compactImport} />
             <div className='grow' />
             <ArrowLinker href={workspaceCommunityHref(FEEDBACK)} noColor>
               反馈

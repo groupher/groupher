@@ -74,6 +74,7 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
   @doc "Checks Community preview admission inside a read-only repeatable-read transaction."
   def community_snapshot(actor, action, %Community{} = community)
       when action in [
+             :manage_docs,
              :docs_queue_preview,
              :docs_history_read,
              :docs_queue_configure,
@@ -95,6 +96,21 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
   end
 
   def community_snapshot(_, _, _), do: unsupported_resource()
+
+  @doc "核对只读快照内的草稿权限，沿用指定社区绑定的文章准入策略。"
+  def draft_snapshot(actor, %Community{} = community, %Article{thread: :doc} = article) do
+    with {:ok, :pass} <- snapshot_transaction() do
+      with_authorized_article_binding(
+        actor,
+        :read_draft,
+        {community, article},
+        fn canonical -> {:ok, canonical} end,
+        :snapshot
+      )
+    end
+  end
+
+  def draft_snapshot(_, _, _), do: unsupported_resource()
 
   @doc "Checks a Doc's read or edit policy using facts from the caller's read-only snapshot."
   def doc_snapshot(actor, action, %Community{} = community, %Article{thread: :doc} = article)
@@ -320,6 +336,36 @@ defmodule GroupherServer.CMS.Gate.Access.Check do
       %Decision{} = decision -> {:error, decision}
       {:error, ErrorCat.error_pattern() = error} -> {:error, Decision.deny(error)}
     end
+  end
+
+  @doc "在当前事务中复用同一集合的事实，按文章顺序执行原有 Doc 策略。"
+  def authorize_docs_in_transaction(actor, action, site, ids, locked \\ nil)
+
+  def authorize_docs_in_transaction(_, _, _, [], _), do: {:ok, :pass}
+
+  def authorize_docs_in_transaction(actor, action, site, ids, locked)
+      when action in [:edit, :publish, :read_draft] and is_list(ids) do
+    ids = Enum.sort(Enum.uniq(ids))
+
+    with {:ok, contexts} <- Load.doc_sites(actor, site, ids, locked) do
+      Enum.reduce_while(ids, {:ok, :pass}, fn id, _ ->
+        context = Map.fetch!(contexts, id)
+        decision = Decision.from_result(Policy.article(actor, action, context), context)
+
+        if decision.allowed do
+          {:cont, {:ok, :pass}}
+        else
+          {:halt, {:error, decision}}
+        end
+      end)
+    else
+      {:error, :invalid_doc_identity} = error -> error
+      {:error, reason} -> {:error, Decision.deny(reason)}
+    end
+  end
+
+  def authorize_docs_in_transaction(_, _, _, _, _) do
+    {:error, Decision.deny(ErrorCat.unknown_action())}
   end
 
   @doc "Authorizes an ordinary Article operation against an explicit ArticleBinding binding."

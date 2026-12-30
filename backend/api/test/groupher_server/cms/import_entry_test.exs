@@ -1,174 +1,146 @@
 defmodule GroupherServer.CMS.ImportEntryTest do
-  @moduledoc "Verifies the CMS Import root entry points and typed service principal boundary."
+  @moduledoc "社区导入命令、集合目标和 Worker 身份边界。"
 
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.CMS
-  alias CMS.Artiment.BodyBag
-  alias CMS.Import.DocValidator
+  import GroupherServer.CMS.Import.FlowHelpers
+
   alias CMS.Import.Model.Job
-  alias CMS.Import.Model.Job.Body
-  alias CMS.Import.Model.Job.Item
+  alias CMS.Import.Model.Job.{Attempt, Target}
   alias CMS.Import.ServicePrincipal
   alias Ecto.Adapters.SQL.Sandbox
+  alias GroupherServer.EventHub
+  alias EventHub.Model.Event
 
-  test "root validation rejects shape errors before reaching the workflows" do
-    actor = %GroupherServer.Accounts.Model.User{id: 1}
-    community = %CMS.Model.Community{id: 1}
-    principal = principal!()
-    job_ref = Ecto.UUID.generate()
-
-    assert {:error, %{code: 4525}} = CMS.start_doc_import(nil, nil, nil)
-    assert {:error, %{code: 4585}} = CMS.fail_doc_import(nil, nil, nil, nil, nil)
-    assert {:error, %{code: 4586}} = CMS.fail_doc_import(nil, nil, principal, nil, nil)
-
-    assert {:error, %{code: 4587, details: %{field: [:input]}}} =
-             CMS.start_doc_import(community, actor, [])
-
-    assert {:error, %{code: 4587, details: %{field: [:input]}}} =
-             CMS.start_doc_import(community, actor, %URI{})
-
-    assert {:error, %{code: 4587, details: %{field: [:preview_ref]}}} =
-             CMS.start_doc_import(community, actor, %{})
-
-    assert {:error, %{code: 4587, details: %{field: [:source_info]}}} =
-             CMS.preview_doc_import(community, [], %{})
-
-    assert {:error, %{code: 4587, details: %{field: [:source_info]}}} =
-             CMS.preview_doc_import(community, %URI{}, %{})
-
-    assert {:error, %{code: 4587, details: %{field: [:source_tree]}}} =
-             CMS.preview_doc_import(community, %{}, %URI{})
-
-    input = %{
-      bad_smells: [],
-      dataset_ref: "dataset",
-      documents: [%{}],
-      preview_ref: "preview",
-      source_info: %{},
-      target_revision: "revision",
-      target_tree: %{}
-    }
-
-    assert {:error, %{code: 4587, details: %{field: [:source_info]}}} =
-             CMS.start_doc_import(community, actor, %{input | source_info: %URI{}})
-
-    assert {:error, %{code: 4587, details: %{field: [:target_tree]}}} =
-             CMS.start_doc_import(community, actor, %{input | target_tree: %URI{}})
-
-    assert {:error, %{code: 4587, details: %{field: [:documents]}}} =
-             CMS.start_doc_import(community, actor, %{input | documents: [%URI{}]})
-
-    for field <- [:documents, :bad_smells] do
-      assert {:error, %{code: 4587, details: %{field: [^field]}}} =
-               CMS.start_doc_import(
-                 community,
-                 actor,
-                 Map.put(input, field, [%{} | :invalid_tail])
-               )
-    end
-
-    assert {:error, %{code: 4587, details: %{field: [:code]}}} =
-             CMS.fail_doc_import(community, job_ref, principal, 1, nil)
-
-    assert {:error, %{code: 4587, details: %{field: [:message]}}} =
-             CMS.fail_doc_import(community, job_ref, principal, "failed", <<255>>)
-
-    for ref <- [<<0::128>>, String.replace(job_ref, "-", ""), "invalid"] do
-      assert {:error, %{code: 4587, details: %{field: [:job_ref]}}} =
-               CMS.fail_doc_import(community, ref, principal, nil, nil)
-    end
+  setup context do
+    if context[:committed_fixture], do: :ok, else: fixture()
   end
 
-  test "start returns resource_not_found when the community no longer exists" do
+  defp fixture do
+    secret()
     {:ok, actor} = db_insert(:user)
     {:ok, community} = db_insert(:community)
-    input = job_input(community, "docs/missing.md", "/missing")
-    missing = %{community | id: Repo.aggregate(CMS.Model.Community, :max, :id) + 1}
-
-    assert {:error, %{code: 4601}} = CMS.start_doc_import(missing, actor, input)
-    refute Repo.get_by(Job, preview_ref: input.preview_ref)
-  end
-
-  test "root job operations distinguish malformed references and jobs outside the community" do
-    {:ok, actor} = db_insert(:user)
-    {:ok, community} = db_insert(:community)
-    {:ok, other} = db_insert(:community)
     grant_import(actor, community)
-    grant_import(actor, other)
-    principal = principal!()
-    input = job_input(community, "docs/entry.md", "/entry")
+    {:ok, actor: actor, community: community}
+  end
 
-    for {attrs, field} <- [
-          {%{preview_ref: String.duplicate("p", 129)}, :preview_ref},
-          {%{documents: []}, :documents},
-          {%{documents: "invalid"}, :documents},
-          {%{documents: [nil]}, :documents},
-          {%{bad_smells: [nil]}, :bad_smells}
+  test "根入口在创建任务前拒绝非法命令、来源和回调形状", ctx do
+    input = start_input()
+    job = %{job_id: Ecto.UUID.generate()}
+    invalid = {:error, :import_input_invalid}
+    assert ^invalid = CMS.start_doc_import(nil, nil, nil)
+    assert ^invalid = CMS.start_doc_import(ctx.community, nil, input)
+    assert ^invalid = CMS.start_doc_import(ctx.community, ctx.actor, %{input | command_id: "bad"})
+    assert ^invalid = CMS.start_doc_import(ctx.community, ctx.actor, Map.put(input, :actor_id, 1))
+
+    for source <- [
+          %{input.source | repo: "../docs"},
+          %{input.source | content_root: "docs/../secret"},
+          %{input.source | branch: ""},
+          Map.put(input.source, :token, "extra")
         ] do
-      assert {:error, %{code: 4587, details: %{field: [^field]}}} =
-               CMS.start_doc_import(community, actor, Map.merge(input, attrs))
+      assert ^invalid = CMS.start_doc_import(ctx.community, ctx.actor, %{input | source: source})
     end
 
-    refute Repo.get_by(Job, preview_ref: input.preview_ref)
-    assert {:ok, job} = CMS.start_doc_import(community, actor, input)
+    assert ^invalid = CMS.claim_doc_import(principal(), %{key(job) | instance_id: "other"})
+    assert ^invalid = CMS.complete_doc_import(principal(), key(job))
+    assert ^invalid = CMS.fail_doc_import(principal(), key(job))
+    assert ^invalid = CMS.doc_import_plan(principal(), %{job_id: job.job_id, plan_revision: 0})
+    assert Repo.all_by(Job, community_id: ctx.community.id) == []
+  end
 
-    assert {:ok, %{job_ref: same_ref}} =
-             CMS.doc_import_job(community, String.upcase(job.job_ref), actor)
+  test "不存在的社区不能创建任务", ctx do
+    missing = %{ctx.community | id: ctx.community.id + 1_000_000}
+    assert {:error, :import_forbidden} = CMS.start_doc_import(missing, ctx.actor, start_input())
+    assert Repo.all_by(Job, community_id: ctx.community.id) == []
+  end
 
-    assert same_ref == job.job_ref
-
-    item = body_item("docs/entry.md")
+  test "非法任务引用与越权读取分别拒绝，跨社区和其他操作者均不可见", ctx do
+    job = start(ctx.community, ctx.actor)
+    {:ok, other} = db_insert(:community)
+    {:ok, peer} = db_insert(:user)
+    grant_import(ctx.actor, other)
+    grant_import(peer, ctx.community)
+    grant_import(ctx.actor, ctx.community)
 
     for operation <- [
-          &CMS.doc_import_job(&1, &2, actor),
-          &CMS.stage_doc_import_bodies(&1, &2, principal, [item]),
-          &CMS.apply_doc_import(&1, &2, principal),
-          &CMS.fail_doc_import(&1, &2, principal, "", ""),
-          &CMS.cancel_doc_import(&1, &2, principal)
+          &CMS.doc_import_job(&1, &2, &3),
+          &CMS.cancel_doc_import(&1, &2, &3),
+          &CMS.retry_doc_import(&1, &2, &3, Ecto.UUID.generate(), String.duplicate("0", 64))
         ] do
-      assert {:error, %{code: 4587, details: %{field: [:job_ref]}}} = operation.(community, "bad")
-      assert {:error, %{code: 4524}} = operation.(community, Ecto.UUID.generate())
-      assert {:error, %{code: 4524}} = operation.(other, job.job_ref)
+      assert {:error, :import_input_invalid} = operation.(ctx.community, "bad", ctx.actor)
+      assert {:error, :import_job_not_found} = operation.(other, job.job_id, ctx.actor)
+      assert {:error, :import_job_not_found} = operation.(ctx.community, job.job_id, peer)
     end
 
-    for {items, path} <- [
-          {List.duplicate(item, 5), [:items]},
-          {[nil], [:items, 0]},
-          {[item, item], [:items, 1, :external_ref]},
-          {[%{external_ref: item.external_ref}], [:items, 0]},
-          {[Map.put(item, :skipped, %{code: "skip"})], [:items, 0]}
-        ] do
-      assert {:error, %{code: 4587, details: %{field: ^path}}} =
-               CMS.stage_doc_import_bodies(community, job.job_ref, principal, items)
-    end
-
-    assert [%Item{content_status: status}] =
-             Repo.all_by(Item, job_id: Repo.get_by!(Job, hash_id: job.job_ref).id)
-
-    refute status == :ready
-
-    assert {:ok, %{status: :failed, error_code: code, error_message: message}} =
-             CMS.fail_doc_import(
-               community,
-               job.job_ref,
-               principal,
-               String.duplicate("c", 121),
-               String.duplicate("m", 2_001)
-             )
-
-    assert code == String.duplicate("c", 120)
-    assert message == String.duplicate("m", 2_000)
+    assert {:ok, ^job} = CMS.doc_import_job(ctx.community, job.job_id, ctx.actor)
+    assert {:error, :import_input_invalid} = CMS.doc_import_job(ctx.community, job.job_id, nil)
   end
 
-  test "concurrent starts reuse the same preview job" do
+  test "同社区独立副本与显式目标绑定，改默认集合后仍按冻结计划定位", ctx do
+    {:ok, desktop} = CMS.Docs.Collections.ensure_default(ctx.community)
+    {:ok, cloud} = CMS.Docs.Collections.create(ctx.community, %{slug: "cloud", title: "Cloud"})
+    job = review(ctx.community, ctx.actor)
+    targets = [target(desktop), target(cloud, "cloud")]
+    selected = select(ctx.community, ctx.actor, job, targets)
+    assert {:ok, _} = CMS.Docs.Collections.set_default(ctx.community, cloud.docs_collection_id)
+    assert {:ok, ^selected} = CMS.doc_import_job(ctx.community, job.job_id, ctx.actor)
+    assert [%{"targetKeys" => ["cloud"]}, %{"targetKeys" => ["desktop"]}] = selected.plan["units"]
+    pages = Enum.filter(selected.plan["operations"], &(&1["nodeType"] == "page"))
+    assert [one, two] = pages
+    refute one["contentIdentity"] == two["contentIdentity"]
+    assert one["contentKey"] == two["contentKey"]
+    worker = frozen(selected)
+    assert worker.plan == selected.plan
+    assert CMS.Import.Datasets.digest(worker.payload) == worker.plan_digest
+    assert %{"plan" => full, "jobId" => id, "planRevision" => 1} = Jason.decode!(worker.payload)
+    assert id == selected.job_id
+    private_fields = ~w(retained plannedNodeId plannedArticleId)
+    assert Enum.all?(full["operations"], &is_binary(&1["plannedNodeId"]))
+    planned = for %{"nodeType" => "page"} = op <- full["operations"], do: op["plannedArticleId"]
+    assert [first, second] = planned
+    assert first != second
+    assert {:ok, ^first} = Ecto.UUID.cast(first)
+    assert {:ok, ^second} = Ecto.UUID.cast(second)
+
+    for op <- selected.plan["operations"], field <- private_fields do
+      refute Map.has_key?(op, field)
+    end
+
+    projected =
+      Map.update!(full, "operations", fn rows ->
+        Enum.map(rows, &Map.drop(&1, private_fields))
+      end)
+
+    assert selected.plan == projected
+
+    stale = selection(job, [target(cloud)])
+
+    assert {:error, :import_intent_conflict} =
+             CMS.select_doc_import_targets(ctx.community, job.job_id, ctx.actor, stale)
+
+    {:ok, foreign} = db_insert(:community)
+    {:ok, foreign} = CMS.Docs.Collections.ensure_default(foreign)
+    outside = selection(selected, [target(foreign)])
+
+    assert {:error, :import_job_not_found} =
+             CMS.select_doc_import_targets(ctx.community, job.job_id, ctx.actor, outside)
+
+    row = Repo.get_by!(Job, hash_id: job.job_id)
+    assert row.plan_revision == 1
+    assert length(Repo.all_by(Target, job_id: row.id)) == 2
+    assert Repo.all_by(CMS.Model.DocsTreeNode, community_id: ctx.community.id) == []
+  end
+
+  @tag :committed_fixture
+  test "concurrent starts reuse the same job, attempt and dispatch event" do
     Sandbox.unboxed_run(Repo, fn ->
       {:ok, actor} = db_insert(:user)
-      {:ok, community} = mock_community(actor)
+      community = committed_community(actor)
       grant_import(actor, community)
 
       try do
-        input = job_input(community, "docs/same.md", "/same")
+        input = start_input()
         parent = self()
 
         tasks =
@@ -189,310 +161,114 @@ defmodule GroupherServer.CMS.ImportEntryTest do
         Enum.each(tasks, &send(&1.pid, :start))
 
         assert [{:ok, first_job}, {:ok, second_job}] = Task.await_many(tasks, 10_000)
-        assert first_job.job_ref == second_job.job_ref
+        assert first_job.job_id == second_job.job_id
 
         assert [stored] =
-                 Repo.all_by(Job, community_id: community.id, preview_ref: input.preview_ref)
+                 Repo.all_by(Job, community_id: community.id, command_id: input.command_id)
 
-        assert [%Item{external_ref: "docs/same.md"}] = Repo.all_by(Item, job_id: stored.id)
+        assert [%Attempt{attempt: 1}] = Repo.all_by(Attempt, job_id: stored.id)
+
+        assert [%Event{type: "doc_import_requested"}] =
+                 Repo.all_by(Event, operation_ref: stored.hash_id)
       after
         assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(community.slug)
       end
     end)
   end
 
-  test "root import entry points keep user and service identity separate" do
-    {:ok, actor} = db_insert(:user)
-    {:ok, community} = db_insert(:community)
-    grant_import(actor, community)
+  test "用户和服务入口分别拒绝错误身份，服务凭据必须完整", ctx do
+    job = start(ctx.community, ctx.actor)
 
-    documents = [document("docs/entry.md", "/entry")]
-    preview = preview!(community, documents)
-
-    input = %{
-      bad_smells: [],
-      dataset_ref: "dset_#{System.unique_integer([:positive])}",
-      documents: confirm_overwrites(documents, preview),
-      preview_ref: "prv_#{System.unique_integer([:positive])}",
-      source_info: source_info(),
-      target_revision: preview.target_revision,
-      target_tree: preview.target_tree
-    }
-
-    assert {:ok, job} = CMS.start_doc_import(community, actor, input)
-    assert {:ok, %{job_ref: job_ref}} = CMS.doc_import_job(community, job.job_ref, actor)
-    assert job_ref == job.job_ref
-
-    assert {:error, %{reason: :import_job_not_found}} =
-             CMS.doc_import_job(community, Ecto.UUID.generate(), actor)
-
-    assert {:error, %{reason: :import_actor_not_found}} =
-             CMS.start_doc_import(community, nil, input)
-
-    assert {:error, %{reason: :import_actor_not_found}} =
-             CMS.doc_import_job(community, job.job_ref, nil)
+    assert {:error, :import_input_invalid} =
+             CMS.cancel_doc_import(ctx.community, job.job_id, principal())
 
     assert {:error, %{reason: :import_service_principal_invalid}} =
              CMS.build_import_service_principal(%{})
 
     assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.stage_doc_import_bodies(community, job.job_ref, %{}, [])
+             CMS.build_import_service_principal(%{claims() | scopes: ["import:write"]})
 
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.fail_doc_import(community, job.job_ref, %{}, "failed", "message")
+    assert {:ok, %ServicePrincipal{} = audience} =
+             CMS.build_import_service_principal(%{claims() | audience: "other-api"})
 
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.cancel_doc_import(community, job.job_ref, %{})
+    assert {:ok, %ServicePrincipal{} = scope} =
+             CMS.build_import_service_principal(%{claims() | scopes: MapSet.new(["read"])})
 
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.apply_doc_import(community, job.job_ref, %{})
+    for invalid <- [ctx.actor, claims(), %{}, audience, scope] do
+      assert {:error, %{reason: :import_service_principal_invalid}} =
+               CMS.claim_doc_import(invalid, key(job))
 
-    assert {:ok, %ServicePrincipal{} = principal} =
-             CMS.build_import_service_principal(service_claims())
+      assert {:error, %{reason: :import_service_principal_invalid}} =
+               CMS.fail_doc_import(invalid, key(job))
 
-    assert {:ok, %{status: :ready} = staged} =
-             CMS.stage_doc_import_bodies(community, job.job_ref, principal, [
-               %{external_ref: "docs/entry.md", body_bag: body_bag("Imported body", "a")}
-             ])
+      assert {:error, %{reason: :import_service_principal_invalid}} =
+               CMS.complete_doc_import(invalid, key(job))
 
-    assert staged.status == :ready
+      assert {:error, %{reason: :import_service_principal_invalid}} =
+               CMS.doc_import_plan(invalid, %{job_id: job.job_id, plan_revision: 1})
+    end
 
-    assert {:ok, %ServicePrincipal{} = wrong_audience} =
-             CMS.build_import_service_principal(service_claims(audience: "other-api"))
+    assert {:ok, %{claimed: true} = claim} = CMS.claim_doc_import(principal(), key(job))
+    assert {:ok, ^claim} = CMS.claim_doc_import(principal(), key(job))
+  end
 
-    assert {:ok, %ServicePrincipal{} = wrong_scope} =
-             CMS.build_import_service_principal(
-               service_claims(scopes: MapSet.new(["other:write"]))
+  test "签名回调重放、失败重试及取消均按当前尝试隔离", ctx do
+    job = start(ctx.community, ctx.actor)
+    first = claim(job)
+    failure = Map.merge(first, %{error_code: "network", retryable: true})
+
+    assert {:ok, %{status: :failed, retryable: true} = failed} =
+             CMS.fail_doc_import(principal(), failure)
+
+    assert {:ok, ^failed} = CMS.fail_doc_import(principal(), failure)
+    command = Ecto.UUID.generate()
+
+    assert {:ok, %{status: :analyzing} = restarted} =
+             CMS.retry_doc_import(
+               ctx.community,
+               job.job_id,
+               ctx.actor,
+               command,
+               failed.retry_generation
              )
 
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.stage_doc_import_bodies(community, job.job_ref, wrong_audience, [])
-
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.stage_doc_import_bodies(community, job.job_ref, wrong_scope, [])
-
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.stage_doc_import_bodies(
-               community,
-               job.job_ref,
-               %ServicePrincipal{principal | audience: "other-api"},
-               []
+    assert {:ok, ^restarted} =
+             CMS.retry_doc_import(
+               ctx.community,
+               job.job_id,
+               ctx.actor,
+               command,
+               failed.retry_generation
              )
 
-    assert {:error, %{code: 4587, details: %{field: [:items], message: details}}} =
-             CMS.stage_doc_import_bodies(community, job.job_ref, principal, [])
+    assert {:error, :import_attempt_stale} = CMS.fail_doc_import(principal(), failure)
+    assert {:ok, %{claimed: true}} = CMS.claim_doc_import(principal(), key(job, 2))
+    receipt = receipt(key(job, 2), dataset())
 
-    assert details =~ "between 1 and 4"
-  end
+    assert {:ok, %{status: :reviewing} = reviewing} =
+             CMS.complete_doc_import(principal(), receipt)
 
-  test "a service principal still needs a credential-shaped map" do
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.build_import_service_principal(%{
-               audience: "phoenix:import-api",
-               scopes: ["import:write"],
-               subject: "service:test",
-               token_id: "token"
-             })
-  end
+    assert {:ok, ^reviewing} = CMS.complete_doc_import(principal(), receipt)
 
-  test "service entries reject user actors and complete apply, fail and cancel" do
-    {:ok, actor} = db_insert(:user)
-    principal = principal!()
+    assert {:ok, %{status: :cancelled} = cancelled} =
+             CMS.cancel_doc_import(ctx.community, job.job_id, ctx.actor)
 
-    {community, job} = start_job!(actor, "docs/apply.md", "/apply")
-
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.stage_doc_import_bodies(community, job.job_ref, actor, [])
-
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.apply_doc_import(community, job.job_ref, actor)
-
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.fail_doc_import(community, job.job_ref, actor, "failed", "failure")
-
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.cancel_doc_import(community, job.job_ref, actor)
-
-    wrong_audience = %ServicePrincipal{principal | audience: "other-api"}
-    wrong_scope = %ServicePrincipal{principal | scopes: MapSet.new(["other:write"])}
-
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.stage_doc_import_bodies(community, job.job_ref, wrong_audience, [])
-
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.apply_doc_import(community, job.job_ref, wrong_scope)
-
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.fail_doc_import(community, job.job_ref, wrong_audience, "failed", "failure")
-
-    assert {:error, %{reason: :import_service_principal_invalid}} =
-             CMS.cancel_doc_import(community, job.job_ref, wrong_scope)
-
-    assert {:ok, %{status: :ready}} =
-             CMS.stage_doc_import_bodies(community, job.job_ref, principal, [
-               body_item("docs/apply.md")
-             ])
-
-    assert {:ok, result} = CMS.apply_doc_import(community, job.job_ref, principal)
-    assert result.counts.pages == 1
-
-    {community, job} = start_job!(actor, "docs/fail.md", "/fail")
-
-    assert {:ok, %{status: :ready}} =
-             CMS.stage_doc_import_bodies(community, job.job_ref, principal, [
-               body_item("docs/fail.md")
-             ])
-
-    assert {:ok, %{status: :failed, error_code: "import_failed", error_message: "failure"}} =
-             CMS.fail_doc_import(community, job.job_ref, principal, "import_failed", "failure")
-
-    {community, job} = start_job!(actor, "docs/cancel.md", "/cancel")
-
-    assert {:ok, %{status: :ready}} =
-             CMS.stage_doc_import_bodies(community, job.job_ref, principal, [
-               body_item("docs/cancel.md")
-             ])
-
-    job_row = Repo.get_by!(Job, hash_id: job.job_ref)
-    assert %Body{} = Repo.get_by(Body, job_id: job_row.id, external_ref: "docs/cancel.md")
-
-    assert {:ok, %{status: :cancelled}} =
-             CMS.cancel_doc_import(community, job.job_ref, principal)
-
-    assert Repo.get_by(Body, job_id: job_row.id) == nil
-  end
-
-  defp start_job!(actor, source_ref, route) do
-    {:ok, community} = mock_community(actor)
-    grant_import(actor, community)
-
-    assert {:ok, job} =
-             CMS.start_doc_import(community, actor, job_input(community, source_ref, route))
-
-    {community, job}
-  end
-
-  defp job_input(community, source_ref, route) do
-    documents = [document(source_ref, route)]
-    preview = preview!(community, documents)
-
-    %{
-      bad_smells: [],
-      dataset_ref: "dset_#{System.unique_integer([:positive])}",
-      documents: confirm_overwrites(documents, preview),
-      preview_ref: "prv_#{System.unique_integer([:positive])}",
-      source_info: source_info(),
-      target_revision: preview.target_revision,
-      target_tree: preview.target_tree
-    }
-  end
-
-  defp principal! do
-    assert {:ok, %ServicePrincipal{} = principal} =
-             CMS.build_import_service_principal(service_claims())
-
-    principal
-  end
-
-  defp body_item(source_ref) do
-    %{external_ref: source_ref, body_bag: body_bag("Imported body", "a")}
+    assert {:ok, ^cancelled} = CMS.cancel_doc_import(ctx.community, job.job_id, ctx.actor)
+    assert {:error, :import_attempt_stale} = CMS.complete_doc_import(principal(), receipt)
+    row = Repo.get_by!(Job, hash_id: job.job_id)
+    assert length(Repo.all_by(Attempt, job_id: row.id)) == 2
   end
 
   defp grant_import(actor, community) do
+    permissions = %{"doc.import" => true}
+
     _conn =
       simu_conn(:user, actor,
         passport: %{
           global: %{is_root: false, permissions: %{}},
-          communities: %{community.slug => %{permissions: %{"doc.import" => true}}},
+          communities: %{community.slug => %{permissions: permissions}},
           community_permissions: %{}
         }
       )
-  end
-
-  defp preview!(community, documents) do
-    assert {:ok, preview} = DocValidator.preview(community, source_info(), source_tree(documents))
-    preview
-  end
-
-  defp confirm_overwrites(documents, preview) do
-    pages = DocValidator.page_targets(preview.target_tree)
-
-    Enum.map(documents, fn document ->
-      confirmed = pages[document["source_ref"]]["disposition"] == "overwrite"
-      Map.put(document, "overwrite_confirmed", confirmed)
-    end)
-  end
-
-  defp service_claims(overrides \\ []) do
-    %{
-      audience: "phoenix:import-api",
-      scopes: MapSet.new(["import:write"]),
-      subject: "service:test",
-      token_id: "token-#{System.unique_integer([:positive])}"
-    }
-    |> Map.merge(Map.new(overrides))
-  end
-
-  defp source_info do
-    %{
-      "branch" => "main",
-      "commit" => String.duplicate("c", 40),
-      "config_paths" => [],
-      "content_root" => "docs",
-      "framework" => "vitepress",
-      "repo" => "acme/docs",
-      "repo_url" => "https://github.com/acme/docs"
-    }
-  end
-
-  defp body_bag(text, hash_seed) do
-    %{
-      body_hash: String.duplicate(hash_seed, 64),
-      digest: text,
-      html: "<p>#{text}</p>",
-      json: Jason.encode!([%{"children" => [%{"text" => text}], "type" => "p"}]),
-      markdown: text,
-      plain_text: text,
-      schema_version: BodyBag.schema_version(),
-      thumbnail: %{version: 1, blocks: [%{type: "paragraph", text: text}]},
-      toc: []
-    }
-  end
-
-  defp source_tree(documents) do
-    pages =
-      Enum.map(documents, fn document ->
-        %{
-          "type" => "page",
-          "route" => document["route"],
-          "sourceId" => document["source_ref"],
-          "sourcePath" => document["source_path"],
-          "title" => document["title"]
-        }
-      end)
-
-    %{
-      "navigation" => [
-        %{
-          "pages" => pages,
-          "type" => "scope",
-          "sourceId" => "guide",
-          "title" => "Guide"
-        }
-      ],
-      "schemaVersion" => 2,
-      "source" => %{"configPaths" => [], "framework" => "vitepress", "root" => "docs"}
-    }
-  end
-
-  defp document(source_ref, route) do
-    %{
-      "content_hash" => "source-md-v1:" <> String.duplicate("a", 64),
-      "route" => route,
-      "size_bytes" => 32,
-      "source_path" => source_ref,
-      "source_ref" => source_ref,
-      "title" => source_ref |> Path.basename() |> Path.rootname() |> String.capitalize()
-    }
   end
 end

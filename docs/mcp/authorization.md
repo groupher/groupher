@@ -24,7 +24,7 @@ Workspace 中创建或编辑手动凭据时，按模式和社区分别加载[可
 
 ## Public Contract V2.1
 
-以[操作元数据](../../packages/contracts/operations/operations.generated.json)和[公开 SDL](../../packages/contracts/operations/public.graphql)核对根字段、作用域、约束和可用选集。入口按实际操作决定 Action，社区定位来自业务参数。API 与手动 MCP 共用 43 个查询和 16 个命令。API 查询支持多根，写入要求一个有效响应键。手动 MCP 写入受客户端和服务端双开关约束，OAuth 仅允许查询。身份入口只公开当前凭据允许的身份字段与社区范围。
+以[操作元数据](../../packages/contracts/operations/operations.generated.json)和[公开 SDL](../../packages/contracts/operations/public.graphql)核对根字段、作用域、约束和可用选集。入口按实际操作决定 Action，社区定位来自业务参数。API 与手动 MCP 共用 60 个操作，包含 44 个查询和 16 个命令。API 查询支持多根，写入要求一个有效响应键。手动 MCP 写入受客户端和服务端双开关约束，OAuth 仅允许查询。身份入口只公开当前凭据允许的身份字段与社区范围。
 
 对社区操作，凭据必须绑定目标社区。社区权限取 Grant 与实时 Passport 的交集，资源仍受 Gate 与 Lifecycle 约束。公开查询使用匿名投影，内部查询按独立授权访问。片段和别名遵循相同字段限制。命令提交状态通过响应扩展报告，提交后选集失败须查询结果，不能按普通失败重试。
 

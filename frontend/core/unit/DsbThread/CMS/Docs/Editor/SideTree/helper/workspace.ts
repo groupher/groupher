@@ -38,6 +38,7 @@ export const workspaceTabs = (nodes: readonly TWorkspaceNode[]): TSideTreeTab[] 
       type: SIDE_TREE_NODE_TYPE.PAGE,
       title: node.title,
       docId: node.docId,
+      unlisted: node.unlisted,
       workingCopyId: node.workingCopyId,
       workingCopyRevision: node.workingCopyRevision,
       publishState: {

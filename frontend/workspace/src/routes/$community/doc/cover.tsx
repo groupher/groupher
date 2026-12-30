@@ -8,9 +8,10 @@ export const Route = createFileRoute('/$community/doc/cover')({
 })
 
 function DocCoverPage() {
+  const { docs } = Route.useRouteContext()
   return (
     <Layout>
-      <DocsCover />
+      <DocsCover collectionId={docs.collectionId} collectionSlug={docs.slug} />
     </Layout>
   )
 }

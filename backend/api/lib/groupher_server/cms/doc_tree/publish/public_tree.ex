@@ -22,11 +22,17 @@ defmodule GroupherServer.CMS.DocTree.Publish.PublicTree do
     DocsTreeNode
   }
 
-  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden)a
+  @fields ~w(node_id type parent_node_id index title href doc_id marker badge hidden unlisted)a
 
   @doc "Applies the complete Queue-derived public tree inside the caller-owned Release transaction."
-  def apply(%Community{} = community, %DocsPublishQueue{} = queue, revision, plan)
-      when is_integer(revision) and revision >= 0 and is_map(plan) do
+  def apply(
+        %Community{docs_collection_id: collection_id} = community,
+        %DocsPublishQueue{} = queue,
+        revision,
+        plan
+      )
+      when is_binary(collection_id) and is_integer(revision) and revision >= 0 and
+             is_map(plan) do
     with {:ok, queue} <- Queue.advance(community, queue, %{queue_revision: revision}, []),
          %{
            payload: %{
@@ -40,7 +46,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.PublicTree do
          rows <-
            Repo.all(
              from(n in DocsTreeNode,
-               where: n.community_id == ^community.id and n.stage == :public,
+               where:
+                 n.community_id == ^community.id and
+                   n.collection_id == ^community.docs_collection_id and n.stage == :public,
                order_by: n.node_id,
                lock: "FOR UPDATE"
              )
@@ -50,7 +58,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.PublicTree do
          changes <-
            Repo.all(
              from(c in DocsQueueTreeChange,
-               where: c.queue_id == ^queue.id,
+               where: c.queue_id == ^queue.id and c.collection_id == ^collection_id,
                order_by: c.node_id,
                lock: "FOR UPDATE"
              )
@@ -97,12 +105,14 @@ defmodule GroupherServer.CMS.DocTree.Publish.PublicTree do
     targets = Map.new(target, &{&1.node_id, &1})
     changed = Enum.filter(rows, &(Map.get(targets, &1.node_id) != Map.take(&1, @fields)))
 
-    with {:ok, :pass} <- stage(community.id, changed, rows, targets),
-         {:ok, :pass} <- remove_deleted(changed, targets),
+    with {:ok, :pass} <- stage(community, changed, rows, targets),
+         {:ok, :pass} <- remove_deleted(community, changed, targets),
          current <-
            Repo.all(
              from(n in DocsTreeNode,
-               where: n.community_id == ^community.id and n.stage == :public
+               where:
+                 n.community_id == ^community.id and
+                   n.collection_id == ^community.docs_collection_id and n.stage == :public
              )
            ),
          {:ok, :pass} <- save_target(community, target, Map.new(current, &{&1.node_id, &1})) do
@@ -110,32 +120,57 @@ defmodule GroupherServer.CMS.DocTree.Publish.PublicTree do
     end
   end
 
-  defp stage(community_id, changed, all_rows, targets) do
+  defp stage(community, changed, all_rows, targets) do
     if length(changed) > 2_147_483_647 or Enum.any?(all_rows, &(&1.index < 0)) do
       {:error, :invalid_docs_tree_staging}
     else
       occupied = MapSet.new(all_rows, & &1.title)
 
-      {_, result} =
-        Enum.reduce_while(Enum.with_index(changed, 1), {occupied, {:ok, :pass}}, fn {row, index},
-                                                                                    {names, _} ->
+      {rows, _} =
+        Enum.map_reduce(Enum.with_index(changed, 1), occupied, fn {row, index}, names ->
           name = temporary_title(names)
           updates = staging_fields(row, targets[row.node_id], -index, name)
-
-          case Repo.update_all(
-                 from(n in DocsTreeNode,
-                   where:
-                     n.id == ^row.id and
-                       n.community_id == ^community_id and n.stage == :public
-                 ),
-                 set: updates
-               ) do
-            {1, nil} -> {:cont, {MapSet.put(names, name), {:ok, :pass}}}
-            _ -> {:halt, {names, {:error, :docs_public_tree_changed}}}
-          end
+          values = Map.merge(Map.take(row, [:id, :type, :doc_id, :unlisted]), Map.new(updates))
+          {values, MapSet.put(names, name)}
         end)
 
-      result
+      stage_batch(community, rows)
+    end
+  end
+
+  defp stage_batch(_, []), do: {:ok, :pass}
+
+  defp stage_batch(community, rows) do
+    types = %{
+      id: :id,
+      index: :integer,
+      title: :string,
+      type: DocsTreeNode.__schema__(:type, :type),
+      doc_id: Ecto.UUID,
+      unlisted: :boolean
+    }
+
+    query =
+      from(n in DocsTreeNode,
+        join: v in values(rows, types),
+        on: v.id == n.id,
+        where:
+          n.community_id == ^community.id and n.collection_id == ^community.docs_collection_id and
+            n.stage == :public,
+        update: [
+          set: [
+            index: v.index,
+            title: v.title,
+            type: v.type,
+            doc_id: v.doc_id,
+            unlisted: v.unlisted
+          ]
+        ]
+      )
+
+    case Repo.update_all(query, []) do
+      {count, nil} when count == length(rows) -> {:ok, :pass}
+      _ -> {:error, :docs_public_tree_changed}
     end
   end
 
@@ -146,7 +181,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.PublicTree do
          title
        )
        when old != new do
-    [index: index, title: title, type: :group, doc_id: nil]
+    [index: index, title: title, type: :group, doc_id: nil, unlisted: false]
   end
 
   defp staging_fields(_row, _target, index, title), do: [index: index, title: title]
@@ -156,29 +191,78 @@ defmodule GroupherServer.CMS.DocTree.Publish.PublicTree do
     if MapSet.member?(names, value), do: temporary_title(names), else: value
   end
 
-  defp remove_deleted(changed, targets) do
+  defp remove_deleted(community, changed, targets) do
     ids = changed |> Enum.reject(&Map.has_key?(targets, &1.node_id)) |> Enum.map(& &1.id)
 
-    case Repo.delete_all(from(n in DocsTreeNode, where: n.id in ^ids)) do
+    query =
+      from(n in DocsTreeNode,
+        where:
+          n.id in ^ids and n.community_id == ^community.id and
+            n.collection_id == ^community.docs_collection_id and n.stage == :public
+      )
+
+    case Repo.delete_all(query) do
       {count, nil} when count == length(ids) -> {:ok, :pass}
       _ -> {:error, :docs_public_tree_changed}
     end
   end
 
   defp save_target(community, target, existing) do
-    Enum.reduce_while(target, {:ok, :pass}, fn node, _ ->
-      attrs =
-        node |> Map.take(@fields) |> Map.merge(%{community_id: community.id, stage: :public})
+    now = DateTime.utc_now(:second)
 
-      row = Map.get(existing, node.node_id) || %DocsTreeNode{}
+    scope = %{
+      community_id: community.id,
+      collection_id: community.docs_collection_id,
+      stage: :public
+    }
 
-      if Map.take(row, @fields) == node do
-        {:cont, {:ok, :pass}}
-      else
-        case row |> DocsTreeNode.changeset(attrs) |> Repo.insert_or_update() do
-          {:ok, _} -> {:cont, {:ok, :pass}}
-          {:error, _reason} = error -> {:halt, error}
+    changes =
+      Enum.reduce_while(target, {:ok, []}, fn node, {:ok, rows} ->
+        row = Map.get(existing, node.node_id) || %DocsTreeNode{}
+
+        if Map.take(row, @fields) == node do
+          {:cont, {:ok, rows}}
+        else
+          attrs = Map.merge(Map.take(node, @fields), scope)
+
+          case row |> DocsTreeNode.changeset(attrs) |> Ecto.Changeset.apply_action(:insert) do
+            {:ok, value} ->
+              data =
+                value
+                |> Map.take(@fields ++ [:community_id, :collection_id, :stage])
+                |> Map.put(:updated_at, now)
+                |> Map.put(:inserted_at, row.inserted_at || now)
+
+              data = if row.id, do: Map.put(data, :id, row.id), else: data
+              {:cont, {:ok, [data | rows]}}
+
+            {:error, _} = error ->
+              {:halt, error}
+          end
         end
+      end)
+
+    with {:ok, rows} <- changes do
+      {updates, inserts} = Enum.split_with(Enum.reverse(rows), &Map.has_key?(&1, :id))
+
+      with {:ok, :pass} <- write_batch(inserts, []) do
+        write_batch(updates,
+          conflict_target: [:id],
+          on_conflict: {:replace, @fields ++ [:updated_at]}
+        )
+      end
+    end
+  end
+
+  defp write_batch([], _), do: {:ok, :pass}
+
+  defp write_batch(rows, opts) do
+    rows
+    |> Enum.chunk_every(500)
+    |> Enum.reduce_while({:ok, :pass}, fn batch, _ ->
+      case Repo.insert_all(DocsTreeNode, batch, opts) do
+        {count, _} when count == length(batch) -> {:cont, {:ok, :pass}}
+        _ -> {:halt, {:error, :docs_public_tree_changed}}
       end
     end)
   end

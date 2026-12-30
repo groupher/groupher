@@ -65,6 +65,15 @@ defmodule GroupherServer.CMS.Review.Source do
 
   def register(request, deferred), do: Effects.enqueue_artiment_review(request, deferred)
 
+  @doc "Docs 使用原审核 Outbox，保留注册表故障的拒绝语义。"
+  def register_docs_batch(requests) do
+    case EventHub.live_registry(:review) do
+      {:ok, _} -> Effects.enqueue_doc_reviews_batch(requests)
+      {:error, :event_hub_disabled} -> Effects.enqueue_doc_reviews_batch(requests)
+      {:error, _} = error -> error
+    end
+  end
+
   defp fields(request) do
     %{
       request_id: request.id,

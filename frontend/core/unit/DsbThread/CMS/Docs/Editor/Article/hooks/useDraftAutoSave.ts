@@ -17,6 +17,7 @@ import useCommunity from '~/stores/community/hooks'
 import { toast } from '~/ui/Toaster'
 import S from '~/unit/DsbThread/schema/docs'
 
+import useCollectionId from '../../collection'
 import useDocsEditorCommands from '../../commands/hooks'
 import { reloadDocsPublishQueue } from '../../helper'
 import type { TSideTreeChild } from '../../SideTree/spec'
@@ -28,7 +29,7 @@ import {
   composeEditorDraftMeta,
   composeWorkingCopySession,
 } from '../helper'
-import type { TDocWorkingCopy } from '../spec'
+import type { TDocEditorSource, TDocWorkingCopy } from '../spec'
 import type { TDraftEditorState } from './useDraftEditorState'
 
 type TParams = {
@@ -45,6 +46,7 @@ export default function useDraftAutoSave(
   { patchSideTreeChild }: TParams,
 ) {
   const { slug: community } = useCommunity()
+  const collectionId = useCollectionId()
   const { accountScope } = useAccount()
   const { registerSaveDocDraft } = useDocsEditorCommands()
   const failedAutoSaveDraftRef = useRef<TDraftEditorState['draft'] | null>(null)
@@ -140,8 +142,8 @@ export default function useDraftAutoSave(
           const intent = await createCmdIntent({
             accountScope,
             operation: DOC_SAVE_WORKING_COPY_OPERATION,
-            targetKey: `community:${community}:${input.id}:${workingCopyId}`,
-            target: { community, articleId: input.id, workingCopyId },
+            targetKey: `community:${community}:${collectionId}:${input.id}:${workingCopyId}`,
+            target: { community, collectionId, articleId: input.id, workingCopyId },
             input: {
               value: input.value,
               slug: input.slug,
@@ -251,15 +253,14 @@ export default function useDraftAutoSave(
         )
       ) {
         conflictPausedRef.current = true
-        let data: { articleWorkingCopies: TDocWorkingCopy[] }
+        let copy: TDocWorkingCopy | null
         try {
-          data = await browserGraphQLRequest<{ articleWorkingCopies: TDocWorkingCopy[] }>(
-            S.docsWorkingCopies,
-            {
-              community,
-              articleId: requestDocId,
-            },
-          )
+          const data = await browserGraphQLRequest<{ docsEditor: TDocEditorSource }>(S.docsEditor, {
+            community,
+            collectionId,
+            articleId: requestDocId,
+          })
+          copy = data.docsEditor.workingCopy
         } catch {
           if (latestDocIdRef.current !== requestDocId || latestCopyIdRef.current !== workingCopyId)
             return
@@ -270,8 +271,12 @@ export default function useDraftAutoSave(
         }
         if (latestDocIdRef.current !== requestDocId || latestCopyIdRef.current !== workingCopyId)
           return
-        const copy = data.articleWorkingCopies.find((item) => item.scopeType === 'default')
-        if (!copy || copy.id !== workingCopyId) {
+        if (
+          !copy ||
+          copy.id !== workingCopyId ||
+          copy.articleId !== requestDocId ||
+          copy.scopeType !== 'default'
+        ) {
           setSaveError('This editing session has ended. Your local edits were preserved.')
           toast('This editing session has ended. Your local edits were preserved.', 'error')
           return
@@ -310,6 +315,7 @@ export default function useDraftAutoSave(
     workingCopyId,
     applySaved,
     community,
+    collectionId,
     draft,
     editable,
     invalid,
@@ -336,7 +342,7 @@ export default function useDraftAutoSave(
     let cancelled = false
     void recoverAccountIntents(accountScope).then((intents) => {
       if (cancelled || pendingSaveRef.current) return
-      const targetKey = `community:${community}:${activePage.docId}:${workingCopyId}`
+      const targetKey = `community:${community}:${collectionId}:${activePage.docId}:${workingCopyId}`
       const intent = intents.find(
         (item) =>
           item.operation === DOC_SAVE_WORKING_COPY_OPERATION &&
@@ -384,7 +390,7 @@ export default function useDraftAutoSave(
     return () => {
       cancelled = true
     }
-  }, [accountScope, activePage?.docId, community, workingCopyId])
+  }, [accountScope, activePage?.docId, community, collectionId, workingCopyId])
 
   useEffect(() => {
     if (!dirty || !editable || invalid || loadStatus.loading || saveStatus.saving) return

@@ -82,6 +82,9 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
 
     assert work.id == fixture.member.working_copy_id
 
+    assert {:error, _} =
+             CMS.DocTree.DefaultCopy.read(fixture.community, fixture.article_id, editor)
+
     assert {:ok, _} =
              SaveQueue.execute(
                fixture.community,
@@ -100,7 +103,7 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
     assert {:error, _} = QueueAccess.read_member(fixture.community, fixture.article_id, editor)
   end
 
-  test "co-author reads and saves only the existing Queue copy for the granted Doc" do
+  test "co-author reads and saves the existing Queue copy for the granted Doc" do
     fixture = doc_with_queue_member()
     {coauthor, _member} = grant_coauthor(fixture)
 
@@ -136,6 +139,7 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
 
     assert save_receipt.confirmation["data"] == %{
              "community_id" => fixture.community.id,
+             "collection_id" => fixture.community.docs_collection_id,
              "article_id" => fixture.article_id,
              "queue_revision" => saved_queue_revision,
              "working_copy_revision" => saved_revision
@@ -184,6 +188,7 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
 
     assert merge_receipt.confirmation["data"] == %{
              "community_id" => fixture.community.id,
+             "collection_id" => fixture.community.docs_collection_id,
              "article_id" => fixture.article_id,
              "queue_revision" => merged.queue_revision,
              "working_copy_revision" => merged.working_copy_revision
@@ -210,6 +215,7 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
     parent_node_id =
       Repo.get_by!(DocsTreeNode,
         community_id: fixture.community.id,
+        collection_id: fixture.community.docs_collection_id,
         stage: :draft,
         doc_id: fixture.article_id
       ).parent_node_id
@@ -246,6 +252,7 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
     fixture = doc_with_queue_member()
     {coauthor, _member} = grant_coauthor(fixture)
     {:ok, other_community} = mock_community(fixture.actor)
+    {:ok, other_community} = CMS.Docs.Collections.ensure_default(other_community)
 
     assert {:error, _} =
              QueueAccess.read_member(other_community, fixture.article_id, coauthor)
@@ -326,7 +333,7 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
     assert Repo.get!(ArticleWorkingCopy, fixture.work.id).title == fixture.work.title
   end
 
-  test "co-author cannot use legacy default-copy reader, save, begin-edit, or fork paths" do
+  test "共同作者可编辑 D，不能通过通用入口修改 Q 或恢复历史" do
     fixture = doc_with_queue_member()
     {coauthor, _member} = grant_coauthor(fixture)
 
@@ -345,20 +352,23 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
                context: %{cur_user: coauthor}
              )
 
-    assert {:ok, %{errors: [_ | _], data: %{"docsEditor" => nil}}} =
+    assert {:ok, %{data: %{"docsEditor" => %{"workingCopy" => %{"id" => id}}}}} =
              Absinthe.run(
                """
-               query DocsEditor($articleId: ID!, $community: String!) {
-                 docsEditor(articleId: $articleId, community: $community) { workingCopy { id } }
+               query DocsEditor($articleId: ID!, $community: String!, $collectionId: ID!) {
+                 docsEditor(articleId: $articleId, community: $community, collectionId: $collectionId) { workingCopy { id } }
                }
                """,
                GroupherServerWeb.Schema,
                variables: %{
                  "articleId" => fixture.article_id,
-                 "community" => fixture.community.slug
+                 "community" => fixture.community.slug,
+                 "collectionId" => fixture.community.docs_collection_id
                },
                context: %{cur_user: coauthor}
              )
+
+    assert id == fixture.default_work.id
 
     save_query = """
     mutation SaveDefaultDocCopy(
@@ -373,7 +383,7 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
         workingCopyId: $workingCopyId,
         revision: $revision,
         community: $community,
-        title: "Bypass Queue",
+        title: "Default draft",
         commandId: $commandId
       ) { id title }
     }
@@ -394,20 +404,21 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
       )
       |> json_response(200)
 
-    assert %{"data" => %{"saveWorkingCopy" => nil}, "errors" => [_ | _]} = mutation_result
+    assert %{"data" => %{"saveWorkingCopy" => %{"id" => ^id, "title" => "Default draft"}}} =
+             mutation_result
 
     assert {:error, _} =
              SaveWorkingCopy.execute(
                Repo.get!(Article, fixture.article_id),
                fixture.community,
-               fixture.default_work.id,
-               %{title: "Bypass Queue"},
-               fixture.default_work.revision,
+               fixture.work.id,
+               %{title: "Forbidden queue edit"},
+               fixture.work.revision,
                coauthor,
                Ecto.UUID.generate()
              )
 
-    assert {:error, _} =
+    assert {:ok, %{working_copy_id: ^id}} =
              BeginEdit.execute(
                fixture.community,
                fixture.article_id,
@@ -437,8 +448,79 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
                Ecto.UUID.generate()
              )
 
-    assert Repo.get!(ArticleWorkingCopy, fixture.default_work.id).title ==
-             fixture.default_work.title
+    assert Repo.get!(ArticleWorkingCopy, fixture.default_work.id).title == "Default draft"
+    assert Repo.get!(ArticleWorkingCopy, fixture.work.id).title == fixture.work.title
+  end
+
+  test "只读授权能读取 D，不能创建或保存 D，也不能读取 Q" do
+    fixture = doc_with_queue_member()
+    {reader, _member} = grant_coauthor(fixture, %{"article.read_draft" => true})
+    id = fixture.default_work.id
+
+    assert {:ok, %{working_copy: %{id: ^id}}} =
+             CMS.DocTree.DefaultCopy.read(fixture.community, fixture.article_id, reader)
+
+    assert {:error, _} = save_default(fixture, reader, Ecto.UUID.generate())
+    assert {:error, _} = QueueAccess.read_member(fixture.community, fixture.article_id, reader)
+
+    assert {:error, _} =
+             BeginEdit.execute(
+               fixture.community,
+               fixture.article_id,
+               fixture.public_snapshot_id,
+               reader,
+               Ecto.UUID.generate()
+             )
+  end
+
+  test "共同作者可以创建全局 D，撤权后拒绝读取、保存和重放" do
+    {community, public, _, owner} = mock_article(:doc)
+    fixture = %{community: community, article_id: public.id, actor: owner}
+    {editor, member} = grant_coauthor(fixture)
+    command = Ecto.UUID.generate()
+
+    assert {:ok, %{working_copy: nil}} =
+             CMS.DocTree.DefaultCopy.read(community, public.id, editor)
+
+    assert {:ok, opened} =
+             BeginEdit.execute(community, public.id, public.snapshot_id, editor, command)
+
+    default = Repo.get!(ArticleWorkingCopy, opened.working_copy_id)
+    fixture = Map.put(fixture, :default_work, default)
+    assert {:ok, nil} = QueueAccess.read_member(community, public.id, editor)
+    {:ok, other} = CMS.Docs.Collections.create(community, %{slug: "other", title: "Other"})
+
+    assert {:ok, %{working_copy: %{id: id}}} =
+             CMS.DocTree.DefaultCopy.read(other, public.id, editor)
+
+    assert id == default.id
+    assert {:ok, nil} = QueueAccess.read_member(other, public.id, editor)
+
+    save_command = Ecto.UUID.generate()
+    assert {:ok, saved} = save_default(fixture, editor, save_command)
+    assert {:ok, ^saved} = save_default(fixture, editor, save_command)
+    assert {:error, _} = save_default(fixture, owner, Ecto.UUID.generate())
+
+    assert {:ok, _} =
+             RemoveMember.execute(
+               Repo.get!(Article, public.id),
+               member.id,
+               member.revision,
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    assert {:error, _} = CMS.DocTree.DefaultCopy.read(community, public.id, editor)
+
+    assert {:error, _} =
+             BeginEdit.execute(community, public.id, public.snapshot_id, editor, command)
+
+    assert {:error, _} = save_default(fixture, editor, save_command)
+
+    assert {:error, _} =
+             save_default(%{fixture | default_work: saved}, editor, Ecto.UUID.generate())
+
+    assert Repo.get!(ArticleWorkingCopy, default.id).revision == saved.revision
   end
 
   test "co-author body access does not grant Enqueue or Queue Release" do
@@ -465,7 +547,10 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
     draft_nodes_before =
       Repo.all(
         from(node in DocsTreeNode,
-          where: node.community_id == ^fixture.community.id and node.stage == :draft,
+          where:
+            node.community_id == ^fixture.community.id and
+              node.collection_id == ^fixture.community.docs_collection_id and
+              node.stage == :draft,
           order_by: node.node_id,
           select: node.node_id
         )
@@ -482,7 +567,10 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
 
     assert Repo.all(
              from(node in DocsTreeNode,
-               where: node.community_id == ^fixture.community.id and node.stage == :draft,
+               where:
+                 node.community_id == ^fixture.community.id and
+                   node.collection_id == ^fixture.community.docs_collection_id and
+                   node.stage == :draft,
                order_by: node.node_id,
                select: node.node_id
              )
@@ -498,7 +586,9 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
 
     refute Repo.exists?(
              from(approval in DocsPublishApproval,
-               where: approval.community_id == ^fixture.community.id
+               where:
+                 approval.community_id == ^fixture.community.id and
+                   approval.collection_id == ^fixture.community.docs_collection_id
              )
            )
   end
@@ -532,7 +622,19 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
     assert Repo.get!(ArticleWorkingCopy, fixture.work.id).title == fixture.work.title
   end
 
-  defp grant_coauthor(fixture) do
+  defp save_default(fixture, actor, command) do
+    SaveWorkingCopy.execute(
+      Repo.get!(Article, fixture.article_id),
+      fixture.community,
+      fixture.default_work.id,
+      %{title: "Shared default"},
+      fixture.default_work.revision,
+      actor,
+      command
+    )
+  end
+
+  defp grant_coauthor(fixture, permissions \\ @permissions) do
     article = Repo.get!(Article, fixture.article_id) |> Repo.preload(:author)
     {:ok, coauthor} = db_insert(:user)
 
@@ -541,7 +643,7 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
                article,
                coauthor,
                :invite,
-               @permissions,
+               permissions,
                fixture.actor,
                Ecto.UUID.generate()
              )
@@ -552,7 +654,7 @@ defmodule GroupherServer.Test.CMS.DocTree.CoauthorQueueAccessTest do
                request.id,
                request.revision,
                :accept,
-               @permissions,
+               permissions,
                coauthor,
                Ecto.UUID.generate()
              )

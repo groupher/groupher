@@ -43,6 +43,7 @@ type TProps = {
   target: TSideTreeDragTarget | null
   onActivate: (id: string) => void
   onToggle: (groupId: string) => void
+  onMirror: (group: TSideTreeGroup) => void
   onAddNestedGroup: (parentGroupId: string) => void
   onAddChild: (groupId: string, action: TSideTreeChildMenuAction) => void
   onCoverGroupAction: (groupId: string, inCover: boolean) => void
@@ -72,6 +73,7 @@ const Group: FC<TProps> = ({
   target,
   onActivate,
   onToggle,
+  onMirror,
   onAddNestedGroup,
   onAddChild,
   onCoverGroupAction,
@@ -114,6 +116,10 @@ const Group: FC<TProps> = ({
     return () => window.clearTimeout(timer)
   }, [collapsed, group.id, onToggle, searching, target?.intent, target?.parentNodeId])
   const handleGroupMenuSelect = (action: TSideTreeGroupMenuAction): void => {
+    if (action === SIDE_TREE_GROUP_MENU_ACTION.MIRROR) {
+      onMirror(group)
+      return
+    }
     if (action === SIDE_TREE_GROUP_MENU_ACTION.GROUP) {
       onAddNestedGroup(group.id)
       return
@@ -249,6 +255,7 @@ const Group: FC<TProps> = ({
                   target={target}
                   onActivate={onActivate}
                   onToggle={onToggle}
+                  onMirror={onMirror}
                   onAddNestedGroup={onAddNestedGroup}
                   onAddChild={onAddChild}
                   onCoverGroupAction={onCoverGroupAction}

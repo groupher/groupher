@@ -40,13 +40,14 @@ defmodule GroupherServer.Test.CMS.Gate.Scope.ArticleTest do
       if thread == :doc do
         assert sql =~ ~s(JOIN "cms"."article_lifecycles")
         refute sql =~ "doc_branches"
+        assert sql =~ ~r/JOIN "cms"\."docs_collections" AS (\w+).*\1\."archived_at" IS NULL/
       else
         assert sql =~ ~s(JOIN "cms"."article_lifecycles")
+        refute sql =~ "archived_at"
       end
 
       refute sql =~ ~s(FROM "cms"."trashed_articles")
       assert sql =~ "article_publics"
-      refute sql =~ "archived_at"
       refute sql =~ "is_archived"
       assert sql =~ "review_blocks"
       refute sql =~ ~s("cms"."article_bindings"."visible")

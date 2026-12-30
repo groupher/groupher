@@ -11,6 +11,9 @@ export default function useSalon() {
       'column-center w-full mt-2.5',
       communityLayout === COMMUNITY_LAYOUT.SIDEBAR && 'pl-24',
     ),
+    collections: 'row-center w-full flex-wrap gap-4 mb-5',
+    collection: cn('text-sm', fg('digest'), hover('fg')),
+    activeCollection: cn('text-sm font-semibold', fg('title')),
     faqs: 'mb-5 w-full',
     //
     main: 'grow w-full min-h-96 mt-8',

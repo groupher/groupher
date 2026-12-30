@@ -79,6 +79,7 @@ export type TSideTreePage = {
   marker?: TMarkerValue
   badge?: string
   hidden?: boolean
+  unlisted?: boolean
 } & TSideTreePublishable
 
 export type TWorkspaceNode = {
@@ -92,6 +93,7 @@ export type TWorkspaceNode = {
   marker?: TMarkerValue | null
   badge?: string | null
   hidden: boolean
+  unlisted?: boolean
   published: boolean
   workingCopyId?: string | null
   workingCopyRevision?: number | null
@@ -243,6 +245,8 @@ export type TDocTreeTrashItem = {
   treePath: { nodeId: string; title: string }[]
   pendingMemberCount: number
   removedMemberCount: number
+  canRestore: boolean
+  canPurge: boolean
   nodeId?: string | null
   docId?: string | null
   type?: string | null
@@ -253,6 +257,10 @@ export type TDocTreeTrashItem = {
 
 export type TDocTreeTrashMember = {
   id: string
+  articleId: string
+  bindingInstanceId: string
+  bindingActive: boolean
+  canUnbind: boolean
   title?: string | null
   deletionStatus: 'PENDING' | 'EFFECTIVE'
   removedFromPublic: boolean

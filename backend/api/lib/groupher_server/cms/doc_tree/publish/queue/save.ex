@@ -69,7 +69,13 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Save do
   def save(_, _, _, _, _, _, _, _), do: {:error, :invalid_queue_member}
 
   @doc "Locks and validates one Doc Queue member and its working-copy revision for saving."
-  def lock_member(community, queue, article_id, work_revision) do
+  def lock_member(
+        %{id: id, docs_collection_id: collection_id} = community,
+        %{community_id: id, collection_id: collection_id} = queue,
+        article_id,
+        work_revision
+      )
+      when is_binary(collection_id) do
     article = Repo.one(from(a in Article, where: a.id == ^article_id, lock: "FOR KEY SHARE"))
 
     binding =
@@ -119,6 +125,8 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Save do
       _ -> {:error, :invalid_queue_member_owner}
     end
   end
+
+  def lock_member(_community, _queue, _article_id, _work_revision), do: {:error, :queue_not_found}
 
   defp validate_locked(article_id, queue_id, default, work, source, revision) do
     cond do

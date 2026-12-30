@@ -102,9 +102,9 @@ INDEX(expires_at, id) WHERE status = 'pending'
 | `article.insights.delegated_read`    | 查看本篇整篇历史及各绑定的统计数字                                                                       | 无                                                              |
 | `article.insights.participants.read` | 查看本篇统计名单中当前可展示的身份关联                                                                   | `article.insights.delegated_read`                               |
 
-`article.publish` 的权限依赖不是完整发布前置：普通 Article 既有发布入口仍须加载实际 Community / Binding、校验资源可写、预期 Public head、内容完整性及 Review 等对应规则。Docs D1 保留 Queue 正文副本与 Queue Approval / Release；共同作者只通过 Article `read_draft` + `update` 读取和保存当前 Community 该 Doc 已有的 Queue member，不走通用 default WorkingCopy / fork / restore 或 Article publish 路径，也不因此获得 Queue 编排或发布权限。
+`article.publish` 的权限依赖不是完整发布前置：普通 Article 既有发布入口仍须加载实际 Community / Binding、校验资源可写、预期 Public head、内容完整性及 Review 等对应规则。Docs M2 在 D1 既有队列成员权限之外，允许共同作者读取全局默认工作副本。读取要求 `article.read_draft`，从 Public 创建或保存默认工作副本需要额外的 `article.update`。所有镜像共享该副本。对某集合内的队列成员仍须校验当前集合和队列权限，协作资格不授予队列编排、审批或发布权限。
 
-“打开编辑器但只读”只需 read_draft；普通 Article 从 Public 新建 WorkingCopy、fork 或写入需要 update，读取来源历史 Snapshot 另需 history.read。Docs co-author D1 不因此创建 default copy，编辑目标必须是现存 Queue WorkingCopy。放弃副本执行其现有生命周期保护，不表示可删除 Article 或 Public。
+“打开编辑器但只读”只需 read_draft；普通 Article 从 Public 新建 WorkingCopy、fork 或写入需要 update，读取来源历史 Snapshot 另需 history.read。放弃副本执行其现有生命周期保护，不表示可删除 Article 或 Public。
 
 缺依赖报 permission_dependency_missing，界面展示缺少项，不隐式加权。revoke 必须一并撤销依赖它的权限，确认页展示完整集合。首版不拆 asset / cover / tag 权限，上传仍执行资产域准入。
 

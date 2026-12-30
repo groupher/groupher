@@ -143,6 +143,22 @@ defmodule GroupherServer.Activity do
   defdelegate log(arg1, arg2, arg3), to: GroupherServer.Activity.Workflow
 
   @doc """
+  在发布事务中按输入顺序追加 Doc 发布事件。调用方传入本次操作的标识和原始序号，
+  保留跨事件的顺序。任一失败都应回滚整个发布事务。
+
+  ## Examples
+
+  发布协调器已经准备好事件列表、操作者和操作标识时，在现有事务中返回写入结果。
+
+      GroupherServer.Activity.log_doc_publications_batch(activities, actor, operation_ref)
+
+  成功返回 `{:ok, :pass}`，重复事件返回 `{:error, %{reason: :duplicate_event}}`。
+  """
+  defdelegate log_doc_publications_batch(entries, actor, operation_ref),
+    to: GroupherServer.Activity.Doc,
+    as: :log_publications_batch
+
+  @doc """
   Appends one rejected Activity event through the narrow audit boundary.
 
   ## Examples

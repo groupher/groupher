@@ -348,6 +348,65 @@ defmodule GroupherServer.CMS.Articles.DocsPublicReadScopeTest do
     assert id == remaining.id
   end
 
+  test "私有社区的集合、公开树和节点只向当前成员开放", fixture do
+    {:ok, member} = db_insert(:user)
+    site = fixture.x
+    [doc | _] = fixture.docs
+
+    page =
+      Repo.get_by!(DocsTreeNode,
+        community_id: site.id,
+        stage: :public,
+        doc_id: doc.id,
+        type: :page
+      )
+
+    args = %{community: site, node_id: page.node_id}
+    resolver = GroupherServerWeb.Resolvers.CMS.Docs
+
+    Repo.insert_all(
+      "private_communities",
+      [%{community_id: site.id, boundary: 1, operation_ref: Ecto.UUID.bingenerate()}],
+      prefix: "cms"
+    )
+
+    Repo.insert_all(
+      "private_community_members",
+      [
+        %{
+          community_id: site.id,
+          user_id: member.id,
+          opened_boundary: 1,
+          opened_operation_ref: Ecto.UUID.bingenerate()
+        }
+      ],
+      prefix: "cms"
+    )
+
+    info = %{context: %{cur_user: member}}
+    assert {:ok, %{collections: collections}} = resolver.docs_collections(nil, args, info)
+    assert Enum.any?(collections, &(&1.id == site.docs_collection_id))
+    assert {:ok, tree} = resolver.doc_public_tree(nil, args, info)
+    assert Jason.encode!(tree) =~ doc.id
+    assert {:ok, %{doc_id: id}} = resolver.doc_public_node(nil, args, info)
+    assert id == doc.id
+
+    assert {1, nil} =
+             Repo.update_all(
+               from(m in "private_community_members",
+                 prefix: "cms",
+                 where: m.community_id == ^site.id and m.user_id == ^member.id
+               ),
+               set: [closed_boundary: 2, closed_operation_ref: Ecto.UUID.bingenerate()]
+             )
+
+    for denied <- [%{context: %{}}, info] do
+      assert {:error, _} = resolver.docs_collections(nil, args, denied)
+      assert {:error, _} = resolver.doc_public_tree(nil, args, denied)
+      assert {:ok, nil} = resolver.doc_public_node(nil, args, denied)
+    end
+  end
+
   test "hidden page remains readable while public navigation hides it", fixture do
     [doc | _] = fixture.docs
     assert {:ok, tree} = CMS.DocTree.Query.read_public(fixture.x)

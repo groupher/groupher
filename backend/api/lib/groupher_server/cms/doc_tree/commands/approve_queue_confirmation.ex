@@ -6,9 +6,10 @@ defmodule GroupherServer.CMS.DocTree.Commands.ApproveQueueConfirmation do
   """
   use GroupherServer.CMS.Command.ConfirmationDefinition,
     operation: :docs_approve_queue,
-    data_keys: ["community_id", "approval_id", "queue_revision"],
+    data_keys: ["community_id", "collection_id", "approval_id", "queue_revision"],
     field_types: %{
       "community_id" => :integer,
+      "collection_id" => :string,
       "approval_id" => :string,
       "queue_revision" => :integer
     }
