@@ -22,10 +22,15 @@ defmodule GroupherServer.CMS.DocTree.DefaultCopy do
   }
 
   @doc "Loads and checks the current default owner and Public under the Article lock."
-  def load(community, article_id) do
+  def load(community, article_id), do: load_state(community, article_id, :locked)
+
+  @doc "在调用方的一致读事务中核对默认副本和公开头，供只读投影使用。"
+  def load_snapshot(community, article_id), do: load_state(community, article_id, :snapshot)
+
+  defp load_state(community, article_id, mode) do
     with true <- Repo.in_transaction?(),
          %Article{thread: :doc} = article <-
-           Repo.one(from(a in Article, where: a.id == ^article_id, lock: "FOR UPDATE")),
+           fetch_one(from(a in Article, where: a.id == ^article_id), mode),
          true <-
            Repo.exists?(
              from(b in ArticleBinding,
@@ -33,21 +38,18 @@ defmodule GroupherServer.CMS.DocTree.DefaultCopy do
              )
            ),
          %ArticleLifecycle{state: state} = lifecycle when state not in [:deleted, :destroy] <-
-           Repo.one(
-             from(l in ArticleLifecycle, where: l.article_id == ^article_id, lock: "FOR UPDATE")
-           ) do
+           fetch_one(from(l in ArticleLifecycle, where: l.article_id == ^article_id), mode) do
       work =
-        Repo.one(
+        fetch_one(
           from(w in ArticleWorkingCopy,
             where:
               w.article_id == ^article_id and w.scope_type == :default and
-                w.scope_id == ^article_id,
-            lock: "FOR UPDATE"
-          )
+                w.scope_id == ^article_id
+          ),
+          mode
         )
 
-      public =
-        Repo.one(from(p in ArticlePublic, where: p.article_id == ^article_id, lock: "FOR UPDATE"))
+      public = fetch_one(from(p in ArticlePublic, where: p.article_id == ^article_id), mode)
 
       valid =
         case work do
@@ -68,6 +70,9 @@ defmodule GroupherServer.CMS.DocTree.DefaultCopy do
       _ -> {:error, :invalid_doc_lifecycle}
     end
   end
+
+  defp fetch_one(query, :locked), do: Repo.one(lock(query, "FOR UPDATE"))
+  defp fetch_one(query, :snapshot), do: Repo.one(query)
 
   @doc "Creates D from the current public Snapshot only when absent; also used before deleting Public."
   def ensure(community, article_id, snapshot_id, actor) do

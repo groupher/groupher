@@ -8,18 +8,24 @@ defmodule GroupherServer.CMS.DocTree.Publish.AlignDefault do
   must roll back every error; this step owns neither admission nor a transaction.
   """
 
+  import Ecto.Query
+
   alias GroupherServer.{Accounts, CMS, Repo}
   alias Accounts.Model.User
   alias CMS.Articles.WorkingCopy.Store
   alias CMS.DocTree.Publish.{ContentMerge, ReleaseResources}
-  alias CMS.Model.{ArticlePublic, Community, DocsPostPublishConflict}
+  alias CMS.Model.{ArticlePublic, Community, DocsPostPublishConflict, DocsQueueArticle}
 
   @fields ~w(title digest slug subtitle link_addr template_key cover_url cover_url_dark cover_edit)a
 
   @doc "按已选公开头的顺序对齐 D，任一失败由发布事务整体回滚。"
   def align_many(community, pairs, actor) when is_list(pairs) do
+    retained = retained_ids(pairs)
+
     Enum.reduce_while(pairs, {:ok, []}, fn {resource, public}, {:ok, results} ->
-      case align(community, resource, public, actor) do
+      retained? = MapSet.member?(retained, resource.row.article.id)
+
+      case align(community, resource, public, actor, retained?) do
         {:ok, result} -> {:cont, {:ok, [result | results]}}
         {:error, _} = error -> {:halt, error}
       end
@@ -31,29 +37,55 @@ defmodule GroupherServer.CMS.DocTree.Publish.AlignDefault do
   end
 
   @doc "复用本次选版和锁定的来源与默认副本，合并未发布编辑或登记冲突。"
-  def align(
-        %Community{docs_collection_id: collection_id} = community,
-        %ReleaseResources{row: row, document: document, snapshot: released, candidate: source},
-        %ArticlePublic{} = public,
-        %User{} = actor
-      )
-      when is_binary(collection_id) do
-    base = document.source
-    target = document.default
-
-    with true <- public.article_id == row.article.id and public.snapshot_id == released.id,
-         {:ok, default_changes} <- ContentMerge.exclusive_changes(base, target, base) do
-      mode = if default_changes == [], do: :fast_forward, else: :merge
-      align_content(community, row, released, base, source, target, actor, mode)
-    else
-      false -> {:error, :public_conflict}
+  def align(community, %ReleaseResources{} = resource, public, actor) do
+    case align_many(community, [{resource, public}], actor) do
+      {:ok, [result]} -> {:ok, result}
       {:error, _} = error -> error
     end
   end
 
   def align(_, _, _, _), do: {:error, :invalid_docs_collection}
 
-  defp align_content(community, locked, released, base, source, target, actor, mode) do
+  # 发布后仍被其他队列引用的 D 会留在编辑器中，必须先对齐新公开头。
+  defp retained_ids([]), do: MapSet.new()
+
+  defp retained_ids([{first, _} | _] = pairs) do
+    queue_id = first.row.member.queue_id
+    ids = Enum.map(pairs, fn {resource, _} -> resource.row.article.id end)
+
+    Repo.all(
+      from(m in DocsQueueArticle,
+        where: m.article_id in ^ids and m.queue_id != ^queue_id,
+        select: m.article_id
+      )
+    )
+    |> MapSet.new()
+  end
+
+  defp align(
+         %Community{docs_collection_id: collection_id} = community,
+         %ReleaseResources{row: row, document: document, snapshot: released, candidate: source},
+         %ArticlePublic{} = public,
+         %User{} = actor,
+         retained?
+       )
+       when is_binary(collection_id) do
+    base = document.source
+    target = document.default
+
+    with true <- public.article_id == row.article.id and public.snapshot_id == released.id,
+         {:ok, default_changes} <- ContentMerge.exclusive_changes(base, target, base) do
+      mode = if default_changes == [], do: :fast_forward, else: :merge
+      align_content(community, row, released, base, source, target, actor, mode, retained?)
+    else
+      false -> {:error, :public_conflict}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp align(_, _, _, _, _), do: {:error, :invalid_docs_collection}
+
+  defp align_content(community, locked, released, base, source, target, actor, mode, retained?) do
     case ContentMerge.merge(base, source, target, mode: mode) do
       {:error, {:merge_conflict, fields}} ->
         attrs = %{
@@ -84,7 +116,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.AlignDefault do
         with {:ok, unpublished} <- ContentMerge.exclusive_changes(source, selected.fields, source),
              {:ok, changed} <- ContentMerge.exclusive_changes(target, selected.fields, target) do
           cond do
-            unpublished == [] ->
+            unpublished == [] and (not retained? or changed == []) ->
               {:ok, %{status: :clean, working_copy: locked.default}}
 
             changed == [] ->

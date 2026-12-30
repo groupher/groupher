@@ -4,12 +4,14 @@ defmodule GroupherServer.CMS.DocTree.StalePeerReleaseTest do
   @moduletag sandbox_isolation: "REPEATABLE READ"
 
   alias Test.DocsPublicReadFixture
+  alias CMS.DocTree.DefaultCopy
   alias CMS.DocTree.Commands.{BeginEdit, Enqueue, ReleaseQueue, SaveQueue}
   alias CMS.DocTree.Publish.{Queue, TreeCodec}
 
   alias CMS.Model.{
     ArticlePublic,
     ArticleWorkingCopy,
+    DocsPostPublishConflict,
     DocsQueueArticle,
     DocsRelease,
     DocsReleaseArticle,
@@ -32,7 +34,15 @@ defmodule GroupherServer.CMS.DocTree.StalePeerReleaseTest do
     y_queue = enqueue_and_edit(y, default, owner, "Y 的候选标题")
     assert Repo.get!(ArticlePublic, doc.id).snapshot_id == original.snapshot_id
 
-    %{x: x, y: y, owner: owner, original: original, x_queue: x_queue, y_queue: y_queue}
+    %{
+      x: x,
+      y: y,
+      owner: owner,
+      original: original,
+      default: default,
+      x_queue: x_queue,
+      y_queue: y_queue
+    }
   end
 
   test "公开头未变时，Y 可以发布同一篇文章的候选版本", f do
@@ -71,6 +81,21 @@ defmodule GroupherServer.CMS.DocTree.StalePeerReleaseTest do
     assert public.title == "X 的候选标题"
     refute public.snapshot_id == f.original.snapshot_id
 
+    assert {:ok, %{working_copy: aligned, public_snapshot: snapshot}} =
+             DefaultCopy.read(f.x, public.article_id, f.owner)
+
+    assert aligned.id == f.default.id
+    assert aligned.revision == f.default.revision + 1
+    assert aligned.title == snapshot.title
+    assert aligned.title == public.title
+    assert snapshot.id == public.snapshot_id
+    assert {:ok, %{working_copy: ^aligned}} = DefaultCopy.read(f.y, public.article_id, f.owner)
+
+    assert {:error, %{reason: :article_working_copy_revision_conflict}} =
+             save_default(f, "旧编辑器提交")
+
+    assert Repo.get!(ArticleWorkingCopy, aligned.id) == aligned
+
     member = Repo.get_by!(DocsQueueArticle, queue_id: f.y_queue.id, article_id: public.article_id)
     copy = Repo.get!(ArticleWorkingCopy, member.working_copy_id)
     assert copy.title == "Y 的候选标题"
@@ -95,6 +120,45 @@ defmodule GroupherServer.CMS.DocTree.StalePeerReleaseTest do
              member
 
     assert Repo.get!(ArticleWorkingCopy, copy.id) == copy
+  end
+
+  test "双队列发布时默认副本另有标题编辑，保留编辑并登记冲突", f do
+    assert {:ok, local} = save_default(f, "本地标题")
+
+    member =
+      Repo.get_by!(DocsQueueArticle, queue_id: f.y_queue.id, article_id: f.original.article_id)
+
+    candidate = Repo.get!(ArticleWorkingCopy, member.working_copy_id)
+    assert {:ok, %{token: token}} = CMS.Docs.Impact.preview(f.x, f.owner)
+
+    assert {:ok, _} =
+             ReleaseQueue.execute(
+               f.x,
+               f.x_queue.queue_revision,
+               f.owner,
+               Ecto.UUID.generate(),
+               token
+             )
+
+    assert {:ok, %{working_copy: ^local, public_snapshot: snapshot}} =
+             DefaultCopy.read(f.x, f.original.article_id, f.owner)
+
+    assert snapshot.title == "X 的候选标题"
+    assert Repo.get!(ArticleWorkingCopy, candidate.id) == candidate
+
+    assert Repo.get_by!(DocsQueueArticle,
+             queue_id: f.y_queue.id,
+             article_id: f.original.article_id
+           ) == member
+
+    conflict =
+      Repo.get_by!(DocsPostPublishConflict,
+        collection_id: f.x.docs_collection_id,
+        article_id: f.original.article_id
+      )
+
+    assert conflict.default_revision == local.revision
+    assert conflict.published_snapshot_id == snapshot.id
   end
 
   test "公开头切回原快照仍拒绝之前的队列，重复选择相同快照不推进版本", f do
@@ -173,6 +237,20 @@ defmodule GroupherServer.CMS.DocTree.StalePeerReleaseTest do
     assert Repo.get!(ArticlePublic, f.original.article_id) == f.original
     assert {:ok, queue} = Queue.read(f.y)
     assert queue.queue_revision == revision
+  end
+
+  defp save_default(f, title) do
+    article = Repo.get!(CMS.Model.Article, f.default.article_id)
+
+    CMS.Articles.save_working_copy(
+      article,
+      f.x,
+      f.default.id,
+      %{title: title},
+      f.default.revision,
+      f.owner,
+      Ecto.UUID.generate()
+    )
   end
 
   defp enqueue_and_edit(community, default, owner, title) do
