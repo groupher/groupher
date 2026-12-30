@@ -24,8 +24,8 @@ defmodule GroupherServer.CMS.Docs.Collections do
     resolve(community, from(c in active(community), where: c.slug == ^slug))
   end
 
-  def navigation(%Community{} = community) do
-    with {:ok, canonical} <- CMS.DocTree.Query.public_community(community),
+  def navigation(%Community{} = community, actor \\ nil) do
+    with {:ok, canonical} <- CMS.DocTree.Query.public_community(community, actor),
          {:ok, default} <- default(canonical),
          {:ok, collections} <- list(canonical) do
       {:ok, %{default_collection_id: default.docs_collection_id, collections: collections}}

@@ -2721,15 +2721,17 @@ defmodule GroupherServer.CMS do
     as: :target
 
   @doc "列出公开文档入口及其默认集合。"
-  defdelegate docs_collections(community),
+  defdelegate docs_collections(community, actor \\ nil),
     to: GroupherServer.CMS.Docs.Collections,
     as: :navigation
 
-  @doc "Delegates GroupherServer.CMS.DocTree.read_public/1 through the CMS Context boundary."
-  defdelegate public_doc_tree(arg1), to: GroupherServer.CMS.DocTree, as: :read_public
+  @doc "Delegates GroupherServer.CMS.DocTree.read_public/2 through the CMS Context boundary."
+  defdelegate public_doc_tree(arg1, actor \\ nil),
+    to: GroupherServer.CMS.DocTree,
+    as: :read_public
 
   @doc "按已选集合及逻辑节点读取公开 Page。"
-  defdelegate public_doc_node(community, node_id),
+  defdelegate public_doc_node(community, node_id, actor \\ nil),
     to: GroupherServer.CMS.DocTree,
     as: :read_public_node
 

@@ -6,6 +6,7 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
   """
 
   alias GroupherServer.CMS
+  alias GroupherServerWeb.GraphQL.PublicAdmission
 
   alias CMS.Model.Community
 
@@ -228,20 +229,20 @@ defmodule GroupherServerWeb.Resolvers.CMS.Docs do
   end
 
   @doc "读取社区的公开文档集合及默认入口。"
-  def docs_collections(_root, %{community: %Community{} = community}, _info) do
-    publication_read_result(CMS.docs_collections(community))
+  def docs_collections(_root, %{community: %Community{} = community}, info) do
+    publication_read_result(CMS.docs_collections(community, PublicAdmission.viewer(info)))
   end
 
   @doc "读取选定集合的公开文档树。"
-  def doc_public_tree(_root, %{community: %Community{} = community}, %{context: context}) do
-    with {:ok, tree} <- CMS.public_doc_tree(community) do
-      GroupherServerWeb.GraphQL.PublicResult.tree(tree, context)
+  def doc_public_tree(_root, %{community: %Community{} = community}, info) do
+    with {:ok, tree} <- CMS.public_doc_tree(community, PublicAdmission.viewer(info)) do
+      GroupherServerWeb.GraphQL.PublicResult.tree(tree, info.context)
     end
   end
 
   @doc "只定位已公开且有权读取的页面，不从其他集合回退。"
-  def doc_public_node(_root, %{community: %Community{} = community, node_id: node_id}, _info) do
-    CMS.public_doc_node(community, node_id)
+  def doc_public_node(_root, %{community: %Community{} = community, node_id: node_id}, info) do
+    CMS.public_doc_node(community, node_id, PublicAdmission.viewer(info))
   end
 
   @doc "读取选定集合的文档封面。"

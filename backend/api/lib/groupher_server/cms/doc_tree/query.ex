@@ -30,10 +30,12 @@ defmodule GroupherServer.CMS.DocTree.Query do
   staged events, and publish status. Page hrefs are resolved from the
   published docs article row so drafts cannot leak into the public reader.
   """
-  @spec read_public(Community.t()) :: T.domain_res(map())
-  def read_public(%Community{docs_collection_id: collection_id} = community)
+  @spec read_public(Community.t(), term()) :: T.domain_res(map())
+  def read_public(community, actor \\ nil)
+
+  def read_public(%Community{docs_collection_id: collection_id} = community, actor)
       when is_binary(collection_id) do
-    with {:ok, authorized} <- public_community(community),
+    with {:ok, authorized} <- public_community(community, actor),
          {:ok, community} <- CMS.Docs.Collections.target(authorized, collection_id) do
       nodes =
         Repo.all(
@@ -45,18 +47,20 @@ defmodule GroupherServer.CMS.DocTree.Query do
           )
         )
 
-      docs_by_doc_id = public_docs_by_doc_id(community, nodes)
+      docs_by_doc_id = public_docs_by_doc_id(community, nodes, actor)
 
       {:ok, %{tabs: build_public_tabs(community, nodes, docs_by_doc_id)}}
     end
   end
 
-  def read_public(_), do: {:error, :invalid_docs_collection}
+  def read_public(_, _), do: {:error, :invalid_docs_collection}
 
   @doc "按显式集合和稳定节点读取已授权的公开 Page，允许未列出页直达。"
-  def read_public_node(%Community{docs_collection_id: collection_id} = community, node_id)
+  def read_public_node(community, node_id, actor \\ nil)
+
+  def read_public_node(%Community{docs_collection_id: collection_id} = community, node_id, actor)
       when is_binary(collection_id) and is_binary(node_id) and byte_size(node_id) in 1..80 do
-    with {:ok, authorized} <- public_community(community),
+    with {:ok, authorized} <- public_community(community, actor),
          {:ok, site} <- CMS.Docs.Collections.target(authorized, collection_id),
          %DocsTreeNode{} = node <-
            Repo.get_by(DocsTreeNode,
@@ -67,16 +71,16 @@ defmodule GroupherServer.CMS.DocTree.Query do
              hidden: false,
              node_id: node_id
            ) do
-      {:ok, public_child_map(site, node, public_docs_by_doc_id(site, [node]))}
+      {:ok, public_child_map(site, node, public_docs_by_doc_id(site, [node], actor))}
     else
       _ -> {:ok, nil}
     end
   end
 
-  def read_public_node(_, _), do: {:ok, nil}
+  def read_public_node(_, _, _), do: {:ok, nil}
 
-  def public_community(%Community{} = community) do
-    case CMS.Gate.scope(Community, nil, :read, CommunityContext.public()) do
+  def public_community(%Community{} = community, actor \\ nil) do
+    case CMS.Gate.scope(Community, actor, :read, CommunityContext.public()) do
       %Ecto.Query{} = query ->
         query
         |> where([candidate], candidate.id == ^community.id)
@@ -91,7 +95,7 @@ defmodule GroupherServer.CMS.DocTree.Query do
     end
   end
 
-  defp public_docs_by_doc_id(%Community{} = community, nodes) do
+  defp public_docs_by_doc_id(%Community{} = community, nodes, actor) do
     doc_ids =
       nodes
       |> Enum.map(& &1.doc_id)
@@ -99,7 +103,7 @@ defmodule GroupherServer.CMS.DocTree.Query do
       |> Enum.uniq()
 
     Article
-    |> CMS.Gate.scope(nil, :read, CMS.Gate.Context.Scope.Doc.public())
+    |> CMS.Gate.scope(actor, :read, CMS.Gate.Context.Scope.Doc.public())
     |> where(
       [article, gate_article_binding: binding],
       binding.community_id == ^community.id and article.id in ^doc_ids
