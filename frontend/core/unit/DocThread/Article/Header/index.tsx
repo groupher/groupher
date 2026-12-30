@@ -11,9 +11,10 @@ type TProps = {
 }
 
 const Header: FC<TProps> = ({ tree }) => {
-  const { doc } = useArticle()
+  const { doc, isPending } = useArticle()
   const s = useSalon()
 
+  if (!doc && isPending) return <header aria-busy='true' className={s.wrapper} />
   if (!doc) return <h1 className={s.error}>Doc not found</h1>
 
   return (

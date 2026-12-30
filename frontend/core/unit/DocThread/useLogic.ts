@@ -47,7 +47,7 @@ export default function useLogic(): TRet {
     refetchOnMount: 'always',
     retry: false,
   })
-  const cover = query.isError || query.isFetching ? undefined : query.data?.docCover
+  const cover = query.isError ? undefined : query.data?.docCover
   const docCoversData = collectionCover(cover, selected.slug)
 
   const gotoDetailLayout = (): void => {

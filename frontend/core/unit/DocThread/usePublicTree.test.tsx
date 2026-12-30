@@ -7,6 +7,7 @@ import ArticleQueryProvider, { useArticleQueryContext } from '~/query/ArticleQue
 import { createQueryClient } from '~/query/queryClient'
 import type { TArticle, TDocPublicTree } from '~/spec'
 
+import Header from './Article/Header'
 import usePublicTree from './usePublicTree'
 
 const state = vi.hoisted(() => ({
@@ -16,6 +17,8 @@ const state = vi.hoisted(() => ({
   request: vi.fn(),
 }))
 
+vi.mock('./Article/Header/Topping', () => ({ default: () => null }))
+vi.mock('./Article/Header/salon', () => ({ default: () => ({}) }))
 vi.mock('~/stores/account/hooks', () => ({ default: () => state }))
 vi.mock('~/stores/community/hooks', () => ({ default: () => ({ slug: 'home' }) }))
 vi.mock('./collection', () => ({ useDocCollection: () => ({ selected: { id: 'docs-id' } }) }))
@@ -74,6 +77,32 @@ it('isolates Docs content across accounts and rechecks on entry and revocation',
   state.revision = 'next'
   const second = render(view())
   await check('user:bob:next')
+  let release!: () => void
+  const slow = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const refresh = async () => {
+    await slow
+    return {
+      doc: { title: 'user:bob:updated' },
+      docPublicTree: { tabs: [{ id: 'user:bob:updated' }] },
+    }
+  }
+  state.request.mockImplementationOnce(refresh).mockImplementationOnce(refresh)
+  const beforeRefresh = state.request.mock.calls.length
+  try {
+    act(() => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+    await waitFor(() => expect(state.request).toHaveBeenCalledTimes(beforeRefresh + 2))
+    expect(screen.getByText('user:bob:next / user:bob:next')).toBeTruthy()
+    release()
+    await check('user:bob:updated')
+  } finally {
+    release()
+    focusManager.setFocused(undefined)
+  }
   state.allowed = false
   try {
     act(() => {
@@ -114,5 +143,28 @@ it('renders the SSR seed without serializing member content to public query hydr
   expect(html).toContain('member-doc')
   expect(html).toContain('member-tree')
   expect(dehydrate(client).queries).toEqual([])
+  client.clear()
+})
+
+it('does not report a missing document until the first read has settled', async () => {
+  const client = createQueryClient()
+  let resolve!: (value: { doc: null }) => void
+  state.request.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        resolve = done
+      }),
+  )
+  const view = render(
+    <QueryClientProvider client={client}>
+      <ArticleQueryProvider community='home' thread='DOC' innerId='23' accountScope='user:member'>
+        <Header tree={{ tabs: [] }} />
+      </ArticleQueryProvider>
+    </QueryClientProvider>,
+  )
+  expect(screen.queryByText('Doc not found')).toBeNull()
+  await act(async () => resolve({ doc: null }))
+  await screen.findByText('Doc not found')
+  view.unmount()
   client.clear()
 })

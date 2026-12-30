@@ -30,6 +30,7 @@ export default function usePublicTree(initialTree?: TDocPublicTree | null): TDoc
     refetchOnMount: 'always',
     retry: false,
   })
-  if (query.isError || query.isFetching || query.isPending) return initialTree ?? EMPTY_TREE
+  if (query.isError) return EMPTY_TREE
+  if (query.isPending) return initialTree ?? EMPTY_TREE
   return query.data?.docPublicTree ?? EMPTY_TREE
 }
