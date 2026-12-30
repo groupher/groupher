@@ -4,7 +4,7 @@ defmodule GroupherServer.PublicCache.DirectedTest do
   import Ecto.Query
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.{EventHub, Jobs, PublicCache, Repo}
-  alias EventHub.{Batch, Model, Registry}
+  alias EventHub.{Model, Registry}
   alias PublicCache.Model.Invalidation
 
   defmodule Facts do
@@ -96,7 +96,8 @@ defmodule GroupherServer.PublicCache.DirectedTest do
         EventHub.persist(context.registry, :community_changed, 1, context.data, meta)
       end)
 
-    {:ok, _} = Batch.dispatch(context.registry, 1)
+    assert {:ok, _} = EventHub.handoff(context.registry, fact.id, %{})
+    assert %{status: :pending, partition: 0} = Repo.get_by!(Model.WorkItem, event_id: fact.id)
     fact.id
   end
 
