@@ -171,7 +171,7 @@ defmodule GroupherLinkedCheckoutGuard do
 
     port = get_in(registry, ["runs", worktree_id, "servicePorts", "assets-hub"])
 
-    for key <- ~w(ASSETS_HUB_BATCH_ENDPOINT ASSETS_HUB_DELETE_ENDPOINT) do
+    for key <- ~w(ASSETS_HUB_BATCH_ENDPOINT ASSETS_HUB_DELETE_ENDPOINT ASSETS_HUB_DOCS_ENDPOINT) do
       if value = System.get_env(key) do
         if value != "" do
           uri = URI.parse(value)

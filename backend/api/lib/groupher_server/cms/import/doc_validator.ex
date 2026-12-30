@@ -24,7 +24,8 @@ defmodule GroupherServer.CMS.Import.DocValidator do
 
   import Ecto.Query, warn: false
 
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{Accounts, CMS, Repo}
+  alias Accounts.Model.User
   alias CMS.ErrorCat
 
   alias CMS.Import.Model.{Connection, ImportSourceMapping}
@@ -35,7 +36,10 @@ defmodule GroupherServer.CMS.Import.DocValidator do
     ArticleLifecycle,
     ArticlePublic,
     ArticleWorkingCopy,
-    Community
+    BindingInstance,
+    Community,
+    DocsCollection,
+    DocsTreeNode
   }
 
   alias CMS.DocTree.Publish.Queue
@@ -45,47 +49,58 @@ defmodule GroupherServer.CMS.Import.DocValidator do
   @max_target_revision_chars 2_000_000
 
   @doc "Validates SourceTree and returns a read-only TargetTree, counts, conflicts, and revision."
-  @spec preview(Community.t(), map(), map()) :: {:ok, map()} | {:error, term()}
-  def preview(%Community{} = community, source_info, source_tree) do
-    with {:ok, info} <- normalize_source_info(source_info),
+  def preview(%Community{} = community, source_info, source_tree, actor_ref) do
+    with {:ok, community} <- CMS.Docs.Collections.target(community, community.docs_collection_id),
+         {:ok, actor_ref} <- validate_actor_ref(actor_ref),
+         {:ok, info} <- normalize_source_info(source_info),
          {:ok, _} <- validate_source_tree(source_tree),
          {:ok, _} <- validate_source_match(info, source_tree) do
       branch_slug = site_namespace(community, info)
       mapping_refs = source_mapping_refs(community, info)
-      target_tree = plan_target_tree(source_tree, branch_slug, mapping_refs)
+      tree = plan_target_tree(source_tree, branch_slug, mapping_refs)
+      pages = page_targets(tree)
 
-      pages = page_targets(target_tree)
-
-      with {:ok, target_revision} <- target_state(community),
-           {:ok, conflicts} <- page_conflicts(community, target_tree, pages, mapping_refs) do
+      with {:ok, target_revision, shared} <- target_state(community, tree, actor_ref),
+           {:ok, conflicts} <- page_conflicts(community, tree, pages, mapping_refs) do
         {:ok,
          %{
            conflicts: conflicts,
-           counts: counts(target_tree),
+           counts: counts(tree),
            target_revision: target_revision,
-           target_tree: target_tree
+           target_tree: mark_shared(tree, shared)
          }}
       end
     end
   end
 
+  defp validate_actor_ref(ref = "user:" <> subject) when byte_size(subject) == 43 do
+    {:ok, ref}
+  end
+
+  defp validate_actor_ref(_), do: {:error, ErrorCat.import_actor_not_found()}
+
   @doc "Revalidates only the confirmed target intent and revision; it never replans SourceTree."
-  @spec validate_intent(Community.t(), map(), map(), String.t(), map()) ::
+  @spec validate_intent(Community.t(), User.t(), map(), map(), String.t(), map()) ::
           {:ok, :pass} | {:error, term()}
   def validate_intent(
         %Community{} = community,
+        %User{} = actor,
         source_info,
         target_tree,
         target_revision,
         confirmations
       ) do
-    with {:ok, info} <- normalize_source_info(source_info),
+    with {:ok, community} <- CMS.Docs.Collections.target(community, community.docs_collection_id),
+         {:ok, info} <- normalize_source_info(source_info),
          branch_slug <- site_namespace(community, info),
          mapping_refs <- source_mapping_refs(community, info),
          {:ok, _} <- validate_target_tree(target_tree, branch_slug, mapping_refs),
-         {:ok, current_revision} <- target_state(community),
+         {:ok, current_revision, shared} <-
+           target_state(community, target_tree, Accounts.delegation_subject(actor)),
          true <- current_revision == target_revision,
-         {:ok, :pass} <- validate_selection(community, target_tree, confirmations, mapping_refs) do
+         true <- mark_shared(target_tree, shared) == target_tree,
+         {:ok, :pass} <- validate_selection(community, target_tree, confirmations, mapping_refs),
+         {:ok, :pass} <- authorize_shared(community, actor, shared, confirmations, mapping_refs) do
       {:ok, :pass}
     else
       false ->
@@ -143,8 +158,54 @@ defmodule GroupherServer.CMS.Import.DocValidator do
     end
   end
 
-  defp site_namespace(%Community{id: id}, info) do
-    "site-#{id}-#{branch_slug(info["repo"], info["branch"])}"
+  defp mark_shared(tree, shared) do
+    update_in(tree, ["tabs", Access.all(), "groups", Access.all(), "pages"], fn pages ->
+      mark_shared_pages(pages, shared)
+    end)
+  end
+
+  defp mark_shared_pages(pages, shared) do
+    Enum.map(pages, fn
+      %{"type" => "group", "pages" => children} = group ->
+        Map.put(group, "pages", mark_shared_pages(children, shared))
+
+      %{"type" => "page", "docId" => id} = page ->
+        Map.put(page, "shared", page["disposition"] == "overwrite" and MapSet.member?(shared, id))
+
+      link ->
+        link
+    end)
+  end
+
+  defp authorize_shared(community, actor, shared, confirmations, mappings) do
+    ids =
+      for {ref, true} <- confirmations,
+          id = mappings[ref],
+          MapSet.member?(shared, id),
+          do: id
+
+    check_shared_permissions(community, actor, ids)
+  end
+
+  defp check_shared_permissions(_, _, []), do: {:ok, :pass}
+
+  defp check_shared_permissions(community, actor, ids) do
+    articles = Repo.all(from(a in Article, where: a.id in ^ids, order_by: a.id))
+
+    if length(articles) == length(ids) and
+         Enum.all?(articles, fn article ->
+           Enum.all?([:read_draft, :edit_article], fn action ->
+             match?({:ok, _}, CMS.Gate.Access.Check.article(actor, action, article, community))
+           end)
+         end) do
+      {:ok, :pass}
+    else
+      {:error, CMS.Gate.ErrorCat.permission_denied()}
+    end
+  end
+
+  defp site_namespace(%Community{id: id, docs_collection_id: collection_id}, info) do
+    "site-#{id}-#{collection_id}-#{branch_slug(info["repo"], info["branch"])}"
   end
 
   @doc "Builds a deterministic source branch slug without exposing repository text as an ID."
@@ -609,7 +670,8 @@ defmodule GroupherServer.CMS.Import.DocValidator do
         ImportSourceMapping
         |> where(
           [mapping],
-          mapping.connection_id == ^connection_id and mapping.thread == :doc
+          mapping.connection_id == ^connection_id and
+            mapping.collection_id == ^community.docs_collection_id and mapping.thread == :doc
         )
         |> select([mapping], {mapping.external_ref, mapping.thread_ref})
         |> Repo.all()
@@ -620,9 +682,79 @@ defmodule GroupherServer.CMS.Import.DocValidator do
     end
   end
 
-  defp target_state(community) do
-    {:ok, queue} = Queue.read(community)
+  defp target_state(community, target_tree, actor_ref) do
+    target_ids = Enum.map(page_targets(target_tree), fn {_ref, page} -> page["docId"] end)
 
+    collection_docs =
+      from(n in DocsTreeNode,
+        where:
+          n.community_id == ^community.id and n.collection_id == ^community.docs_collection_id and
+            not is_nil(n.doc_id),
+        select: n.doc_id
+      )
+
+    with {:ok, queue} <- Queue.read(community),
+         {:ok, digest, shared} <- audience(community, target_ids, actor_ref),
+         {:ok, revision} <- target_revision(community, queue, collection_docs, target_ids, digest) do
+      {:ok, revision, shared}
+    end
+  end
+
+  # 摘要绑定操作者和全部目标位置。只返回摘要，不向预览暴露其他社区身份。
+  defp audience(community, ids, actor_ref) do
+    with %Ecto.Query{} = visible <-
+           CMS.Gate.scope(Article, nil, :read, CMS.Gate.Context.Scope.Doc.public()) do
+      public_bindings =
+        visible
+        |> where([a], a.id in ^ids)
+        |> select([gate_article_binding: b], b.id)
+        |> Repo.all()
+        |> Enum.sort()
+
+      positions =
+        Repo.all(
+          from(b in ArticleBinding,
+            join: a in Article,
+            on: a.id == b.article_id,
+            left_join: i in BindingInstance,
+            on: i.physical_binding_id == b.id and is_nil(i.closed_at),
+            left_join: n in DocsTreeNode,
+            on: n.doc_id == b.article_id and n.community_id == b.community_id,
+            left_join: c in DocsCollection,
+            on: c.id == n.collection_id,
+            where: b.article_id in ^ids,
+            order_by: [b.article_id, b.id, n.collection_id, n.stage, n.node_id],
+            select: %{
+              article_id: b.article_id,
+              community_id: b.community_id,
+              binding_id: b.id,
+              instance_id: i.id,
+              collection_id: n.collection_id,
+              stage: n.stage,
+              node_id: n.node_id,
+              archived_at: c.archived_at,
+              visibility: a.visibility,
+              visibility_community_id: a.visibility_community_id
+            }
+          )
+        )
+
+      shared =
+        positions
+        |> Enum.filter(fn position ->
+          position.community_id != community.id or
+            (not is_nil(position.collection_id) and
+               position.collection_id != community.docs_collection_id)
+        end)
+        |> MapSet.new(& &1.article_id)
+
+      facts = {:docs_import_audience_v1, actor_ref, positions, public_bindings}
+      digest = :crypto.hash(:sha256, :erlang.term_to_binary(facts, [:deterministic]))
+      {:ok, Base.encode16(digest, case: :lower), shared}
+    end
+  end
+
+  defp target_revision(community, queue, collection_docs, target_ids, digest) do
     copies =
       Repo.all(
         from(l in ArticleLifecycle,
@@ -634,7 +766,9 @@ defmodule GroupherServer.CMS.Import.DocValidator do
               w.scope_id == l.article_id,
           left_join: p in ArticlePublic,
           on: p.article_id == l.article_id,
-          where: l.thread == :doc,
+          where:
+            l.thread == :doc and
+              (l.article_id in subquery(collection_docs) or l.article_id in ^target_ids),
           order_by: l.article_id,
           select: {l.article_id, l.version, w.id, w.revision, p.snapshot_id}
         )
@@ -642,7 +776,14 @@ defmodule GroupherServer.CMS.Import.DocValidator do
       |> Enum.map(&Tuple.to_list/1)
 
     # A structured revision captures D edits as well as navigation changes.
-    revision = Jason.encode!([queue.tree_lock_version, queue.queue_revision, copies])
+    revision =
+      Jason.encode!([
+        community.docs_collection_id,
+        queue.tree_lock_version,
+        queue.queue_revision,
+        copies,
+        digest
+      ])
 
     if String.length(revision) <= @max_target_revision_chars do
       {:ok, revision}

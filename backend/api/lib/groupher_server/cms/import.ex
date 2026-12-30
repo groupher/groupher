@@ -1,22 +1,10 @@
 defmodule GroupherServer.CMS.Import do
   @moduledoc """
-  Internal facade for staged bulk Docs imports.
+  导入业务的内部查询入口。用户操作和 Worker 回调经 CMS.Import.Entry 校验。
 
-      caller -> GroupherServer.CMS.Import -> result
+      资源维护 -> Import.active_community_ids -> Query 查询活动任务
   """
 
-  alias __MODULE__.{Jobs, Process, Query}
-
-  @doc "Runs `create` through this capability boundary."
-  defdelegate create(community, actor, input), to: Jobs
-  @doc "Runs `get` through this capability boundary."
-  defdelegate get(community, job_ref), to: Jobs
-  @doc "Runs `fail` through this capability boundary."
-  defdelegate fail(community, job_ref, code, message), to: Jobs
-  @doc "Runs `cancel` through this capability boundary."
-  defdelegate cancel(community, job_ref), to: Jobs
-  @doc "Runs `project` through this capability boundary."
-  defdelegate project(job), to: Process
-  @doc "Returns community ids protected by active import work."
-  defdelegate active_community_ids(), to: Query
+  @doc "返回仍有活动导入任务的社区。"
+  defdelegate active_community_ids(), to: __MODULE__.Query
 end

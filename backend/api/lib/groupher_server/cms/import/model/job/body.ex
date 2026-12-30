@@ -25,7 +25,7 @@ defmodule GroupherServer.CMS.Import.Model.Job.Body do
 
   @schema_prefix DBPrefix.cms()
   @timestamps_opts [type: :utc_datetime]
-  @required_fields ~w(job_id job_item_id external_ref body_bag body_hash body_size_bytes)a
+  @required_fields ~w(job_id job_item_id body_bag body_hash body_size_bytes)a
 
   @type t :: %__MODULE__{}
 
@@ -33,7 +33,6 @@ defmodule GroupherServer.CMS.Import.Model.Job.Body do
     belongs_to(:job, Job)
     belongs_to(:job_item, Item)
 
-    field(:external_ref, :string)
     field(:body_bag, :map)
     field(:body_hash, :string)
     field(:body_size_bytes, :integer)
@@ -47,14 +46,10 @@ defmodule GroupherServer.CMS.Import.Model.Job.Body do
     body
     |> cast(attrs, @required_fields)
     |> validate_required(@required_fields)
-    |> validate_length(:external_ref, min: 1, max: 1_024)
     |> validate_format(:body_hash, ~r/\A[0-9a-f]{64}\z/)
     |> validate_number(:body_size_bytes, greater_than: 0)
     |> foreign_key_constraint(:job_id)
     |> foreign_key_constraint(:job_item_id)
-    |> unique_constraint([:job_id, :external_ref],
-      name: :import_job_bodies_job_source_index
-    )
     |> unique_constraint(:job_item_id)
   end
 end

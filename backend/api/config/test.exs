@@ -3,7 +3,7 @@ import Config
 Code.require_file("linked_checkout_guard.exs", __DIR__)
 managed_database = GroupherLinkedCheckoutGuard.resolve!(Path.expand("../../..", __DIR__), :test)
 
-config :groupher_server, :event_hub_live_scopes, [:follow]
+config :groupher_server, :event_hub_live_scopes, [:follow, :doc_import]
 config :groupher_server, :allow_test_service_auth, true
 config :groupher_server, :mentions_graph_key, "test-mentions-graph-key-with-32-bytes"
 

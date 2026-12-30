@@ -25,7 +25,7 @@ defmodule GroupherServer.CMS.Import.Model.ImportSourceMapping do
   @schema_prefix DBPrefix.cms()
   @timestamps_opts [type: :utc_datetime]
   @required_fields ~w(
-    connection_id thread external_ref thread_ref source_version source_hash groupher_hash
+    community_id collection_id connection_id thread external_ref thread_ref source_version source_hash groupher_hash
     last_checked_at last_imported_at
   )a
   @optional_fields ~w(source_revision source_updated_at)a
@@ -34,6 +34,8 @@ defmodule GroupherServer.CMS.Import.Model.ImportSourceMapping do
 
   schema "import_source_mappings" do
     belongs_to(:connection, Connection)
+    field(:community_id, :integer)
+    field(:collection_id, Ecto.UUID)
 
     field(:thread, Ecto.Enum, values: [:doc], default: :doc)
     field(:external_ref, :string)
@@ -61,8 +63,9 @@ defmodule GroupherServer.CMS.Import.Model.ImportSourceMapping do
     |> validate_length(:source_version, min: 1, max: 64)
     |> validate_format(:source_hash, ~r/\Asource-md-v1:[0-9a-f]{64}\z/)
     |> validate_format(:groupher_hash, ~r/\Adoc-sync-v1:[0-9a-f]{64}\z/)
-    |> foreign_key_constraint(:connection_id)
-    |> unique_constraint([:connection_id, :thread, :external_ref],
+    |> foreign_key_constraint(:connection_id, name: :import_source_mappings_connection_fk)
+    |> foreign_key_constraint(:collection_id, name: :import_source_mappings_collection_fk)
+    |> unique_constraint([:connection_id, :collection_id, :thread, :external_ref],
       name: :import_source_mappings_source_index
     )
   end

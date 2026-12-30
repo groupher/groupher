@@ -14,7 +14,11 @@ defmodule GroupherServer.CMS.Import.Query do
   @spec active_community_ids() :: Ecto.Query.t()
   def active_community_ids do
     from(job in Job,
-      where: job.status in [:staging, :ready, :applying],
+      where:
+        job.status in [:processing, :applying] or
+          (job.status in [:analyzing, :reviewing, :failed] and
+             job.expires_at > ^DateTime.utc_now(:second) and
+             (job.status != :failed or job.retryable)),
       select: job.community_id
     )
   end
