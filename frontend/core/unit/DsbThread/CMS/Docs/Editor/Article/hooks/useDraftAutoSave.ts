@@ -29,7 +29,7 @@ import {
   composeEditorDraftMeta,
   composeWorkingCopySession,
 } from '../helper'
-import type { TDocWorkingCopy } from '../spec'
+import type { TDocEditorSource, TDocWorkingCopy } from '../spec'
 import type { TDraftEditorState } from './useDraftEditorState'
 
 type TParams = {
@@ -253,15 +253,14 @@ export default function useDraftAutoSave(
         )
       ) {
         conflictPausedRef.current = true
-        let data: { articleWorkingCopies: TDocWorkingCopy[] }
+        let copy: TDocWorkingCopy | null
         try {
-          data = await browserGraphQLRequest<{ articleWorkingCopies: TDocWorkingCopy[] }>(
-            S.docsWorkingCopies,
-            {
-              community,
-              articleId: requestDocId,
-            },
-          )
+          const data = await browserGraphQLRequest<{ docsEditor: TDocEditorSource }>(S.docsEditor, {
+            community,
+            collectionId,
+            articleId: requestDocId,
+          })
+          copy = data.docsEditor.workingCopy
         } catch {
           if (latestDocIdRef.current !== requestDocId || latestCopyIdRef.current !== workingCopyId)
             return
@@ -272,8 +271,12 @@ export default function useDraftAutoSave(
         }
         if (latestDocIdRef.current !== requestDocId || latestCopyIdRef.current !== workingCopyId)
           return
-        const copy = data.articleWorkingCopies.find((item) => item.scopeType === 'default')
-        if (!copy || copy.id !== workingCopyId) {
+        if (
+          !copy ||
+          copy.id !== workingCopyId ||
+          copy.articleId !== requestDocId ||
+          copy.scopeType !== 'default'
+        ) {
           setSaveError('This editing session has ended. Your local edits were preserved.')
           toast('This editing session has ended. Your local edits were preserved.', 'error')
           return
