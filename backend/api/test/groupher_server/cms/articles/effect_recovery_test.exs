@@ -170,7 +170,7 @@ defmodule GroupherServer.Test.CMS.Articles.EffectRecoveryTest do
   test "Docs replacement follows sealed release ancestry, including a release with only tree changes",
        ctx do
     doc = doc_source()
-    original = release(doc, nil)
+    original = doc.original
     old = doc_intent(doc, original.id) |> fail()
     middle = release(doc, original.id, member: false)
     latest = release(doc, middle.id)
@@ -192,7 +192,7 @@ defmodule GroupherServer.Test.CMS.Articles.EffectRecoveryTest do
 
   test "same snapshot, unrelated release, absent member and unsealed release are insufficient" do
     doc = doc_source()
-    original = release(doc, nil)
+    original = doc.original
     old = doc_intent(doc, original.id) |> fail()
     unrelated = release(doc, nil)
     doc_intent(doc, unrelated.id)
@@ -217,14 +217,27 @@ defmodule GroupherServer.Test.CMS.Articles.EffectRecoveryTest do
     {community, view, _, actor} = mock_article(:doc)
     article = Repo.get!(Article, view.id)
     public = Repo.get!(ArticlePublic, article.id)
-    binding = Repo.get_by!(ArticleBinding, article_id: article.id, community_id: community.id)
+
+    original =
+      Repo.one!(
+        from(release in DocsRelease,
+          join: member in DocsReleaseArticle,
+          on: member.release_id == release.id,
+          where:
+            release.community_id == ^community.id and
+              release.collection_id == ^community.docs_collection_id and release.sealed,
+          where:
+            member.article_id == ^article.id and member.snapshot_id == ^public.snapshot_id and
+              member.action == :publish
+        )
+      )
 
     %{
       community: community,
       article: article,
       actor: actor,
       snapshot_id: public.snapshot_id,
-      inner_id: binding.inner_id
+      original: original
     }
   end
 
@@ -239,13 +252,21 @@ defmodule GroupherServer.Test.CMS.Articles.EffectRecoveryTest do
         })
       )
 
+    revision =
+      from(release in DocsRelease,
+        where:
+          release.community_id == ^doc.community.id and
+            release.collection_id == ^doc.community.docs_collection_id
+      )
+      |> Repo.aggregate(:max, :queue_revision)
+
     release =
       Repo.insert!(
         DocsRelease.changeset(%DocsRelease{}, %{
           community_id: doc.community.id,
           collection_id: doc.community.docs_collection_id,
           tree_snapshot_id: snapshot.id,
-          queue_revision: 1,
+          queue_revision: revision + 1,
           base_release_id: base,
           plan_format_version: 1,
           published_by_id: doc.actor.id,
