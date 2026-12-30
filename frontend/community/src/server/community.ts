@@ -332,31 +332,36 @@ const loadDocNode = createServerFn({ method: 'GET', strict: false })
   .validator((data: { community: string; collectionId: string; nodeId: string }) => data)
   .handler(async ({ data }) => {
     setPrivateCacheHeader()
-    const result = await fetchGraphQL<ResultOf<typeof docPublicNode>>(docPublicNode, data, null, {
-      allowErrorCodes: [5504],
-    })
+    const result = await fetchGraphQL<ResultOf<typeof docPublicNode>>(
+      docPublicNode,
+      data,
+      getPrivateRequestToken(),
+      {
+        allowErrorCodes: [5504],
+      },
+    )
     return result.data?.docPublicNode ?? null
   })
 
 const loadDocTree = createServerFn({ method: 'GET', strict: false })
-  .validator((data: { community: string; collectionId: string }) => data)
+  .validator((data: { community: string; collectionId: string; anonymous?: boolean }) => data)
   .handler(async ({ data }) => {
     setCommunityPageCacheHeaders(data.community, [CACHE_TAG.docTreeCache(data.community)], true)
-    // 导航树只允许匿名公开投影，私有社区的已授权正文可独立阅读。
+    // 共享 Query 只能写入匿名投影，成员直读随当前请求授权。
     const result = await withArticlePageCachePolicy(() =>
       fetchGraphQL<ResultOf<typeof docPublicTree>>(
         docPublicTree,
         { community: data.community, collectionId: data.collectionId },
-        null,
+        data.anonymous ? null : getPrivateRequestToken(),
         { allowErrorCodes: [5504] },
       ),
     )
     if (!result.data?.docPublicTree) setPrivateCacheHeader()
-    return result.data?.docPublicTree as unknown as TDocPublicTree | null
+    return (result.data?.docPublicTree ?? null) as unknown as TDocPublicTree | null
   })
 
 const loadDoc = createServerFn({ method: 'GET', strict: false })
-  .validator((data: { community: string; innerId: string }) => data)
+  .validator((data: { community: string; innerId: string; anonymous?: boolean }) => data)
   .handler(async ({ data }) => {
     // 镜像正文和绑定可独立于目录版本变化，直达请求必须读取当前公开头。
     setCommunityPageCacheHeaders(
@@ -364,7 +369,7 @@ const loadDoc = createServerFn({ method: 'GET', strict: false })
       [CACHE_TAG.articleCache(data.community, THREAD.DOC, data.innerId)],
       true,
     )
-    const token = getPrivateRequestToken()
+    const token = data.anonymous ? null : getPrivateRequestToken()
     const result = await withArticlePageCachePolicy(() =>
       fetchGraphQL<ResultOf<typeof doc>>(
         doc,

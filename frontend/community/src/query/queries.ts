@@ -254,7 +254,7 @@ export const communityQueries = {
   doc: (community: string, innerId: string) =>
     queryOptions({
       queryKey: articleQueryKeys.detail(community, THREAD.DOC, innerId),
-      queryFn: () => loadDoc({ data: { community, innerId } }),
+      queryFn: () => loadDoc({ data: { community, innerId, anonymous: true } }),
       gcTime: 10 * 60_000,
       meta: { hydration: 'public' },
     }),
@@ -312,7 +312,7 @@ export const docTreeClientQuery = (community: string, collectionId: string) =>
   queryOptions<TDocPublicTreeQuery>({
     queryKey: graphqlKeys.document(print(docPublicTree), { community, collectionId }),
     queryFn: async () => ({
-      docPublicTree: await loadDocTree({ data: { community, collectionId } }),
+      docPublicTree: await loadDocTree({ data: { community, collectionId, anonymous: true } }),
     }),
     meta: { hydration: 'public' },
   })

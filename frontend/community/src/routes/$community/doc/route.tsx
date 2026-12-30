@@ -1,5 +1,5 @@
 import { docTreeClientQuery } from '@community/query/queries'
-import { loadDocCollections } from '@community/server/community'
+import { loadDocCollections, loadDocTree } from '@community/server/community'
 import { Outlet, createFileRoute, notFound } from '@tanstack/react-router'
 
 import ArticleStoreProvider from '~/stores/article/provider'
@@ -24,9 +24,10 @@ export const Route = createFileRoute('/$community/doc')({
     )
     if (!selected) throw notFound()
 
-    const { docPublicTree } = await context.queryClient.fetchQuery(
-      docTreeClientQuery(community, selected.id),
-    )
+    const docPublicTree = context.requestContext.hasSession
+      ? await loadDocTree({ data: { community, collectionId: selected.id } })
+      : (await context.queryClient.fetchQuery(docTreeClientQuery(community, selected.id)))
+          .docPublicTree
     return { docCollection: { selected, collections }, docPublicTree }
   },
   component: DocLayout,

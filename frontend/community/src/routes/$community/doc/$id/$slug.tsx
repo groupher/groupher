@@ -1,7 +1,7 @@
 import RestrictedResource from '@community/components/RestrictedResource'
 import { communityQueries } from '@community/query/queries'
 import { loadResourceWithStatus } from '@community/query/restrictedResource'
-import { loadDocNode } from '@community/server/community'
+import { loadDoc, loadDocNode } from '@community/server/community'
 import { communityPublicPath } from '@community/server/public-path'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
@@ -17,10 +17,12 @@ export const Route = createFileRoute('/$community/doc/$id/$slug')({
   loader: async ({ context, params, deps }) => {
     const { resource: doc, restricted } = await loadResourceWithStatus(
       () =>
-        context.queryClient.fetchQuery({
-          ...communityQueries.doc(params.community, params.id),
-          staleTime: 0,
-        }),
+        context.requestContext.hasSession
+          ? loadDoc({ data: { community: params.community, innerId: params.id } })
+          : context.queryClient.fetchQuery({
+              ...communityQueries.doc(params.community, params.id),
+              staleTime: 0,
+            }),
       params.community,
       { type: 'DOC', articleInnerId: params.id },
     )

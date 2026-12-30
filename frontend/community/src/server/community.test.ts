@@ -92,6 +92,49 @@ it.each(['', 'revoked'])('拒绝结果不缓存 %s', async (identity) => {
   expect(state.headers.get('cache-control')).toBe('private, no-store')
 })
 
+it('私有社区的集合和节点随当前成员读取，匿名与撤权请求不能复用结果', async () => {
+  const collection = { id: 'docs-id', slug: 'desktop', title: 'Desktop' }
+  const page = {
+    id: 'setup',
+    type: 'PAGE',
+    docId: 'article',
+    href: '/home/doc/23/setup',
+    unlisted: true,
+  }
+  const request = vi.fn(async (_url: string, init: { headers: { cookie?: string } }) => {
+    if (init.headers.cookie !== GROUPHER_AUTH_TOKEN_COOKIE + '=member') {
+      return Response.json({ data: null, errors: [{ extensions: { code: 5504 } }] })
+    }
+    return Response.json({
+      data: {
+        docPublicTree: { tabs: [] },
+        docsCollections: { defaultCollectionId: collection.id, collections: [collection] },
+        docPublicNode: page,
+      },
+    })
+  })
+  vi.stubGlobal('fetch', request)
+  const data = { community: 'home' }
+  const locator = { ...data, collectionId: collection.id, nodeId: page.id }
+  for (const identity of ['member', '', 'revoked']) {
+    state.cookie = identity ? GROUPHER_AUTH_TOKEN_COOKIE + '=' + identity : ''
+    state.headers = new Headers()
+    const result = await loadDocCollections({ data })
+    expect(result?.collections ?? null).toEqual(identity === 'member' ? [collection] : null)
+    expect(state.headers.get('cache-control')).toBe('private, no-store')
+    expect(await loadDocNode({ data: locator })).toEqual(identity === 'member' ? page : null)
+    expect(await loadDocTree({ data: { ...data, collectionId: collection.id } })).toEqual(
+      identity === 'member' ? { tabs: [] } : null,
+    )
+    expect(state.headers.get('cache-control')).toBe('private, no-store')
+  }
+  expect(request.mock.calls.map(([, init]) => init.headers.cookie)).toEqual([
+    ...Array(3).fill(GROUPHER_AUTH_TOKEN_COOKIE + '=member'),
+    ...Array(3).fill(undefined),
+    ...Array(3).fill(GROUPHER_AUTH_TOKEN_COOKIE + '=revoked'),
+  ])
+})
+
 it('读取集合列表后按稳定集合 ID 请求公开树', async () => {
   const collection = { id: 'docs-id', slug: 'desktop', title: 'Desktop' }
   const request = vi.fn(async (_url: string, _init: { body: string }) =>
@@ -144,7 +187,7 @@ it('公开 Docs 直达读取保留标签并禁止复用解绑前的正文', asyn
   expect(state.headers.get('cache-tag')).toContain('community[home]')
 })
 
-it('私有正文使用成员身份，匿名树不可见时保持空导航', async () => {
+it('私有正文使用成员身份，公开查询即使带 Cookie 也只读取匿名投影', async () => {
   state.cookie = GROUPHER_AUTH_TOKEN_COOKIE + '=member'
   const request = vi.fn(async (_url: string, _init: { headers: { cookie?: string } }) =>
     Response.json({ data: { docPublicTree: null }, errors: [{ extensions: { code: 5504 } }] }),
@@ -154,10 +197,17 @@ it('私有正文使用成员身份，匿名树不可见时保持空导航', asyn
   const data = { community: 'home', innerId: '23' }
   expect(await loadDoc({ data })).toEqual({ innerId: '23' })
   expect(
-    await loadDocTree({ data: { community: data.community, collectionId: 'docs-id' } }),
+    await loadDocTree({
+      data: { community: data.community, collectionId: 'docs-id', anonymous: true },
+    }),
   ).toBeNull()
+  request.mockResolvedValueOnce(
+    Response.json({ data: { doc: null }, errors: [{ extensions: { code: 6008 } }] }),
+  )
+  expect(await loadDoc({ data: { ...data, anonymous: true } })).toBeNull()
   expect(request.mock.calls[0][1].headers.cookie).toBe(state.cookie)
   expect(request.mock.calls[1][1].headers.cookie).toBeUndefined()
+  expect(request.mock.calls[2][1].headers.cookie).toBeUndefined()
   expect(state.headers.get('cache-control')).toBe('private, no-store')
 })
 
