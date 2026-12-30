@@ -48,9 +48,7 @@ test(
     await expect(tab('CMS')).toHaveAttribute('aria-current', 'page')
     await expect(page).toHaveURL(cmsUrl)
     await page.getByRole('link', { name: 'Import & Export', exact: true }).first().click()
-    await expect(
-      page.getByText('Other import and export options are currently unavailable.'),
-    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Export docs', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Bulk Import', exact: true })).toHaveAttribute(
       'href',
       /\/doc\/import/,
