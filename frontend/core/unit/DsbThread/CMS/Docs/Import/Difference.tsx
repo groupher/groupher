@@ -10,6 +10,7 @@ import S from './schema'
 import type { TImportOperation, TReview } from './spec'
 
 const dimensions = {
+  articleTitle: 'dsb.doc.bulk_import.job.articleTitle',
   body: 'dsb.doc.bulk_import.job.body',
   navigation: 'dsb.doc.bulk_import.job.navigation',
   assets: 'dsb.doc.bulk_import.job.assets',

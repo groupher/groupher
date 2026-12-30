@@ -40,6 +40,7 @@ defmodule GroupherServerWeb.Schema.CMS.Import.Spec do
   end
 
   object :doc_import_difference do
+    field(:article_title, non_null(:doc_import_comparison))
     field(:body, non_null(:doc_import_comparison))
     field(:navigation, non_null(:doc_import_comparison))
     field(:assets, non_null(:doc_import_comparison))

@@ -431,6 +431,7 @@ export default {
   'dsb.doc.bulk_import.job.unknownAttempt':
     'The result is pending verification. Refresh the job status.',
   'dsb.doc.bulk_import.job.invalidInput': 'Check the source format and target selection.',
+  'dsb.doc.bulk_import.job.articleTitle': 'Article title',
   'dsb.doc.bulk_import.job.body': 'Body',
   'dsb.doc.bulk_import.job.assets': 'Assets',
   'dsb.doc.bulk_import.job.compare': 'Compare three versions',

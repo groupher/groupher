@@ -2420,6 +2420,7 @@ input ImportDecisionInput {
 }
 
 type DocImportDifference {
+  articleTitle: DocImportComparison!
   body: DocImportComparison!
   navigation: DocImportComparison!
   assets: DocImportComparison!

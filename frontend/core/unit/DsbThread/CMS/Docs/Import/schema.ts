@@ -101,6 +101,9 @@ const difference = graphql(`
       nodeKey: $nodeKey
       contentKey: $contentKey
     ) {
+      articleTitle {
+        ...DocImportComparisonFields
+      }
       body {
         ...DocImportComparisonFields
       }

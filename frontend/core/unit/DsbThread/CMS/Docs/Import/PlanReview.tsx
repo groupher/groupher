@@ -98,17 +98,28 @@ export default function PlanReview({
     onChange(rest)
   }
 
+  const navigationKey = (
+    row: Pick<TImportPlan['conflicts'][number], 'targetKey' | 'sourceCollectionKey' | 'nodeKey'>,
+  ) => JSON.stringify([row.targetKey, row.sourceCollectionKey, row.nodeKey])
+  const operations = new Map(plan.operations.map((row) => [navigationKey(row), row]))
   const navigation = new Map<
     string,
     { targetKey: string; sourceCollectionKey: string; nodeKey: string }
   >()
+  for (const row of plan.operations) {
+    if (row.retained?.navigationDecision === 'keepLocal') {
+      const { targetKey, sourceCollectionKey, nodeKey } = row
+      navigation.set(navigationKey(row), { targetKey, sourceCollectionKey, nodeKey })
+    }
+  }
   for (const issue of plan.conflicts) {
     const { targetKey, sourceCollectionKey, nodeKey } = issue
+    const operation = operations.get(navigationKey(issue))
     if (
       !targetKey ||
       !sourceCollectionKey ||
       !nodeKey ||
-      issue.contentKey ||
+      (issue.contentKey && operation?.navigationDecision !== 'conflict') ||
       issue.resolution ||
       !['divergentChanges', 'retainedChanged'].includes(issue.code)
     )
@@ -135,6 +146,12 @@ export default function PlanReview({
     if (issue.code === 'sharedIdentity' && issue.contentKey && shared.has(issue.contentKey))
       continue
     if (!issue.targetKey || !issue.contentKey || issue.resolution === 'fixSource') continue
+    if (
+      navigation.has(navigationKey(issue)) &&
+      ['divergentChanges', 'retainedChanged'].includes(issue.code) &&
+      operations.get(navigationKey(issue))?.contentDecision !== 'conflict'
+    )
+      continue
     const key = JSON.stringify([issue.targetKey, issue.contentKey])
     const group = choices.get(key) ?? []
     group.push(issue)
@@ -260,28 +277,31 @@ export default function PlanReview({
                 .join(' → ')}
             </span>
           )}
-          {row.retained && !row.decision && row.contentKey && !row.mappingConfirmation && (
-            <label className='max-w-full min-w-0 break-all'>
-              {t('dsb.doc.bulk_import.job.retained')} {row.contentKey}
-              <select
-                className={s.input}
-                disabled={busy}
-                value={
-                  decisions.find(
-                    (item) =>
-                      item.targetKey === row.targetKey && item.contentKey === row.contentKey,
-                  )?.action ?? ''
-                }
-                onChange={(event) =>
-                  choose(row.targetKey, row.contentKey!, event.currentTarget.value)
-                }
-              >
-                <option value=''>{t(labels.keepLocal)}</option>
-                <option value='useSource'>{t(labels.useSource)}</option>
-                <option value='skip'>{t(labels.skip)}</option>
-              </select>
-            </label>
-          )}
+          {row.retained?.contentDecision === 'keepLocal' &&
+            !row.decision &&
+            row.contentKey &&
+            !row.mappingConfirmation && (
+              <label className='max-w-full min-w-0 break-all'>
+                {t('dsb.doc.bulk_import.job.retained')} {row.contentKey}
+                <select
+                  className={s.input}
+                  disabled={busy}
+                  value={
+                    decisions.find(
+                      (item) =>
+                        item.targetKey === row.targetKey && item.contentKey === row.contentKey,
+                    )?.action ?? ''
+                  }
+                  onChange={(event) =>
+                    choose(row.targetKey, row.contentKey!, event.currentTarget.value)
+                  }
+                >
+                  <option value=''>{t(labels.keepLocal)}</option>
+                  <option value='useSource'>{t(labels.useSource)}</option>
+                  <option value='skip'>{t(labels.skip)}</option>
+                </select>
+              </label>
+            )}
           {review && row.comparison && <Difference review={review} row={row} />}
           {row.comparison && <Comparison comparison={row.comparison} />}
           <span>{row.operation}</span>
@@ -402,11 +422,14 @@ export default function PlanReview({
           row.sourceCollectionKey === identity.sourceCollectionKey &&
           row.nodeKey === identity.nodeKey
         const current = decisions.find(matches)
+        const retained = operations.get(key)?.retained?.navigationDecision === 'keepLocal'
         return (
           <div className={s.item} key={key}>
             <span>{titles.get(identity.targetKey) ?? identity.targetKey}</span>
             <label className='max-w-full min-w-0 break-all'>
-              {identity.sourceCollectionKey} / {identity.nodeKey}
+              {retained && <span>{t('dsb.doc.bulk_import.job.retained')} </span>}
+              {t('dsb.doc.bulk_import.job.navigation')} {identity.sourceCollectionKey} /{' '}
+              {identity.nodeKey}
               <select
                 disabled={busy}
                 className={s.input}
@@ -421,7 +444,9 @@ export default function PlanReview({
                   )
                 }}
               >
-                <option value=''>{t('dsb.doc.bulk_import.job.undecided')}</option>
+                <option value=''>
+                  {retained ? t(labels.keepLocal) : t('dsb.doc.bulk_import.job.undecided')}
+                </option>
                 <option value='keepLocal'>{t(labels.keepLocal)}</option>
                 <option value='useSource'>{t(labels.useSource)}</option>
               </select>
@@ -491,6 +516,9 @@ export default function PlanReview({
               </button>
             )}
             <label className='max-w-full min-w-0 break-all'>
+              {group.some((issue) => navigation.has(navigationKey(issue))) && (
+                <span>{t('dsb.doc.bulk_import.job.body')} </span>
+              )}
               {contentKey}
               <select
                 disabled={busy}

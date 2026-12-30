@@ -400,6 +400,7 @@ export default {
   'dsb.doc.bulk_import.job.forbidden': '请核对社区及目标集合的导入权限。',
   'dsb.doc.bulk_import.job.unknownAttempt': '执行结果待核对，请刷新任务状态。',
   'dsb.doc.bulk_import.job.invalidInput': '请核对来源格式和目标选择。',
+  'dsb.doc.bulk_import.job.articleTitle': '文章标题',
   'dsb.doc.bulk_import.job.body': '正文',
   'dsb.doc.bulk_import.job.assets': '附件',
   'dsb.doc.bulk_import.job.compare': '三方版本对照',

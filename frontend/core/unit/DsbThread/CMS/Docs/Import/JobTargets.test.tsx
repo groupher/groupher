@@ -661,14 +661,20 @@ it('resolves navigation conflicts separately for matching node keys in merged so
     />,
   )
   expect(screen.queryByText('dsb.doc.bulk_import.job.fixSource')).toBeNull()
-  fireEvent.change(screen.getByLabelText('a / start'), { target: { value: 'keepLocal' } })
-  fireEvent.change(screen.getByLabelText('b / start'), { target: { value: 'useSource' } })
+  fireEvent.change(screen.getByLabelText('dsb.doc.bulk_import.job.navigation a / start'), {
+    target: { value: 'keepLocal' },
+  })
+  fireEvent.change(screen.getByLabelText('dsb.doc.bulk_import.job.navigation b / start'), {
+    target: { value: 'useSource' },
+  })
   fireEvent.click(save())
   expect(onSave).toHaveBeenCalledWith(targets, [
     { ...tab, action: 'keepLocal' },
     { ...group, action: 'useSource' },
   ])
-  fireEvent.change(screen.getByLabelText('a / start'), { target: { value: '' } })
+  fireEvent.change(screen.getByLabelText('dsb.doc.bulk_import.job.navigation a / start'), {
+    target: { value: '' },
+  })
   fireEvent.click(save())
   expect(onSave).toHaveBeenLastCalledWith(targets, [{ ...group, action: 'useSource' }])
 })
@@ -693,9 +699,110 @@ it('allows a saved navigation decision to be withdrawn after recomputation', () 
       }}
     />,
   )
-  const choice = screen.getByLabelText('a / group')
+  const choice = screen.getByLabelText('dsb.doc.bulk_import.job.navigation a / group')
   expect(choice).toHaveValue('keepLocal')
   fireEvent.change(choice, { target: { value: '' } })
   fireEvent.click(screen.getByRole('button', { name: 'dsb.doc.bulk_import.job.recompute' }))
   expect(onSave).toHaveBeenCalledWith(targets, [])
+})
+
+it.each([
+  ['keepLocal', 'useSource'],
+  ['useSource', 'keepLocal'],
+] as const)('keeps Page body %s independent from navigation %s', (body, navigation) => {
+  const targets = [
+    { targetKey: 'guide', existingCollectionId: 'existing', sourceCollectionKeys: ['a'] },
+  ]
+  const id = { targetKey: 'guide', sourceCollectionKey: 'a', nodeKey: 'intro' }
+  const row = {
+    ...id,
+    contentKey: 'body',
+    nodeType: 'page',
+    contentDecision: 'conflict',
+    navigationDecision: 'conflict',
+    operation: 'conflict',
+    decision: null,
+  }
+  const onSave = vi.fn()
+  render(
+    <JobTargets
+      {...props}
+      targets={targets}
+      onSave={onSave}
+      plan={{
+        units: [],
+        operations: [row],
+        decisions: [],
+        conflicts: [{ ...row, code: 'divergentChanges' }],
+      }}
+    />,
+  )
+  const bodyChoice = screen.getByLabelText('dsb.doc.bulk_import.job.body body')
+  const navChoice = screen.getByLabelText('dsb.doc.bulk_import.job.navigation a / intro')
+  fireEvent.change(bodyChoice, { target: { value: body } })
+  fireEvent.change(navChoice, { target: { value: navigation } })
+  fireEvent.click(save())
+  const content = { targetKey: 'guide', contentKey: 'body', action: body }
+  expect(onSave).toHaveBeenCalledWith(targets, [content, { ...id, action: navigation }])
+  fireEvent.change(navChoice, { target: { value: '' } })
+  fireEvent.click(save())
+  expect(onSave).toHaveBeenLastCalledWith(targets, [content])
+})
+
+it('offers only the affected Page dimension and keeps retained navigation independently editable', () => {
+  const targets = [
+    { targetKey: 'guide', existingCollectionId: 'existing', sourceCollectionKeys: ['a'] },
+  ]
+  const id = { targetKey: 'guide', sourceCollectionKey: 'a', nodeKey: 'intro' }
+  const row = {
+    ...id,
+    contentKey: 'body',
+    nodeType: 'page',
+    contentDecision: 'skip',
+    navigationDecision: 'conflict',
+    operation: 'conflict',
+    decision: null,
+  }
+  const onSave = vi.fn()
+  const view = render(
+    <JobTargets
+      {...props}
+      targets={targets}
+      onSave={onSave}
+      plan={{
+        units: [],
+        operations: [row],
+        decisions: [],
+        conflicts: [{ ...row, code: 'retainedChanged' }],
+      }}
+    />,
+  )
+  expect(screen.queryByLabelText('body')).toBeNull()
+  expect(screen.getByLabelText('dsb.doc.bulk_import.job.navigation a / intro')).toBeInTheDocument()
+  view.unmount()
+  render(
+    <JobTargets
+      {...props}
+      targets={targets}
+      onSave={onSave}
+      plan={{
+        units: [],
+        operations: [
+          {
+            ...row,
+            operation: 'keepLocal',
+            navigationDecision: 'keepLocal',
+            retained: { contentDecision: null, navigationDecision: 'keepLocal' },
+          },
+        ],
+        decisions: [],
+        conflicts: [],
+      }}
+    />,
+  )
+  fireEvent.change(screen.getByLabelText(/retained.*navigation a \/ intro/), {
+    target: { value: 'useSource' },
+  })
+  fireEvent.click(save())
+  expect(onSave).toHaveBeenCalledWith(targets, [{ ...id, action: 'useSource' }])
 })

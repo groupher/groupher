@@ -17,6 +17,7 @@ defmodule GroupherServer.TestWeb.Query.CMS.ImportTest do
       community: $community, jobId: $jobId, planRevision: $planRevision, targetKey: $targetKey,
       sourceCollectionKey: $sourceCollectionKey, nodeKey: $nodeKey, contentKey: $contentKey
     ) {
+      articleTitle { base { status value } source { status value } local { status value } }
       body { base { status value } source { status truncated value } local { status value } }
       navigation { source { status value } }
       assets { source { status value } }
@@ -646,6 +647,12 @@ defmodule GroupherServer.TestWeb.Query.CMS.ImportTest do
                "source" => %{"status" => "available", "truncated" => true, "value" => "正文片段"},
                "local" => %{"status" => "absent", "value" => nil}
              } = detail["body"]
+
+      assert detail["articleTitle"] == %{
+               "base" => %{"status" => "absent", "value" => nil},
+               "source" => %{"status" => "available", "value" => "Intro"},
+               "local" => %{"status" => "absent", "value" => nil}
+             }
 
       assert %{"status" => "available", "value" => %{"nodeKey" => "intro"}} =
                detail["navigation"]["source"]

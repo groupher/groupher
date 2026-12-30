@@ -44,6 +44,11 @@ function mount(expiresAt = review.expiresAt) {
 it('loads one operation on demand and marks truncation and unavailable history', async () => {
   request.mockResolvedValueOnce({
     docImportDifference: {
+      articleTitle: {
+        base: { ...side, status: 'available', value: 'A' },
+        source: { ...side, status: 'available', value: 'B' },
+        local: { ...side, status: 'available', value: 'C' },
+      },
       body: { ...part, source: { status: 'available', truncated: true, value: '<b>text</b>' } },
       navigation: { ...part, base: { ...side, status: 'unavailable' } },
       assets: { ...part, base: { ...side, status: 'expired' } },
@@ -51,6 +56,16 @@ it('loads one operation on demand and marks truncation and unavailable history',
   })
   const summary = mount()
   expect(await screen.findByText('<b>text</b>')).toBeInTheDocument()
+  const title = screen.getByText('dsb.doc.bulk_import.job.articleTitle').closest('section')
+  expect(title?.querySelectorAll('pre')).toHaveLength(3)
+  expect(Array.from(title!.querySelectorAll('pre'), (node) => node.textContent)).toEqual([
+    'A',
+    'B',
+    'C',
+  ])
+  expect(
+    screen.getByText('dsb.doc.bulk_import.job.navigation').closest('section'),
+  ).not.toContainElement(screen.getByText('A'))
   expect(screen.getByText('dsb.doc.bulk_import.job.truncated')).toBeInTheDocument()
   expect(screen.getByText('dsb.doc.bulk_import.job.unavailable')).toBeInTheDocument()
   expect(screen.getByText('dsb.doc.bulk_import.job.expired')).toBeInTheDocument()
