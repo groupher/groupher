@@ -2600,6 +2600,9 @@
           "community": {
             "type": "string"
           },
+          "collectionId": {
+            "type": "string"
+          },
           "view": {
             "type": "string",
             "enum": ["PUBLIC"]
@@ -2611,7 +2614,7 @@
             "maxLength": 8192
           }
         },
-        "required": ["community"],
+        "required": ["community", "collectionId"],
         "additionalProperties": false
       },
       "returnType": "DocCover",
@@ -2772,8 +2775,53 @@
           "community": {
             "type": "string"
           },
+          "collectionId": {
+            "type": "string"
+          },
           "selection": {
             "description": "GraphQL fields, or a selection set followed by named fragments. Fields: tabs. Default: tabs { id title parentNodeId }",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["community", "collectionId"],
+        "additionalProperties": false
+      },
+      "returnType": "DocPublicTree",
+      "defaultSelection": "tabs { id title parentNodeId }",
+      "scope": "public",
+      "effect": "read",
+      "requiredActions": ["doc.read"],
+      "channels": [
+        {
+          "name": "manual_stdio",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": []
+        },
+        {
+          "name": "hosted_oauth",
+          "clientFlags": [],
+          "originFlags": [],
+          "oauthScopes": ["mcp:read"]
+        }
+      ],
+      "optionalFeedback": false
+    },
+    {
+      "name": "docs_collections",
+      "title": "docsCollections",
+      "description": "社区公开文档集合及默认入口",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "community": {
+            "type": "string"
+          },
+          "selection": {
+            "description": "GraphQL fields, or a selection set followed by named fragments. Fields: defaultCollectionId, collections. Default: defaultCollectionId collections { id title slug }",
             "type": "string",
             "minLength": 1,
             "maxLength": 8192
@@ -2782,8 +2830,8 @@
         "required": ["community"],
         "additionalProperties": false
       },
-      "returnType": "DocPublicTree",
-      "defaultSelection": "tabs { id title parentNodeId }",
+      "returnType": "DocsCollections!",
+      "defaultSelection": "defaultCollectionId collections { id title slug }",
       "scope": "public",
       "effect": "read",
       "requiredActions": ["doc.read"],

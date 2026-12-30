@@ -214,34 +214,52 @@ type RootQueryType {
   articlePermissions(articleId: ID!): ArticlePermissions!
 
   "Paged ordinary Article Trash for one Community Binding"
-  communityArticleTrashItems(communityRef: String!, thread: CommunityArticleTrashThread!, pagi: PagiInput): CommunityArticleTrashPage!
+  communityArticleTrashItems(
+    "文档回收站必须指定集合。"
+    collectionId: ID
+
+    communityRef: String!
+
+    thread: CommunityArticleTrashThread!
+
+    pagi: PagiInput
+  ): CommunityArticleTrashPage!
 
   "One ordinary Article Trash record for a Community Binding"
-  communityArticleTrash(communityRef: String!, thread: CommunityArticleTrashThread!, id: ID!): CommunityArticleTrashItem
+  communityArticleTrash(
+    "文档回收站必须指定集合。"
+    collectionId: ID
+
+    communityRef: String!
+
+    thread: CommunityArticleTrashThread!
+
+    id: ID!
+  ): CommunityArticleTrashItem
 
   "Read the approval policy for the community Docs queue."
-  docsQueuePolicy(community: String!): Json
+  docsQueuePolicy(community: String!, collectionId: ID!): Json
 
   "Preview the changes in the current Docs release queue."
-  docsQueuePreview(community: String!, articleId: ID, versions: Json): Json
+  docsQueuePreview(community: String!, collectionId: ID!, articleId: ID, versions: Json): Json
 
   "Compare Docs changes against the selected publication or approval baseline."
-  docsApprovalDiff(community: String!, articleId: ID, versions: Json, baseline: DocsDiffBaseline): Json
+  docsApprovalDiff(community: String!, collectionId: ID!, articleId: ID, versions: Json, baseline: DocsDiffBaseline): Json
 
   "List previous Docs releases for the community."
-  docsReleaseHistory(community: String!, beforeId: Int, limit: Int): Json
+  docsReleaseHistory(community: String!, collectionId: ID!, beforeId: Int, limit: Int): Json
 
   "Read one Docs release by its release ID."
-  docsReleaseDetail(community: String!, releaseId: Int!, articleId: ID): Json
+  docsReleaseDetail(community: String!, collectionId: ID!, releaseId: Int!, articleId: ID): Json
 
   "List saved snapshots for the specified Doc."
-  docsSnapshotHistory(community: String!, articleId: ID!, snapshotId: ID, cursor: Json): Json
+  docsSnapshotHistory(community: String!, collectionId: ID!, articleId: ID!, snapshotId: ID, cursor: Json): Json
 
   "List publication notices for the community."
-  docsPublicationNotices(community: String!): Json
+  docsPublicationNotices(community: String!, collectionId: ID!): Json
 
   "Read the current post-publication conflict for an editable Doc"
-  docsPostPublishConflict(community: String!, articleId: ID!): DocsPostPublishConflict
+  docsPostPublishConflict(community: String!, collectionId: ID!, articleId: ID!): DocsPostPublishConflict
 
   "Editable WorkingCopies for one Article"
   articleWorkingCopies(articleId: ID!, community: String!): [ArticleWorkingCopy!]!
@@ -355,28 +373,39 @@ type RootQueryType {
   thirdPartyAnalyticsProviders: [DsbThirdPartyAnalyticsProvider!]!
 
   "Read a Doc's editable copy and current public snapshot."
-  docsEditor(community: String!, articleId: ID!): DocsEditor
+  docsEditor(community: String!, collectionId: ID!, articleId: ID!): DocsEditor
 
   "Read the editable Docs navigation tree and its revisions."
-  docsWorkspaceTree(community: String!): DocsWorkspaceTree
+  docsWorkspaceTree(community: String!, collectionId: ID!): DocsWorkspaceTree
+
+  "社区公开文档集合及默认入口"
+  docsCollections(community: String!): DocsCollections!
 
   "public community docs side tree"
-  docPublicTree(community: String!): DocPublicTree
+  docPublicTree(community: String!, collectionId: ID!): DocPublicTree
+
+  "按集合和节点定位已授权的公开 Page，包含未列出页。"
+  docPublicNode(community: String!, collectionId: ID!, nodeId: ID!): DocPublicNode
+
+  "预览队列发布范围，传入文章列表时仅展示已有镜像。"
+  docsImpact(community: String!, collectionId: ID!, articleIds: [ID!]): DocsImpact
 
   "Current authorized Docs publication queue"
-  docsPublishQueue(community: String!): DocsPublishQueue
+  docsPublishQueue(community: String!, collectionId: ID!): DocsPublishQueue
 
   "One Article's existing Queue member editor source"
-  docsQueueMember(community: String!, articleId: ID!): DocsQueueMemberEditor
+  docsQueueMember(community: String!, collectionId: ID!, articleId: ID!): DocsQueueMemberEditor
 
   "Check whether removing Docs from the Queue discards unique edits"
-  docsDequeuePreview(community: String!, queueRevision: Int!, articleIds: [ID!]!): DocsDequeuePreview
+  docsDequeuePreview(community: String!, collectionId: ID!, queueRevision: Int!, articleIds: [ID!]!): DocsDequeuePreview
 
   "Preview a workspace deletion and any Queue-only edits it would discard"
-  docsWorkspaceDeletePreview(community: String!, treeRevision: Int!, queueRevision: Int!, nodeId: ID!): DocsWorkspaceDeletePreview
+  docsWorkspaceDeletePreview(
+    community: String!, collectionId: ID!, treeRevision: Int!, queueRevision: Int!, nodeId: ID!
+  ): DocsWorkspaceDeletePreview
 
   "public community docs cover"
-  docCover(community: String!, view: DocCoverView = PUBLIC): DocCover
+  docCover(community: String!, collectionId: ID!, view: DocCoverView = PUBLIC): DocCover
 
   "Look up a community by slug."
   community(slug: String!, incViews: Boolean = true): Community
@@ -627,14 +656,13 @@ type RootQueryType {
   "Loads a community site manifest for the Press service."
   pressSiteManifest(community: String!): PressSiteManifest
 
-  "checks whether the current user can import Docs into this Community"
-  canImportDocs(community: String!): Boolean!
+  docImportDifference(
+    community: String!, jobId: ID!, planRevision: Int!, targetKey: String!, sourceCollectionKey: String!, nodeKey: String!, contentKey: String
+  ): DocImportDifference!
 
-  "plan a bounded SourceTree against the current Docs target without creating a Job"
-  previewDocImportTarget(community: String!, sourceInfo: ImportSourcePreviewInput!, tree: Json!): ImportTargetPreview!
+  docImportSources(community: String!): [DocImportSource!]!
 
-  "read one community-scoped Import Job and its safe Doc preview"
-  importJob(community: String!, jobRef: ID!): ImportJob
+  importJob(community: String!, jobId: ID!): ImportJob!
 
   "Lists reports submitted by the current user."
   myReports(filter: AlertReportFilter, pagi: PagiInput): AlertReportPage!
@@ -2129,25 +2157,31 @@ type RootMutationType {
   "Updates a community's Press configuration."
   updatePressConfig(input: UpdatePressConfigInput!, commandId: ID!): PressConfigPayload
 
+  "创建社区文档集合"
+  createDocsCollection(community: String!, slug: String!, title: String!, commandId: ID!): DocsCollection
+
+  "设置社区默认文档集合"
+  setDefaultDocsCollection(community: String!, collectionId: ID!, commandId: ID!): DocsCollection
+
   "Restore a saved Doc snapshot into an editable working copy."
   restoreDocsSnapshot(
-    community: String!, articleId: ID!, snapshotId: ID!, workingCopyId: ID, revision: Int, commandId: ID!
+    community: String!, collectionId: ID!, articleId: ID!, snapshotId: ID!, workingCopyId: ID, revision: Int, commandId: ID!
   ): DocsBeginEditResult
 
   "Change approval requirements for the Docs publish queue."
   configureDocsQueue(
-    community: String!, approvalPolicyRevision: Int!, approvalRequired: Boolean!, allowSelfApproval: Boolean!, commandId: ID!
+    community: String!, collectionId: ID!, approvalPolicyRevision: Int!, approvalRequired: Boolean!, allowSelfApproval: Boolean!, commandId: ID!
   ): Json
 
   "Begin editing a public Doc by explicitly creating its default copy when needed"
-  beginDocsEdit(commandId: ID!, community: String!, articleId: ID!, publicSnapshotId: ID!): DocsBeginEditResult
+  beginDocsEdit(commandId: ID!, community: String!, collectionId: ID!, articleId: ID!, publicSnapshotId: ID!): DocsBeginEditResult
 
   "Approve the current complete Docs queue"
-  approveDocsQueue(commandId: ID!, community: String!, queueRevision: Int!): DocsQueueApprovalResult
+  approveDocsQueue(commandId: ID!, community: String!, collectionId: ID!, queueRevision: Int!): DocsQueueApprovalResult
 
   "Resolve a Doc's post-publication conflict into its default working copy"
   resolveDocsPostPublish(
-    commandId: ID!, community: String!, articleId: ID!, workingCopyId: ID!, defaultRevision: Int!, publicSnapshotId: ID!, choices: [DocsMergeChoiceInput!]! = []
+    commandId: ID!, community: String!, collectionId: ID!, articleId: ID!, workingCopyId: ID!, defaultRevision: Int!, publicSnapshotId: ID!, choices: [DocsMergeChoiceInput!]! = []
   ): DocsPostPublishResolution
 
   "Save the queued working copy of a Doc"
@@ -2155,6 +2189,8 @@ type RootMutationType {
     commandId: ID!
 
     community: String!
+
+    collectionId: ID!
 
     articleId: ID!
 
@@ -2211,91 +2247,111 @@ type RootMutationType {
 
   "Merge the current default Doc copy into its queued copy"
   mergeDocsQueueCopy(
-    commandId: ID!, community: String!, queueRevision: Int!, articleId: ID!, defaultRevision: Int!, workingCopyRevision: Int!, choices: [DocsMergeChoiceInput!]! = []
+    commandId: ID!, community: String!, collectionId: ID!, queueRevision: Int!, articleId: ID!, defaultRevision: Int!, workingCopyRevision: Int!, choices: [DocsMergeChoiceInput!]! = []
   ): DocsQueueMergeResult
 
   "Permanently remove an unreferenced Docs Trash action"
-  purgeDocsWorkspaceTrash(commandId: ID!, community: String!, queueRevision: Int!, trashActionId: ID!): DoneState
+  purgeDocsWorkspaceTrash(
+    commandId: ID!, community: String!, collectionId: ID!, queueRevision: Int!, trashActionId: ID!
+  ): DoneState
 
   "Restore a Docs workspace Trash action"
   restoreDocsWorkspaceNode(
-    commandId: ID!, community: String!, treeRevision: Int!, queueRevision: Int!, trashActionId: ID!, recordRevision: String!, targetParentNodeId: ID, targetIndex: Int
+    commandId: ID!, community: String!, collectionId: ID!, treeRevision: Int!, queueRevision: Int!, trashActionId: ID!, recordRevision: String!, targetParentNodeId: ID, targetIndex: Int
   ): DocsWorkspaceRestoreResult
 
   "Move a Docs workspace subtree to Trash and queue its public deletion"
   deleteDocsWorkspaceNode(
-    commandId: ID!, community: String!, treeRevision: Int!, queueRevision: Int!, nodeId: ID!, confirmation: DocsDiscardConfirmationInput
+    commandId: ID!, community: String!, collectionId: ID!, treeRevision: Int!, queueRevision: Int!, nodeId: ID!, confirmation: DocsDiscardConfirmationInput
   ): DocsWorkspaceDeleteResult
 
   "Remove Docs from the publication queue"
   dequeueDocs(
-    commandId: ID!, community: String!, queueRevision: Int!, articleIds: [ID!]!, confirmation: DocsDiscardConfirmationInput
+    commandId: ID!, community: String!, collectionId: ID!, queueRevision: Int!, articleIds: [ID!]!, confirmation: DocsDiscardConfirmationInput
   ): DocsQueueEnqueueResult
 
   "Move a Docs workspace directory node"
   moveDocsWorkspaceNode(
-    commandId: ID!, community: String!, treeRevision: Int!, nodeId: ID!, parentNodeId: ID, position: Int!
+    commandId: ID!, community: String!, collectionId: ID!, treeRevision: Int!, nodeId: ID!, parentNodeId: ID, position: Int!
   ): DocsWorkspaceUpdateResult
 
   "Update a Docs workspace directory node"
   updateDocsWorkspaceNode(
-    commandId: ID!, community: String!, treeRevision: Int!, nodeId: ID!, patch: DocsWorkspaceNodePatchInput!
+    commandId: ID!, community: String!, collectionId: ID!, treeRevision: Int!, nodeId: ID!, patch: DocsWorkspaceNodePatchInput!
   ): DocsWorkspaceUpdateResult
 
   "Duplicate a page or link into a new Docs workspace identity"
-  duplicateDocsWorkspaceNode(commandId: ID!, community: String!, treeRevision: Int!, nodeId: ID!): DocsWorkspaceNodeResult
+  duplicateDocsWorkspaceNode(commandId: ID!, community: String!, collectionId: ID!, treeRevision: Int!, nodeId: ID!): DocsWorkspaceNodeResult
+
+  "将已有文档镜像到目标集合的工作目录。"
+  mirrorDocsPage(
+    commandId: ID!, community: String!, collectionId: ID!, treeRevision: Int!, articleId: ID!, sourceCommunity: String!, sourceCollectionId: ID!, parentNodeId: ID!
+  ): DocsWorkspaceNodeResult
+
+  "显式解除已撤下的社区绑定，保留其他社区的公开位置和共享正文。"
+  unbindDocsPage(
+    commandId: ID!, community: String!, collectionId: ID!, articleId: ID!, bindingInstanceId: ID!, sourceCommunity: String!, sourceCollectionId: ID!
+  ): DoneState
 
   "Create a Docs workspace directory node"
   createDocsWorkspaceNode(
-    commandId: ID!, community: String!, treeRevision: Int!, parentNodeId: ID, input: DocsWorkspaceNodeInput!
+    commandId: ID!, community: String!, collectionId: ID!, treeRevision: Int!, parentNodeId: ID, input: DocsWorkspaceNodeInput!
   ): DocsWorkspaceNodeResult
 
   "Enqueue Doc working copies and their required navigation nodes"
-  enqueueDocs(commandId: ID!, community: String!, queueRevision: Int!, entries: [DocsQueueEntryInput!]!): DocsQueueEnqueueResult
+  enqueueDocs(
+    commandId: ID!, community: String!, collectionId: ID!, queueRevision: Int!, entries: [DocsQueueEntryInput!]!
+  ): DocsQueueEnqueueResult
+
+  "按工作区和队列版本将显式选择的 Pin 或 Link 加入发布队列。"
+  enqueueDocsNavigation(
+    commandId: ID!, community: String!, collectionId: ID!, treeRevision: Int!, queueRevision: Int!, nodeIds: [ID!]!
+  ): DocsQueueEnqueueResult
 
   "Publish the complete Docs queue at its expected revision"
-  releaseDocsQueue(commandId: ID!, community: String!, queueRevision: Int!): DocsQueueReleaseResult
+  releaseDocsQueue(impactToken: String, commandId: ID!, community: String!, collectionId: ID!, queueRevision: Int!): DocsQueueReleaseResult
 
   "add a published Group as a Cover Card"
-  addDocCoverCard(commandId: ID!, community: String!, groupNodeId: ID!): DocCoverCard
+  addDocCoverCard(commandId: ID!, community: String!, collectionId: ID!, groupNodeId: ID!): DocCoverCard
 
   "remove a docs Cover Card"
-  removeDocCoverCard(commandId: ID!, community: String!, groupNodeId: ID!): DocCoverCard
+  removeDocCoverCard(commandId: ID!, community: String!, collectionId: ID!, groupNodeId: ID!): DocCoverCard
 
   "reorder docs Cover Cards"
-  reorderDocCoverCards(commandId: ID!, community: String!, ids: [ID!]!): DoneState
+  reorderDocCoverCards(commandId: ID!, community: String!, collectionId: ID!, ids: [ID!]!): DoneState
 
   "update docs Cover Card appearance"
-  updateDocCoverCardAppearance(commandId: ID!, community: String!, id: ID!, appearance: Json!): DocCoverCard
+  updateDocCoverCardAppearance(commandId: ID!, community: String!, collectionId: ID!, id: ID!, appearance: Json!): DocCoverCard
 
   "pin a published docs page to cover"
-  pinDocToCover(commandId: ID!, community: String!, nodeId: ID!): DocCoverPinnedDoc!
+  pinDocToCover(commandId: ID!, community: String!, collectionId: ID!, nodeId: ID!): DocCoverPinnedDoc!
 
   "remove a published docs page from cover pins"
-  unpinDocFromCover(commandId: ID!, community: String!, nodeId: ID!): DocCoverPinnedDoc!
+  unpinDocFromCover(commandId: ID!, community: String!, collectionId: ID!, nodeId: ID!): DocCoverPinnedDoc!
 
   "reorder the complete docs cover pin collection"
-  reorderDocCoverPinnedDocs(commandId: ID!, community: String!, nodeIds: [ID!]!): DoneState!
+  reorderDocCoverPinnedDocs(commandId: ID!, community: String!, collectionId: ID!, nodeIds: [ID!]!): DoneState!
 
   "update a pinned docs cover card appearance"
-  updatePinnedDocAppearance(commandId: ID!, community: String!, nodeId: ID!, appearance: Json!): DocCoverPinnedDoc!
+  updatePinnedDocAppearance(commandId: ID!, community: String!, collectionId: ID!, nodeId: ID!, appearance: Json!): DocCoverPinnedDoc!
 
-  "create the persistent import Job after a temporary Preview is confirmed"
-  startDocImport(
-    community: String!, previewRef: ID!, sourceInfo: ImportSourcePreviewInput!, datasetRef: ID!, targetTree: Json!, documents: [ImportSourceDocumentInput!]!, targetRevision: String!, badSmells: Json!
+  checkDocImportSource(community: String!, connectionId: ID!, version: String!, commandId: ID!): ImportJob!
+
+  disconnectDocImportSource(community: String!, connectionId: ID!, version: String!, commandId: ID!): DocImportSource!
+
+  startDocImport(community: String!, commandId: ID!, source: ImportSourceInput!): ImportJob!
+
+  cancelDocImport(community: String!, jobId: ID!): ImportJob!
+
+  retryDocImport(community: String!, jobId: ID!, commandId: ID!): ImportJob!
+
+  confirmDocImport(
+    community: String!, jobId: ID!, planRevision: Int!, commandId: ID!, decisions: [ImportDecisionInput!]!
   ): ImportJob!
 
-  "persist trusted Node-generated BodyBags in bounded batches"
-  stageDocImportBodies(community: String!, jobRef: ID!, items: [ImportBodyInput!]!): ImportBodyStageResult!
-
-  "atomically apply all staged BodyBags to the Docs draft"
-  applyDocImport(community: String!, jobRef: ID!): ImportApplyResult!
-
-  "mark an exhausted import workflow as failed"
-  failDocImport(community: String!, jobRef: ID!, code: String!, message: String!): ImportJob!
-
-  "cancel an unfinished import Job and discard its staged BodyBags"
-  cancelDocImport(community: String!, jobRef: ID!): ImportJob!
+  selectDocImportTargets(
+    community: String!, jobId: ID!, planRevision: Int!, targets: [ImportTargetInput!]!, decisions: [ImportDecisionInput!]!
+  ): ImportJob!
 
   "Requests another review of an article in the given scope."
   recheckArticleV2(target: ArtimentReviewTargetInput!, scope: ReviewBotScopeInput!, commandId: ID!): ReviewCommandResult!
@@ -2333,283 +2389,86 @@ input AnnotationNoteEditInput {
   note: String!
 }
 
-enum ImportJobStatus {
-  STAGING
-
-  "Staging is complete and the job can be applied."
-  READY
-
-  "Applying staged content to the destination."
-  APPLYING
-
-  "The import finished successfully."
-  COMPLETED
-
-  "The job stopped with an error."
-  FAILED
-
-  "The unfinished import was cancelled."
-  CANCELLED
-}
-
-enum ImportProcessState {
-  QUEUED
-
-  "Work is in progress."
-  RUNNING
-
-  "Processing finished successfully."
-  COMPLETED
-
-  "Processing stopped with an error."
-  FAILED
-}
-
-enum ImportProcessStage {
-  ANALYZING
-
-  "Constructing the import preview."
-  BUILDING_PREVIEW
-
-  "Preparing content for the destination."
-  PREPARING
-
-  "Writing staged content to the destination."
-  APPLYING
-}
-
-enum ImportProcessUnit {
-  DOCUMENT
-
-  "Count releases."
-  RELEASE
-
-  "Count discussions."
-  DISCUSSION
-
-  "Count posts."
-  POST
-
-  "Count comments."
-  COMMENT
-}
-
-enum ImportProcessItemState {
-  COMPLETED
-
-  "Processing the item failed."
-  FAILED
-
-  "The item was intentionally omitted."
-  SKIPPED
-}
-
-type ImportProcessProgress {
-  completed: Int!
-
-  "Expected number of units, when known."
-  total: Int
-
-  unit: ImportProcessUnit!
-}
-
-type ImportProcessItem {
-  ref: String!
-
-  "Human-readable name shown in progress reports."
-  label: String!
-
-  state: ImportProcessItemState!
-}
-
-type ImportProcess {
-  state: ImportProcessState!
-  stage: ImportProcessStage!
-  progress: ImportProcessProgress
-  recentBatch: [ImportProcessItem!]!
-  updatedAt: DateTime!
-}
-
-type ImportSourceInfo {
-  repo: String!
-
-  "URL of the source repository."
-  repoUrl: String!
-
-  "Source branch being imported."
-  branch: String!
-
-  "Commit identifying the source revision."
-  commit: String
-
-  "Documentation framework detected in the source."
-  framework: String
-
-  "Repository directory containing the content."
+input ImportSourceInput {
+  platform: String!
+  repo: String
+  branch: String
   contentRoot: String
-
-  "Repository paths to the framework configuration files."
-  configPaths: [String!]!
+  sourceKey: String
+  artifactRef: String
 }
 
-type ImportCounts {
-  tabs: Int!
-
-  "Number of navigation groups."
-  groups: Int!
-
-  "Number of document pages."
-  pages: Int!
-
-  "Number of navigation links."
-  links: Int!
-
-  "Number of referenced assets."
-  assets: Int!
+input ImportNewCollectionInput {
+  name: String!
+  slug: String!
+  requestKey: ID!
 }
 
-input ImportSourcePreviewInput {
-  repo: String!
-
-  "URL of the source repository."
-  repoUrl: String!
-
-  "Source branch being imported."
-  branch: String!
-
-  "Commit identifying the source revision."
-  commit: String!
-
-  "Documentation framework detected in the source."
-  framework: String!
-
-  "Repository directory containing the content."
-  contentRoot: String!
-
-  "Repository paths to the framework configuration files."
-  configPaths: [String!]!
+input ImportTargetInput {
+  targetKey: String!
+  sourceCollectionKeys: [String!]!
+  existingCollectionId: ID
+  newCollectionSpec: ImportNewCollectionInput
 }
 
-input ImportSourceDocumentInput {
-  overwriteConfirmed: Boolean = false
-
-  "Stable source identifier for matching the document."
-  sourceRef: String!
-
-  "Path to the document in the repository."
-  sourcePath: String!
-
-  "Document title from the source."
-  title: String!
-
-  "Document route in the source site."
-  route: String!
-
-  "Fingerprint of the source content."
-  contentHash: String!
-
-  "Size of the source document in bytes."
-  sizeBytes: Int!
+input ImportDecisionInput {
+  targetKey: String!
+  contentKey: String!
+  action: String!
 }
 
-type ImportTargetPreview {
-  targetTree: Json!
+type DocImportDifference {
+  body: DocImportComparison!
+  navigation: DocImportComparison!
+  assets: DocImportComparison!
+}
 
-  "Conflicts found while planning the import."
-  conflicts: Json!
+type DocImportComparison {
+  base: DocImportDifferenceSide!
+  source: DocImportDifferenceSide!
+  local: DocImportDifferenceSide!
+}
 
-  counts: ImportCounts!
+type DocImportDifferenceSide {
+  status: String!
+  truncated: Boolean!
+  value: Json
+}
 
-  targetRevision: String!
+type DocImportSource {
+  connectionId: ID!
+  platform: String!
+  repo: String
+  branch: String
+  contentRoot: String
+  sourceKey: String
+  status: String!
+  version: String!
+  actions: [String!]!
+  mappings: [DocImportSourceMapping!]!
+}
+
+type DocImportSourceMapping {
+  sourceCollectionKey: String!
+  collectionId: ID!
+  collectionSlug: String!
+  sourceRevision: String
+  syncedAt: String
 }
 
 type ImportJob {
-  id: ID!
-
-  status: ImportJobStatus!
-
+  jobId: ID!
+  status: String!
+  planRevision: Int!
+  expiresAt: String!
   progress: Json!
-
-  process: ImportProcess!
-
+  sourceCollections: [Json!]!
+  plan: Json
+  targets: [Json!]!
   errorCode: String
-
-  "Explanation of the job failure."
-  errorMessage: String
-
-  "Source items that failed to import."
-  failedItems: Json!
-
-  "Source items omitted from the import."
-  skipped: Json!
-
-  sourceInfo: ImportSourceInfo!
-
-  counts: ImportCounts!
-
-  tree: Json!
-
-  "Warnings found during source analysis."
-  badSmells: Json!
-
-  "ID of the first imported Doc, when available."
-  firstImportedDocId: ID
-}
-
-input ImportSkipInput {
-  code: String!
-}
-
-input ImportFailureInput {
-  code: String!
-
-  "Description of the source item failure."
-  message: String!
-
-  "Import phase in which the failure occurred."
-  stage: String!
-}
-
-input ImportBodyInput {
-  externalRef: String!
-
-  "Prepared rich content for a successfully converted item."
-  bodyBag: ArtimentBodyBagInput
-
-  skipped: ImportSkipInput
-
-  failed: ImportFailureInput
-}
-
-type ImportApplyResult {
-  jobRef: ID!
-
-  status: ImportJobStatus!
-
-  firstImportedDocId: ID
-
-  "Import totals reported after apply."
-  counts: Json!
-
-  "Items that failed during the import."
-  failedItems: Json!
-
-  "Items omitted from the import."
-  skipped: Json!
-}
-
-type ImportBodyStageResult {
-  jobRef: ID!
-
-  status: ImportJobStatus!
-
-  progress: Json!
-
-  "Source items that failed."
-  failedItems: Json!
-
-  "Source items omitted from staging."
-  skipped: Json!
+  retryGeneration: String
+  retryable: Boolean!
+  actions: [String!]!
 }
 
 enum ReviewBotScopeType {
@@ -5396,6 +5255,12 @@ type CommunityDocTreeTrashItem implements CommunityArticleTrashItem {
   "Number of subtree members already removed."
   removedMemberCount: Int!
 
+  "整条回收操作的原实例均有效，且当前用户有恢复资格。"
+  canRestore: Boolean!
+
+  "整条回收操作可清理，且当前用户有永久删除资格。"
+  canPurge: Boolean!
+
   pagedMembers(pagi: PagiInput, recordRevision: String): CommunityDocTrashMemberPage!
 
   title: String
@@ -5421,8 +5286,20 @@ type CommunityDocTrashPathSegment {
 
 type CommunityDocTrashMember {
   id: ID!
+
+  articleId: ID!
+
+  bindingInstanceId: ID!
+
+  bindingActive: Boolean!
+
+  "当前实例已无本地有效引用且目标权限满足。提交时另行校验来源。"
+  canUnbind: Boolean!
+
   title: String
+
   deletionStatus: CommunityArticleTrashStatus!
+
   removedFromPublic: Boolean!
 }
 
@@ -7233,6 +7110,17 @@ input MarkerInput {
   appearance: MarkerAppearanceInput
 }
 
+type DocsCollection {
+  id: ID!
+  slug: String!
+  title: String!
+}
+
+type DocsCollections {
+  defaultCollectionId: ID!
+  collections: [DocsCollection!]!
+}
+
 type DocPublicTreeNode {
   "Stable logical `node_id`; the physical database row id is not exposed."
   id: ID
@@ -7261,6 +7149,9 @@ type DocPublicTreeNode {
   "Badge text displayed beside the label."
   badge: String
 
+  "Page 是否未列出。公开导航只包含列出的页面。"
+  unlisted: Boolean!
+
   "Child groups under this node."
   groups: [DocPublicTreeNode]
 
@@ -7269,6 +7160,14 @@ type DocPublicTreeNode {
 
   "Pinned entries under this node."
   pins: [DocPublicTreeNode]
+}
+
+type DocPublicNode {
+  id: ID!
+  docId: ID!
+  type: DocTreeNodeType!
+  href: String!
+  unlisted: Boolean!
 }
 
 type DocPublicTree {
@@ -7310,6 +7209,11 @@ type DocsQueueTreeChange {
 }
 
 type DocsPublishQueue {
+  collectionId: ID!
+
+  "The queue is created on its first write."
+  queueId: ID
+
   "Revision identifying the current queue contents."
   revision: Int!
 
@@ -7349,6 +7253,15 @@ enum DocsQueueApprovalStatus {
 
   "Changes have invalidated a previous approval."
   NEEDS_REAPPROVAL
+}
+
+type DocsImpact {
+  token: String
+  public: Boolean!
+  willBePublic: Boolean!
+  publicArticleIds: [ID!]!
+  articleIds: [ID!]!
+  locations: [String!]!
 }
 
 type DocsQueueReleaseResult {
@@ -7575,6 +7488,9 @@ input DocsWorkspaceNodePatchInput {
 
   "Whether to hide the node from navigation."
   hidden: Boolean
+
+  "仅 Page 可设为未列出。保留已授权的直达访问。"
+  unlisted: Boolean
 }
 
 type DocsWorkspaceNodeResult {
@@ -7617,6 +7533,9 @@ input DocsWorkspaceNodeInput {
 
   "Whether to hide the node from navigation."
   hidden: Boolean
+
+  "仅 Page 可设为未列出。保留已授权的直达访问。"
+  unlisted: Boolean
 }
 
 type DocsWorkspaceNode {
@@ -7649,6 +7568,9 @@ type DocsWorkspaceNode {
 
   "Whether the node is hidden from navigation."
   hidden: Boolean!
+
+  "Page 是否从导航中移除并保留已授权的直达访问。"
+  unlisted: Boolean!
 
   "Whether the node has been published."
   published: Boolean!

@@ -5,12 +5,12 @@ defmodule GroupherServer.TestWeb.Query.CMS.CommunityTrashTest do
 
   alias Ecto.Adapters.SQL.Sandbox
   alias GroupherServer.CMS
-  alias CMS.Model.{CommunityAdmin, DocsPublishQueue, DocsTrashedTreeNode, TrashAction}
+  alias CMS.Model.{CommunityAdmin, DocsTrashedTreeNode, TrashAction}
   alias GroupherServerWeb.Schema
 
   @doc_trash """
-  query CommunityDocTrash($ref: String!, $id: ID!, $revision: String) {
-    communityArticleTrash(communityRef: $ref, thread: DOC, id: $id) {
+  query CommunityDocTrash($ref: String!, $collectionId: ID!, $id: ID!, $revision: String) {
+    communityArticleTrash(communityRef: $ref, collectionId: $collectionId, thread: DOC, id: $id) {
       id
       recordRevision
       ... on CommunityDocTreeTrashItem {
@@ -49,10 +49,8 @@ defmodule GroupherServer.TestWeb.Query.CMS.CommunityTrashTest do
       {:ok, unauthorized} = db_insert(:user)
       grant_trash_read(community, actor)
 
-      queue =
-        %DocsPublishQueue{}
-        |> Ecto.Changeset.change(%{community_id: community.id})
-        |> Repo.insert!()
+      {:ok, community} = CMS.Docs.Collections.ensure_default(community)
+      {:ok, queue} = Repo.transact(fn -> CMS.DocTree.Publish.Queue.lock_or_create(community) end)
 
       action = insert_trash_action(community, owner)
 
@@ -61,6 +59,7 @@ defmodule GroupherServer.TestWeb.Query.CMS.CommunityTrashTest do
         |> DocsTrashedTreeNode.changeset(%{
           trash_action_id: action.id,
           community_id: community.id,
+          collection_id: community.docs_collection_id,
           node_id: "trash-root",
           type: :group,
           draft_snapshot: %{
@@ -72,7 +71,11 @@ defmodule GroupherServer.TestWeb.Query.CMS.CommunityTrashTest do
         })
         |> Repo.insert()
 
-      variables = %{"ref" => community.slug, "id" => action.hash_id}
+      variables = %{
+        "ref" => community.slug,
+        "collectionId" => community.docs_collection_id,
+        "id" => action.hash_id
+      }
 
       assert {:ok, %{data: %{"communityArticleTrash" => %{"recordRevision" => revision}}}} =
                Absinthe.run(@doc_trash, Schema, variables: variables, context: %{cur_user: actor})

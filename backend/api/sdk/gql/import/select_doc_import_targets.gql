@@ -1,0 +1,27 @@
+mutation SelectDocImportTargets(
+  $community: String!
+  $jobId: ID!
+  $planRevision: Int!
+  $targets: [ImportTargetInput!]!
+  $decisions: [ImportDecisionInput!]!
+) {
+  selectDocImportTargets(
+    community: $community
+    jobId: $jobId
+    planRevision: $planRevision
+    targets: $targets
+    decisions: $decisions
+  ) {
+    jobId
+    status
+    planRevision
+    expiresAt
+    progress
+    targets
+    sourceCollections
+    plan
+    errorCode
+    retryable
+    actions
+  }
+}

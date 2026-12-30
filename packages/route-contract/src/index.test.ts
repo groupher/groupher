@@ -46,6 +46,22 @@ describe('platform root routes', () => {
     })
   })
 
+  it('routes exact Docs images to Community on both public hosts', () => {
+    const pathname = '/api/docs/assets/asset_example'
+    expect(resolveRoot(pathname)).toMatchObject({ targetType: 'community', pathname })
+    expect(
+      resolvePublicRoute({
+        hostname: 'talk.example.com',
+        customDomainCommunities: { 'talk.example.com': 'home' },
+        pathname,
+      }),
+    ).toMatchObject({ targetType: 'community', pathname })
+    expect(resolveRoot(pathname + '/extra').targetType).toBe('not-found')
+    expect(
+      resolvePublicRoute({ hostname: 'groupher.com', pathname, method: 'POST' }).targetType,
+    ).toBe('not-found')
+  })
+
   it.each(['original', 'thumbnail'])(
     'routes protected %s reads with browser credentials',
     (variant) => {

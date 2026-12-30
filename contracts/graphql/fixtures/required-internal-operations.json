@@ -27,15 +27,6 @@
     "CompleteOauthRegistration"
   ],
   "backend/import/src/lib/groupherGraphql.ts": ["ResolveDelegationSubject"],
-  "backend/import/src/lib/import/transport/phoenix/docsImport.ts": [
-    "CanImportDocs",
-    "PreviewDocImportTarget",
-    "StartDocImport",
-    "StageDocImportBodies",
-    "ApplyDocImport",
-    "FailDocImport",
-    "CancelDocImport"
-  ],
   "backend/press/src/origin.ts": [
     "PressArticle",
     "PressCommunityFeed",

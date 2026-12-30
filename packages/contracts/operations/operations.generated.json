@@ -1184,6 +1184,13 @@
     "locator": ["community"],
     "scope": "public"
   },
+  "Query.docsCollections": {
+    "action": "doc.read",
+    "effect": "read",
+    "limits": {},
+    "locator": ["community"],
+    "scope": "public"
+  },
   "Query.post": {
     "action": "post.read",
     "effect": "read",

@@ -6,13 +6,19 @@ import {
   type CommunityAdminMembership,
   type CommunityAdminRequest,
   type CommunityLifecycle,
+  type ConfirmDocImportVariables,
   type CreateCommunityVariables,
   type Credential,
   type DecideCommunityAdminRequestVariables,
   type GraphQLTransport,
+  type ImportJob,
+  type ImportJobVariables,
   type InviteCommunityAdminVariables,
   type RemoveCommunityAdminVariables,
   type RequestCommunityDestroyVariables,
+  type RetryDocImportVariables,
+  type SelectDocImportTargetsVariables,
+  type StartDocImportVariables,
   type UpdateCommunityAdminPermissionsVariables,
   type Viewer,
 } from './graphql.ts'
@@ -148,6 +154,36 @@ class GroupherApiSdk {
       { articleId: input.articleId, community: input.community },
       credential,
     )
+  }
+
+  importJob(variables: ImportJobVariables, credential: Credential): Promise<ImportJob> {
+    return this.#request<ImportJob>('import/import_job', variables, credential)
+  }
+
+  startDocImport(variables: StartDocImportVariables, credential: Credential): Promise<ImportJob> {
+    return this.#request<ImportJob>('import/start_doc_import', variables, credential)
+  }
+
+  cancelDocImport(variables: ImportJobVariables, credential: Credential): Promise<ImportJob> {
+    return this.#request<ImportJob>('import/cancel_doc_import', variables, credential)
+  }
+
+  retryDocImport(variables: RetryDocImportVariables, credential: Credential): Promise<ImportJob> {
+    return this.#request<ImportJob>('import/retry_doc_import', variables, credential)
+  }
+
+  selectDocImportTargets(
+    variables: SelectDocImportTargetsVariables,
+    credential: Credential,
+  ): Promise<ImportJob> {
+    return this.#request<ImportJob>('import/select_doc_import_targets', variables, credential)
+  }
+
+  confirmDocImport(
+    variables: ConfirmDocImportVariables,
+    credential: Credential,
+  ): Promise<ImportJob> {
+    return this.#request<ImportJob>('import/confirm_doc_import', variables, credential)
   }
 
   createCommunity(variables: CreateCommunityVariables, credential: Credential): Promise<Community> {

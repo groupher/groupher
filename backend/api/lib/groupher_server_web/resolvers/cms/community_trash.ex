@@ -10,14 +10,19 @@ defmodule GroupherServerWeb.Resolvers.CMS.CommunityTrash do
   @doc "Pages local article trash for a community the actor can resolve, restricted to one thread."
   def page(_root, %{community_ref: ref, thread: thread} = args, %{context: %{cur_user: actor}}) do
     with {:ok, pagi} <- Pagi.from_input(Map.get(args, :pagi)) do
-      CMS.page_community_trash(ref, actor, thread, pagi)
+      CMS.page_community_trash(target(ref, thread, args), actor, thread, pagi)
     end
   end
 
   @doc "Reads one local trash record by ID, community, and thread for the actor."
-  def get(_root, %{community_ref: ref, thread: thread, id: id}, %{context: %{cur_user: actor}}) do
-    CMS.community_trash(ref, actor, thread, id)
+  def get(_root, %{community_ref: ref, thread: thread, id: id} = args, %{
+        context: %{cur_user: actor}
+      }) do
+    CMS.community_trash(target(ref, thread, args), actor, thread, id)
   end
+
+  defp target(ref, :doc, args), do: {ref, args[:collection_id]}
+  defp target(ref, _, _), do: ref
 
   def doc_members(
         %{community: %CMS.Model.Community{} = community, id: id, record_revision: revision},

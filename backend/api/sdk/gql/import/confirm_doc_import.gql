@@ -1,0 +1,27 @@
+mutation ConfirmDocImport(
+  $community: String!
+  $jobId: ID!
+  $planRevision: Int!
+  $commandId: ID!
+  $decisions: [ImportDecisionInput!]!
+) {
+  confirmDocImport(
+    community: $community
+    jobId: $jobId
+    planRevision: $planRevision
+    commandId: $commandId
+    decisions: $decisions
+  ) {
+    jobId
+    status
+    planRevision
+    expiresAt
+    progress
+    targets
+    sourceCollections
+    plan
+    errorCode
+    retryable
+    actions
+  }
+}

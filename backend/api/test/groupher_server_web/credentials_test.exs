@@ -1667,13 +1667,21 @@ defmodule GroupherServerWeb.CredentialsTest do
 
     {_, doc, _, _} = mock_article(:doc, community, owner)
     {:ok, peer} = mock_community(owner)
+    {:ok, peer} = CMS.Docs.Collections.ensure_default(peer)
     binding = DocsPublicReadFixture.publish_peer(doc, peer)
 
-    group = Repo.get_by!(DocsTreeNode, community_id: peer.id, stage: :public, type: :group)
+    group =
+      Repo.get_by!(DocsTreeNode,
+        community_id: peer.id,
+        collection_id: peer.docs_collection_id,
+        stage: :public,
+        type: :group
+      )
 
     Repo.insert!(
       DocCoverCard.changeset(%DocCoverCard{}, %{
         community_id: peer.id,
+        collection_id: peer.docs_collection_id,
         group_node_id: group.id,
         index: 0,
         appearance: %{"private_fixture" => true}
@@ -1713,6 +1721,13 @@ defmodule GroupherServerWeb.CredentialsTest do
       )
 
     for {operation, field, variables, expected} <- [
+          {"docsCollections", "docsCollections", %{},
+           %{
+             "defaultCollectionId" => peer.docs_collection_id,
+             "collections" => [
+               %{"id" => peer.docs_collection_id, "slug" => "docs", "title" => "Docs"}
+             ]
+           }},
           {"communityTagGroups", "communityTagGroups", %{thread: "DOC"},
            [
              %{
@@ -1739,14 +1754,13 @@ defmodule GroupherServerWeb.CredentialsTest do
              )
     end
 
-    for {name, root} <- [{"docPublicTree", "docPublicTree"}, {"docCover", "docCover"}] do
-      request = %{
-        query: public_document(root, %{community: peer.slug}, selection(root)),
-        variables: %{community: peer.slug}
-      }
+    variables = %{community: peer.slug, collectionId: peer.docs_collection_id}
+
+    for root <- ["docPublicTree", "docCover"] do
+      request = %{query: public_document(root, variables, selection(root)), variables: variables}
 
       assert %{"data" => %{^root => payload}} =
-               measure_graphql_sql(name, fn -> mcp_request(token, request) end)
+               measure_graphql_sql(root, fn -> mcp_request(token, request) end)
                |> json_response(200)
 
       path = "/#{peer.slug}/doc/#{binding.inner_id}"
@@ -3438,6 +3452,8 @@ defmodule GroupherServerWeb.CredentialsTest do
   defp selection("community"), do: "slug title threads"
   defp selection("communityTagGroups"), do: "title tags { slug title }"
   defp selection("communityTagStats"), do: "contentsCount todayContentsCount"
+
+  defp selection("docsCollections"), do: "defaultCollectionId collections { id slug title }"
 
   defp selection("docPublicTree") do
     "tabs { id groups { id parentNodeId pages { parentNodeId href } } }"

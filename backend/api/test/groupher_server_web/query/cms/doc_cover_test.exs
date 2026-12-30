@@ -3,9 +3,11 @@ defmodule GroupherServer.Test.Query.CMS.DocCover do
 
   use GroupherServer.TestMate
 
+  alias CMS.Docs.Collections
+
   @doc_cover """
-  query DocCover($slug: String!, $view: DocCoverView = PUBLIC) {
-    docCover(community: $slug, view: $view) {
+  query DocCover($slug: String!, $collectionId: ID!, $view: DocCoverView = PUBLIC) {
+    docCover(community: $slug, collectionId: $collectionId, view: $view) {
       cards { id }
       pinnedDocs { nodeId }
     }
@@ -14,23 +16,24 @@ defmodule GroupherServer.Test.Query.CMS.DocCover do
 
   setup do
     {:ok, community} = mock_community()
-    %{community: community}
+    {:ok, target} = Collections.ensure_default(community)
+    %{variables: %{"slug" => target.slug, "collectionId" => target.docs_collection_id}}
   end
 
-  test "guests can read the public document cover", %{community: community} do
-    response = doc_cover(%{"slug" => community.slug})
+  test "guests can read the public document cover", %{variables: variables} do
+    response = doc_cover(variables)
 
     refute Map.has_key?(response, "errors")
     assert %{"data" => %{"docCover" => %{"cards" => [], "pinnedDocs" => []}}} = response
   end
 
-  test "guests still need to sign in to read the dashboard cover", %{community: community} do
+  test "guests still need to sign in to read the dashboard cover", %{variables: variables} do
     assert %{
              "data" => %{"docCover" => nil},
              "errors" => [
                %{"path" => ["docCover"], "extensions" => %{"code" => 4301}}
              ]
-           } = doc_cover(%{"slug" => community.slug, "view" => "DASHBOARD"})
+           } = doc_cover(Map.put(variables, "view", "DASHBOARD"))
   end
 
   defp doc_cover(variables) do

@@ -1,0 +1,15 @@
+mutation StartDocImport($community: String!, $source: ImportSourceInput!, $commandId: ID!) {
+  startDocImport(community: $community, source: $source, commandId: $commandId) {
+    jobId
+    status
+    planRevision
+    expiresAt
+    progress
+    targets
+    sourceCollections
+    plan
+    errorCode
+    retryable
+    actions
+  }
+}

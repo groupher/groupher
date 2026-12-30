@@ -65,6 +65,10 @@ export const BROWSER_GRAPHQL_ROUTE = '/graphql'
 export const API_ROUTE = {
   AUTH: '/api/auth',
   ARTIMENT_IMPORT: '/api/artiment/import',
+  DOCS_IMPORT_ARCHIVES: '/api/docs/import/archives',
+  DOCS_ASSETS: '/api/docs/assets',
+  DOCS_EXPORT_PREPARE: '/api/docs/export/prepare',
+  DOCS_EXPORT_DOWNLOAD: '/api/docs/export/download',
   CONTENT_PUBLISH: '/api/content/publish',
   SLUGIFY: '/api/utils/slugify',
 } as const
@@ -85,16 +89,6 @@ export const AUTH_ROUTE = {
   ACCOUNT_UNLINK: `${API_ROUTE.AUTH}/accounts/:publicRef/unlink`,
   SESSION_REVOKE: `${API_ROUTE.AUTH}/sessions/:publicRef/revoke`,
   accountCallback: (provider: string) => `${API_ROUTE.AUTH}/accounts/${provider}/callback`,
-} as const
-
-/** Dashboard Docs Import route family used by Core and Dash. */
-export const DOCS_IMPORT_ROUTE = {
-  PREVIEWS: '/api/docs/import/previews',
-  PREVIEW_PATTERN: '/api/docs/import/previews/:previewRef',
-  APPLY_PATTERN: '/api/docs/import/previews/:previewRef/apply',
-  preview: (previewRef: string) => `/api/docs/import/previews/${encodeURIComponent(previewRef)}`,
-  apply: (previewRef: string) =>
-    `/api/docs/import/previews/${encodeURIComponent(previewRef)}/apply`,
 } as const
 
 export const COMMUNITY_SLUG_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -192,6 +186,11 @@ const route = (
   ...(communitySlug ? { communitySlug } : {}),
 })
 
+/** Docs 原图只通过精确的资源引用读取。 */
+export const isDocAsset = (pathname: string): boolean =>
+  pathname.startsWith(API_ROUTE.DOCS_ASSETS + '/') &&
+  /^asset_[a-zA-Z0-9_-]{1,74}$/.test(pathname.slice(API_ROUTE.DOCS_ASSETS.length + 1))
+
 /** 判断路径是否属于按发言权限交付的附件。 */
 export const isSubmissionAsset = (pathname: string) =>
   /^\/api\/annotation-images\/[1-9]\d*\/[0-9a-f-]{36}\/[1-9]\d*\/(original|thumbnail)$/.test(
@@ -232,6 +231,9 @@ const resolvePlatformRoute = (pathname: string, method: string): PublicRoute => 
   if (pathname === WIDGET_GRAPHQL_ROUTE) {
     return route('phoenix', pathname, 'widget-public')
   }
+  if (isDocAsset(pathname)) {
+    return method === 'GET' ? route('community', pathname) : route('not-found', pathname)
+  }
   if (pathname === API_ROUTE.SLUGIFY) {
     return route('community', pathname, 'pass-through', undefined, 'community-tool')
   }
@@ -251,7 +253,16 @@ const resolvePlatformRoute = (pathname: string, method: string): PublicRoute => 
   return route('not-found', pathname, 'pass-through', undefined, 'invalid-public-path')
 }
 
-const resolveCustomDomainRoute = (pathname: string, communitySlug: string): PublicRoute => {
+const resolveCustomDomainRoute = (
+  pathname: string,
+  communitySlug: string,
+  method: string,
+): PublicRoute => {
+  if (isDocAsset(pathname)) {
+    return method === 'GET'
+      ? route('community', pathname, 'pass-through', communitySlug)
+      : route('not-found', pathname)
+  }
   if (widgetSubmissionRoute(pathname))
     return route('phoenix', pathname, 'widget-public', communitySlug)
   if (pathname === BROWSER_GRAPHQL_ROUTE || isSubmissionAsset(pathname)) {
@@ -314,5 +325,5 @@ export const resolvePublicRoute = ({
   if (!communitySlug || !isValidCommunitySlug(communitySlug)) {
     return route('not-found', pathname, 'pass-through', undefined, 'unknown-host')
   }
-  return resolveCustomDomainRoute(pathname, communitySlug)
+  return resolveCustomDomainRoute(pathname, communitySlug, method.toUpperCase())
 }

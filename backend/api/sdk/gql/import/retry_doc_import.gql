@@ -1,0 +1,15 @@
+mutation RetryDocImport($community: String!, $jobId: ID!, $commandId: ID!) {
+  retryDocImport(community: $community, jobId: $jobId, commandId: $commandId) {
+    jobId
+    status
+    planRevision
+    expiresAt
+    progress
+    targets
+    sourceCollections
+    plan
+    errorCode
+    retryable
+    actions
+  }
+}
