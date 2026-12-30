@@ -217,9 +217,17 @@ defmodule GroupherServer.CMS.Seeds.Articles do
 
   defp maybe_put_doc_tags(attrs, _thread, _tag_ids), do: attrs
 
+  defp seed_doc_site(%Community{docs_collection_id: nil} = community) do
+    CMS.Docs.Collections.default(community)
+  end
+
+  defp seed_doc_site(%Community{} = community), do: {:ok, community}
+
   defp create_public_article(community, :doc, attrs, _actor, command_id) do
-    owner = GroupherServer.Repo.get!(GroupherServer.Accounts.Model.User, community.user_id)
-    CMS.Seeds.Docs.create(community, attrs, owner, command_id)
+    with {:ok, site} <- seed_doc_site(community) do
+      owner = GroupherServer.Repo.get!(GroupherServer.Accounts.Model.User, site.user_id)
+      CMS.Seeds.Docs.create(site, attrs, owner, command_id)
+    end
   end
 
   defp create_public_article(community, thread, attrs, actor, command_id)

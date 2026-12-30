@@ -178,7 +178,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
 
   test "purging a Doc removes direct and comment links before deleting its binding", ctx do
     reset_publish_throttle(ctx.actor)
-    {_, doc, _, _} = mock_article(:doc, ctx.community, ctx.actor)
+    {site, doc, _, _} = mock_article(:doc, ctx.community, ctx.actor)
 
     assert {:ok, comment} =
              CMS.Comments.create_comment(
@@ -207,7 +207,7 @@ defmodule GroupherServer.Test.CMS.Tickets.Commands.MutateTest do
       end)
 
     assert length(card.sources) == 3
-    assert {:ok, _} = CMS.Seeds.Docs.delete(ctx.community, doc.id, ctx.actor)
+    assert {:ok, _} = CMS.Seeds.Docs.delete(site, doc.id, ctx.actor)
     assert {:ok, refreshed} = CMS.Tickets.internal_ticket(ctx.community, card.id, ctx.actor)
     assert [%{type: :post, is_public: true}] = refreshed.sources
     assert refreshed.publication_state == :published
