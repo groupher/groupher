@@ -386,7 +386,8 @@ defmodule GroupherServer.CMS.Docs.Impact do
     id = Map.fetch!(position, key)
 
     Map.merge(position, %{
-      public: not position.hidden and MapSet.member?(anonymous, id),
+      # 隐藏只控制导航。公开 Page 的正文仍可经社区内编号读取。
+      public: MapSet.member?(anonymous, id),
       readable: MapSet.member?(readable, id)
     })
   end

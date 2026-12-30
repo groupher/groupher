@@ -6,9 +6,24 @@ defmodule GroupherServer.CMS.Docs.ImpactTest do
   alias Test.DocsPublicReadFixture
   alias CMS.Docs.{Collections, Impact}
   alias CMS.Docs.Commands.MirrorPage
-  alias CMS.DocTree.Commands.{BeginEdit, CreateWorkspaceNode, Enqueue, ReleaseQueue, UpdateWorkspaceNode}
+
+  alias CMS.DocTree.Commands.{
+    BeginEdit,
+    CreateWorkspaceNode,
+    Enqueue,
+    ReleaseQueue,
+    UpdateWorkspaceNode
+  }
+
   alias CMS.DocTree.Publish.Queue
-  alias CMS.Model.{ArticlePublic, ArticleWorkingCopy, DocsQueueArticle, DocsTreeNode}
+
+  alias CMS.Model.{
+    ArticleBinding,
+    ArticlePublic,
+    ArticleWorkingCopy,
+    DocsQueueArticle,
+    DocsTreeNode
+  }
 
   test "普通候选无需确认，新增镜像后必须使用当前操作者的摘要" do
     {site, doc, _, owner} = mock_article(:doc)
@@ -166,7 +181,7 @@ defmodule GroupherServer.CMS.Docs.ImpactTest do
     assert {:error, _} = Impact.preview(%{site | docs_collection_id: nil}, owner)
   end
 
-  test "同社区隐藏镜像仍共享正文，只有未列出但可直达的位置触发公开提示" do
+  test "同社区隐藏和未列出镜像均可按编号读取，导航与节点直达仍按各自规则过滤" do
     {site, hidden, _, owner} = mock_article(:doc)
     {_, direct, _, _} = mock_article(:doc, site, owner)
     {:ok, target} = Collections.create(site, %{slug: "mirror", title: "Mirror"})
@@ -193,6 +208,7 @@ defmodule GroupherServer.CMS.Docs.ImpactTest do
     nodes =
       for {doc, patch} <- [{hidden, %{hidden: true}}, {direct, %{unlisted: true}}] do
         assert {:ok, current} = Queue.read(target)
+
         attrs = %{
           article_id: doc.id,
           source_community: site.slug,
@@ -201,7 +217,13 @@ defmodule GroupherServer.CMS.Docs.ImpactTest do
         }
 
         assert {:ok, mirrored} =
-                 MirrorPage.execute(target, current.tree_lock_version, attrs, owner, Ecto.UUID.generate())
+                 MirrorPage.execute(
+                   target,
+                   current.tree_lock_version,
+                   attrs,
+                   owner,
+                   Ecto.UUID.generate()
+                 )
 
         assert {:ok, _} =
                  UpdateWorkspaceNode.execute(
@@ -214,7 +236,7 @@ defmodule GroupherServer.CMS.Docs.ImpactTest do
                  )
 
         assert {:ok, preview} = Impact.preview(target, owner)
-        assert preview.will_be_public == (doc.id == direct.id)
+        assert preview.will_be_public
         assert doc.id in preview.article_ids
         mirrored.node_id
       end
@@ -222,8 +244,15 @@ defmodule GroupherServer.CMS.Docs.ImpactTest do
     [hidden_node, direct_node] = nodes
     assert {:ok, pending} = Queue.read(target)
     assert {:ok, %{token: token}} = Impact.preview(target, owner)
+
     assert {:ok, _} =
-             ReleaseQueue.execute(target, pending.queue_revision, owner, Ecto.UUID.generate(), token)
+             ReleaseQueue.execute(
+               target,
+               pending.queue_revision,
+               owner,
+               Ecto.UUID.generate(),
+               token
+             )
 
     assert {:ok, nil} = CMS.DocTree.read_public_node(target, hidden_node)
     assert {:ok, %{unlisted: true}} = CMS.DocTree.read_public_node(target, direct_node)
@@ -231,21 +260,102 @@ defmodule GroupherServer.CMS.Docs.ImpactTest do
 
     assert {:ok, summary} = Impact.for_articles(site, [hidden.id, direct.id], owner)
     assert summary.article_ids == Enum.sort([hidden.id, direct.id])
-    assert summary.public_article_ids == [direct.id]
+    assert summary.public_article_ids == Enum.sort([hidden.id, direct.id])
     assert summary.public
     assert {:ok, only_hidden} = Impact.for_articles(site, [hidden.id], owner)
     assert only_hidden.article_ids == [hidden.id]
-    assert only_hidden.public_article_ids == []
-    refute only_hidden.public
-    original = Repo.get_by!(DocsTreeNode, collection_id: site.docs_collection_id,
-      doc_id: hidden.id, stage: :public)
+    assert only_hidden.public_article_ids == [hidden.id]
+    assert only_hidden.public
+
+    original =
+      Repo.get_by!(DocsTreeNode,
+        collection_id: site.docs_collection_id,
+        doc_id: hidden.id,
+        stage: :public
+      )
+
     assert {:ok, %{unlisted: false}} = CMS.DocTree.read_public_node(site, original.node_id)
+  end
+
+  test "私有来源的隐藏镜像发布后可匿名按编号读取，发布前后均提示公开风险" do
+    {source, doc, _, owner} = mock_article(:doc)
+    make_private(source)
+    target = peer_site(owner)
+    {:ok, queue} = Queue.read(target)
+
+    {:ok, tab} =
+      CreateWorkspaceNode.execute(
+        target,
+        queue.tree_lock_version,
+        %{type: :tab, title: "Docs"},
+        owner,
+        Ecto.UUID.generate()
+      )
+
+    {:ok, group} =
+      CreateWorkspaceNode.execute(
+        target,
+        tab.tree_revision,
+        %{type: :group, title: "Guide", parent_node_id: tab.node_id},
+        owner,
+        Ecto.UUID.generate()
+      )
+
+    attrs = %{
+      article_id: doc.id,
+      source_community: source.slug,
+      source_collection_id: source.docs_collection_id,
+      parent_node_id: group.node_id
+    }
+
+    assert {:ok, mirror} =
+             MirrorPage.execute(target, group.tree_revision, attrs, owner, Ecto.UUID.generate())
+
+    assert {:ok, _} =
+             UpdateWorkspaceNode.execute(
+               target,
+               mirror.tree_revision,
+               mirror.node_id,
+               %{hidden: true},
+               owner,
+               Ecto.UUID.generate()
+             )
+
+    binding = Repo.get_by!(ArticleBinding, community_id: target.id, article_id: doc.id)
+    path = %{community: target.slug, thread: :doc, inner_id: binding.inner_id}
+    assert {:error, %{reason: :article_not_found}} = CMS.FrontDesk.article(path)
+
+    assert {:ok, %{token: token, public: false, will_be_public: true}} =
+             Impact.preview(target, owner)
+
+    assert is_binary(token)
+    {:ok, queue} = Queue.read(target)
+
+    assert {:ok, _} =
+             ReleaseQueue.execute(
+               target,
+               queue.queue_revision,
+               owner,
+               Ecto.UUID.generate(),
+               token
+             )
+
+    assert {:ok, %{id: id}} = CMS.FrontDesk.article(path)
+    assert id == doc.id
+    assert {:ok, nil} = CMS.DocTree.read_public_node(target, mirror.node_id)
+    assert {:ok, tree} = CMS.DocTree.read_public(target)
+    refute Jason.encode!(tree) =~ doc.id
+
+    assert {:ok, %{public: true, public_article_ids: [^id]}} =
+             Impact.for_articles(source, [doc.id], owner)
   end
 
   defp private_peer do
     {:ok, other} = db_insert(:user)
-    peer = peer_site(other)
+    make_private(peer_site(other))
+  end
 
+  defp make_private(peer) do
     # 夹具只设置私有社区事实，真实镜像和发布预览均走原有入口。
     assert {1, _} =
              Repo.insert_all(
