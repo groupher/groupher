@@ -35,7 +35,8 @@ defmodule GroupherServer.Repo.Migrations.ScopeDocReleaseReceipts do
           snapshot.collection_id == release.collection_id,
       join: collection in "docs_collections",
       prefix: "cms",
-      on: collection.id == release.collection_id and collection.community_id == release.community_id,
+      on:
+        collection.id == release.collection_id and collection.community_id == release.community_id,
       where:
         receipt.command == "doc.release_queue" and release.sealed == true and
           not is_nil(receipt.operation_ref) and receipt.initiator_type == "user" and
@@ -56,7 +57,11 @@ defmodule GroupherServer.Repo.Migrations.ScopeDocReleaseReceipts do
       update: [
         set: [
           confirmation:
-            fragment("jsonb_set(?, '{data,collection_id}', to_jsonb(?))", receipt.confirmation, release.collection_id)
+            fragment(
+              "jsonb_set(?, '{data,collection_id}', to_jsonb(?))",
+              receipt.confirmation,
+              release.collection_id
+            )
         ]
       ]
     )
