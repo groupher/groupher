@@ -10,13 +10,25 @@ defmodule GroupherServer.CMS.Import.Planning.Comparison do
   @doc "保留凭据仅在同一来源、映射、版本及共享受众下生效。"
   def operations(nodes, facts) do
     selected =
-      for node <- nodes, node.kind != "removed", into: MapSet.new() do
-        if node.kind == "page" do
-          {node.target, node.content}
-        else
-          {node.target, node.collection, node.key}
+      Enum.reduce(nodes, MapSet.new(), fn node, keys ->
+        case node.kind do
+          "removed" ->
+            keys
+
+          "page" ->
+            body = {node.target, node.content}
+            keys = MapSet.put(keys, body)
+
+            if facts.actions[body] == "skip" do
+              keys
+            else
+              MapSet.put(keys, {node.target, node.collection, node.key})
+            end
+
+          _ ->
+            MapSet.put(keys, {node.target, node.collection, node.key})
         end
-      end
+      end)
 
     if Enum.all?(facts.decisions, fn row ->
          key = Input.decision_key(row)
@@ -41,12 +53,9 @@ defmodule GroupherServer.CMS.Import.Planning.Comparison do
     content = facts.contents[node.content]
     key = {node.target, node.content}
 
-    action =
-      if node.content do
-        facts.actions[key]
-      else
-        facts.actions[{node.target, node.collection, node.key}]
-      end
+    action = facts.actions[key]
+    navigation_action = facts.actions[{node.target, node.collection, node.key}]
+    choices = %{body: action, navigation: navigation_action}
 
     identity = identity(node, action, facts)
     previous = content_bindings[{node.target, node.content}] || []
@@ -57,7 +66,7 @@ defmodule GroupherServer.CMS.Import.Planning.Comparison do
     proof = evidence(node, content, original, facts)
 
     {body, navigation, conflict} =
-      decide(node, content, original, action, proof, facts, moved, confirmed and eligible)
+      decide(node, content, original, choices, proof, facts, moved, confirmed and eligible)
 
     conflict =
       if length(previous) > 1 and node.kind == "page", do: "mappingConflict", else: conflict
@@ -78,14 +87,15 @@ defmodule GroupherServer.CMS.Import.Planning.Comparison do
       "pinSkipped" => node.pinned and action == "skip",
       "normalizedContentDigest" => content["normalizedContentDigest"],
       "operation" => operation(body, navigation, conflict),
-      "decision" => decision(action, confirmed),
+      "decision" => decision(if(node.content, do: action, else: navigation_action), confirmed),
       "mappingConfirmation" => eligible,
       "shared" => shared?(original),
       "comparison" => comparison(original, proof),
-      "contentDecision" => body,
-      "navigationDecision" => navigation,
-      "retained" => retained(body, navigation, proof),
+      "contentDecision" => decision_status(body),
+      "navigationDecision" => decision_status(navigation),
+      "retained" => if(is_nil(conflict), do: retained(body, navigation, proof)),
       "conflict" => conflict,
+      "retainedChanges" => retained_changes(body, navigation),
       "link" => node.link
     }
   end
@@ -187,9 +197,10 @@ defmodule GroupherServer.CMS.Import.Planning.Comparison do
   end
 
   defp decide(%{kind: "removed"}, _, _, _, _, _, _, _), do: {nil, "removalCandidate", nil}
-  defp decide(_, _, _, "skip", _, _, _, _), do: {nil, "skip", nil}
+  defp decide(_, _, _, %{body: "skip"}, _, _, _, _), do: {nil, "skip", nil}
 
-  defp decide(node, content, binding, action, proof, facts, moved, confirmed) do
+  defp decide(node, content, binding, choices, proof, facts, moved, confirmed) do
+    action = choices.body
     base = binding["base"]
     local = binding["local"]
     codec = facts.dataset["codecVersion"]
@@ -220,41 +231,51 @@ defmodule GroupherServer.CMS.Import.Planning.Comparison do
       base["codecVersion"] != codec or local["codecVersion"] != codec ->
         {nil, nil, "recomputeRequired"}
 
-      is_nil(action) and retained?(binding["retained"], proof) ->
-        retained = binding["retained"]
-
-        {retained_decision(retained["contentDecision"]),
-         retained_decision(retained["navigationDecision"]), nil}
-
-      is_nil(action) and not is_nil(binding["retained"]) ->
-        {nil, nil, "retainedChanged"}
-
       true ->
+        retained = binding["retained"]
+        valid = retained?(retained, proof)
+
         navigation =
-          if moved do
-            "create"
-          else
-            compare_field(base, local, "navigationDigest", node.digest, action)
+          cond do
+            moved ->
+              "create"
+
+            is_nil(choices.navigation) and valid ->
+              retained_decision(retained["navigationDecision"])
+
+            is_nil(choices.navigation) and retained["navigationDecision"] == "keepLocal" ->
+              "stale"
+
+            true ->
+              compare_field(base, local, "navigationDigest", node.digest, choices.navigation)
           end
 
         body =
-          if content do
-            compare_body(base, local, proof, action)
+          cond do
+            is_nil(content) -> nil
+            is_nil(action) and valid -> retained_decision(retained["contentDecision"])
+            is_nil(action) and retained["contentDecision"] == "keepLocal" -> "stale"
+            true -> compare_body(base, local, proof, action)
           end
 
         conflict =
           cond do
-            body == "conflict" or navigation == "conflict" ->
-              "divergentChanges"
-
-            body == "update" and shared?(binding) and action != "useSource" ->
-              "sharedAudience"
-
-            true ->
-              nil
+            "stale" in [body, navigation] -> "retainedChanged"
+            "conflict" in [body, navigation] -> "divergentChanges"
+            body == "update" and shared?(binding) and action != "useSource" -> "sharedAudience"
+            true -> nil
           end
 
         {body, navigation, conflict}
+    end
+  end
+
+  defp decision_status("stale"), do: "conflict"
+  defp decision_status(value), do: value
+
+  defp retained_changes(body, navigation) do
+    for {dimension, value} <- [{"content", body}, {"navigation", navigation}], value == "stale" do
+      dimension
     end
   end
 

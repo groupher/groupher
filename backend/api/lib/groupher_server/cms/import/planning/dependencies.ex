@@ -21,8 +21,7 @@ defmodule GroupherServer.CMS.Import.Planning.Dependencies do
     edges = Enum.sort(Enum.uniq(edges ++ links))
     operations = Enum.map(operations, &mark_reuse(&1, reused))
 
-    conflicts =
-      for row <- operations, row["conflict"], do: issue(row, row["conflict"])
+    conflicts = Enum.flat_map(operations, &comparison_issues/1)
 
     duplicates =
       for {_, rows} <- Enum.group_by(pages, &{&1["targetKey"], &1["contentKey"]}),
@@ -35,10 +34,26 @@ defmodule GroupherServer.CMS.Import.Planning.Dependencies do
     {:ok,
      %{
        units: units(facts, edges),
-       operations: Enum.map(operations, &Map.drop(&1, ["link", "conflict"])),
+       operations: Enum.map(operations, &Map.drop(&1, ["link", "conflict", "retainedChanges"])),
        conflicts: Enum.sort(Enum.uniq(issues))
      }}
   end
+
+  defp comparison_issues(%{"conflict" => nil}), do: []
+
+  defp comparison_issues(%{"conflict" => code} = row)
+       when code in ~w(retainedChanged divergentChanges) do
+    dimensions = [{"content", row["contentDecision"]}, {"navigation", row["navigationDecision"]}]
+
+    for {dimension, "conflict"} <- dimensions do
+      reason =
+        if dimension in row["retainedChanges"], do: "retainedChanged", else: "divergentChanges"
+
+      Map.put(issue(row, reason), "dimension", dimension)
+    end
+  end
+
+  defp comparison_issues(%{"conflict" => code} = row), do: [issue(row, code)]
 
   defp page?(row) do
     row["nodeType"] == "page" and row["decision"] != "skip" and row["operation"] != "conflict"

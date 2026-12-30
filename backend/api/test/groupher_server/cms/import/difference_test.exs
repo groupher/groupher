@@ -4,7 +4,7 @@ defmodule GroupherServer.CMS.Import.DifferenceTest do
   import GroupherServer.CMS.Import.FlowHelpers
   alias CMS.Import.{Difference, Dispatch}
   alias CMS.Import.Model.{CollectionMapping, ContentMapping, Job, NavigationMapping}
-  alias CMS.Model.{ArticlePublicBody, CommunityAdmin, DocsTreeNode}
+  alias CMS.Model.{ArticlePublic, ArticlePublicBody, CommunityAdmin, DocsTreeNode}
 
   @cache :groupher_service_token_cache
   @token_key {"https://import.groupher.com/internal/import/dispatch", ["import:dispatch"]}
@@ -65,6 +65,9 @@ defmodule GroupherServer.CMS.Import.DifferenceTest do
     assert detail.body.source == %{status: "available", value: "<b>纯文本</b>", truncated: true}
     assert detail.body.base == %{status: "absent", value: nil, truncated: false}
     assert detail.body.local == detail.body.base
+    assert detail.article_title.source.value == "intro"
+    assert detail.article_title.base == detail.body.base
+    assert detail.article_title.local == detail.body.local
     assert detail.navigation.source.value["nodeKey"] == "intro"
     assert detail.assets.source.value == []
     refute String.contains?(Jason.encode!(detail), row.dataset_ref)
@@ -149,6 +152,7 @@ defmodule GroupherServer.CMS.Import.DifferenceTest do
     })
 
     baseline = %{
+      "sourceTitle" => "旧文章",
       "sourceRevision" => manifest["source"]["revision"],
       "sourceDigest" => content["sourceDigest"],
       "normalizedContentDigest" => content["normalizedContentDigest"],
@@ -179,6 +183,12 @@ defmodule GroupherServer.CMS.Import.DifferenceTest do
 
     assert {:ok, detail} = read(ctx)
     assert detail.body.base.status == "unavailable"
+    assert detail.article_title.base.value == "旧文章"
+    assert detail.article_title.source.value == content["title"]
+
+    assert detail.article_title.local.value ==
+             Repo.get_by!(ArticlePublic, article_id: doc.id).title
+
     assert detail.navigation.base.value == navigation
     assert detail.body.local.value == public.plain_text
 

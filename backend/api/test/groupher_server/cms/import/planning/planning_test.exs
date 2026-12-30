@@ -6,6 +6,69 @@ defmodule GroupherServer.CMS.Import.PlanningTest do
 
   @package_b Path.expand("../../../../../../../docs/import/m3-0/a/B", __DIR__)
 
+  test "页面正文和位置同名时仍独立解决冲突、撤销和复核保留凭据" do
+    row = binding("a", "intro")
+    local = Map.put(state("local"), "navigationDigest", digest("local navigation"))
+    row = %{row | "base" => state("old"), "local" => local}
+    input = %{fixture([{"a", "intro"}]) | "bindings" => [row]}
+
+    input =
+      put_in(
+        input,
+        [
+          "dataset",
+          "collections",
+          Access.at(0),
+          "tabs",
+          Access.at(0),
+          "groups",
+          Access.at(0),
+          "pages",
+          Access.at(0),
+          "title"
+        ],
+        "Source page"
+      )
+
+    body = %{"targetKey" => "a", "contentKey" => "intro", "action" => "keepLocal"}
+
+    nav = %{
+      "targetKey" => "a",
+      "sourceCollectionKey" => "a",
+      "nodeKey" => "page",
+      "action" => "useSource"
+    }
+
+    assert {:ok, initial} = Planning.build(input)
+
+    assert [%{"contentDecision" => "conflict", "navigationDecision" => "conflict"}] =
+             pages(initial)
+
+    assert Enum.sort(Enum.map(initial["conflicts"], & &1["dimension"])) == ~w(content navigation)
+
+    assert {:ok, body_only} = Planning.build(%{input | "decisions" => [body]})
+    assert [%{"dimension" => "navigation"}] = body_only["conflicts"]
+    assert {:ok, nav_only} = Planning.build(%{input | "decisions" => [nav]})
+    assert [%{"dimension" => "content"}] = nav_only["conflicts"]
+
+    assert {:ok, both} = Planning.build(%{input | "decisions" => [body, nav]})
+    assert both["conflicts"] == []
+
+    assert [%{"contentDecision" => "keepLocal", "navigationDecision" => "update"} = page] =
+             pages(both)
+
+    assert {:ok, ^both} = Planning.build(%{input | "decisions" => [nav, body]})
+
+    changed = Map.put(row, "retained", page["retained"])
+    changed = put_in(changed, ["local", "normalizedContentDigest"], digest("edited again"))
+    input = %{input | "bindings" => [changed], "decisions" => [nav]}
+    assert {:ok, stale} = Planning.build(input)
+    assert [%{"code" => "retainedChanged", "dimension" => "content"}] = stale["conflicts"]
+    assert [%{"contentDecision" => "conflict", "navigationDecision" => "update"}] = pages(stale)
+    skip = %{body | "action" => "skip"}
+    assert {:error, :import_input_invalid} = Planning.build(%{input | "decisions" => [skip, nav]})
+  end
+
   test "导航决定只认同一目标内绑定的来源节点，拒绝正文、重复键和越界身份" do
     input = fixture([{"a", "intro"}, {"b", "guide"}])
 
@@ -20,7 +83,7 @@ defmodule GroupherServer.CMS.Import.PlanningTest do
           [decision],
           [decision, decision],
           [Map.put(decision, "sourceCollectionKey", "b")],
-          [Map.put(decision, "nodeKey", "page")],
+          [Map.put(decision, "nodeKey", "absent")],
           [Map.put(decision, "action", "share")],
           [Map.put(decision, "contentKey", "intro")]
         ] do

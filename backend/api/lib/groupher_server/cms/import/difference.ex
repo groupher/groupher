@@ -26,7 +26,7 @@ defmodule GroupherServer.CMS.Import.Difference do
   @resource "https://import.groupher.com/internal/import/dispatch"
   @max_text 64 * 1024
 
-  @doc "读取一项操作。正文、导航和资源分别包含 base、source、local 三侧。"
+  @doc "读取一项操作。文章标题、正文、导航和资源分别包含 base、source、local 三侧。"
   def read(community, job_id, actor, input) do
     with {:ok, ^job_id} <- Ecto.UUID.cast(job_id),
          {:ok, key} <- identity(input),
@@ -34,7 +34,7 @@ defmodule GroupherServer.CMS.Import.Difference do
          {:ok, body} <- read_text(frozen.body),
          {:ok, current} <- capture(community, job_id, actor, key),
          true <- current == frozen do
-      {:ok, %{body: body, navigation: frozen.navigation, assets: frozen.assets}}
+      {:ok, %{frozen | body: body} |> Map.delete(:digest)}
     else
       false -> {:error, :import_intent_conflict}
       {:error, _} = error -> error
@@ -159,12 +159,27 @@ defmodule GroupherServer.CMS.Import.Difference do
         local: local.assets
       }
 
-      {:ok, %{body: body, navigation: navigation, assets: assets}}
+      article_title = article_title(dataset, content, binding)
+      {:ok, %{article_title: article_title, body: body, navigation: navigation, assets: assets}}
     else
       false -> {:error, :import_intent_conflict}
       {:error, _} = error -> error
     end
   end
+
+  # 原生包的内容标题来自首个目录位置，只参与导航展示。
+  defp article_title(%{"source" => %{"platform" => "github"}}, %{} = content, binding) do
+    %{
+      base: title_side(binding["base"]["sourceTitle"]),
+      source: title_side(content["title"]),
+      local: title_side(binding["local"]["title"])
+    }
+  end
+
+  defp article_title(_, _, _), do: %{base: absent(), source: absent(), local: absent()}
+
+  defp title_side(nil), do: absent()
+  defp title_side(title), do: text_side(title)
 
   defp baseline(_, nil, _), do: absent()
   defp baseline(_, _, nil), do: absent()

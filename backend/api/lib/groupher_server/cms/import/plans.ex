@@ -142,7 +142,8 @@ defmodule GroupherServer.CMS.Import.Plans do
     keys = ~w(targetKey sourceCollectionKey nodeKey contentKey)
 
     Enum.any?(conflicts, fn issue ->
-      issue["code"] in ~w(divergentChanges sharedAudience retainedChanged) and
+      issue["dimension"] != "navigation" and
+        issue["code"] in ~w(divergentChanges sharedAudience retainedChanged) and
         Map.take(issue, keys) == Map.take(operation, keys)
     end)
   end

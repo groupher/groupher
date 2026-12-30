@@ -141,15 +141,19 @@ defmodule GroupherServer.CMS.Import.LocalComparisonTest do
       base = %{
         "codecVersion" => "plate-v1",
         "navigationDigest" => "nav",
+        "sourceTitle" => item["title"],
         "normalizedContentDigest" => item["normalizedContentDigest"],
         "localDigest" => "before",
         "assetDigests" => %{"diagram" => Datasets.digest("original")}
       }
 
       current = %{
-        base
-        | "localDigest" => "after",
-          "assetDigests" => %{"diagram" => Datasets.digest(local)}
+        "codecVersion" => base["codecVersion"],
+        "navigationDigest" => base["navigationDigest"],
+        "normalizedContentDigest" => base["normalizedContentDigest"],
+        "title" => item["title"],
+        "localDigest" => "after",
+        "assetDigests" => %{"diagram" => Datasets.digest(local)}
       }
 
       binding = %{

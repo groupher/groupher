@@ -477,11 +477,12 @@ defmodule GroupherServer.CMS.Import.Mappings do
 
     baseline = Map.put(baseline, "navigationDigest", navigation)
 
+    # 导航回到原基线时摘要可能相同，旧保留凭据仍须失效。保留中的维度在提交后重建。
+    Repo.delete_all(from(d in RetainedDecision, where: d.content_mapping_id == ^mapping.id))
+
     if baseline == mapping.baseline do
       {:ok, mapping}
     else
-      Repo.delete_all(from(d in RetainedDecision, where: d.content_mapping_id == ^mapping.id))
-
       Repo.update(
         Ecto.Changeset.change(mapping, baseline: baseline, revision: mapping.revision + 1)
       )

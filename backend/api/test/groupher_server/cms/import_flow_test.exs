@@ -760,6 +760,121 @@ defmodule GroupherServer.CMS.ImportFlowTest do
     refute row(job).result["unitReceipts"]
   end
 
+  for {content_action, nav_action, content_decision, nav_decision} <- [
+        {nil, "useSource", "keepLocal", "update"},
+        {"useSource", nil, "update", "keepLocal"},
+        {"keepLocal", "useSource", "keepLocal", "update"},
+        {"useSource", "keepLocal", "update", "keepLocal"}
+      ] do
+    test "页面正文 #{content_action || "自动"} 与导航 #{nav_action || "自动"} 分别提交并回读", ctx do
+      check_page_actions(
+        ctx,
+        unquote(content_action),
+        unquote(nav_action),
+        unquote(content_decision),
+        unquote(nav_decision)
+      )
+    end
+  end
+
+  defp check_page_actions(ctx, body_action, navigation_action, content_decision, nav_decision) do
+    original = %{"intro" => bag("Original")}
+    commit(ctx, original)
+    [mapping] = mappings(ctx)
+    work = draft(mapping.article_id)
+
+    assert {:ok, _} =
+             CMS.Articles.save_working_copy(
+               Repo.get!(Article, mapping.article_id),
+               ctx.site,
+               work.id,
+               %{body_bag: mock_body_bag(mock_rich_text("Local body"))},
+               work.revision,
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    local = draft(mapping.article_id)
+    rename_navigation(ctx, :page, "Local page")
+    bodies = if body_action, do: %{"intro" => bag("Source body")}, else: original
+    data = manifest(bodies)
+
+    data =
+      if navigation_action do
+        put_in(
+          data,
+          [
+            "collections",
+            Access.at(0),
+            "tabs",
+            Access.at(0),
+            "groups",
+            Access.at(0),
+            "pages",
+            Access.at(0),
+            "title"
+          ],
+          "Source page"
+        )
+      else
+        data
+      end
+
+    reviewed = review(ctx.site, ctx.actor, data)
+    selected = select(ctx.site, ctx.actor, reviewed, [target(ctx.site)])
+
+    choices =
+      [
+        body_action && %{target_key: "desktop", content_key: "intro", action: body_action},
+        navigation_action &&
+          %{
+            target_key: "desktop",
+            source_collection_key: "manual",
+            node_key: "intro",
+            action: navigation_action
+          }
+      ]
+      |> Enum.reject(&is_nil/1)
+
+    selected = select(ctx.site, ctx.actor, selected, [target(ctx.site)], choices)
+    assert selected.plan["conflicts"] == []
+
+    assert [%{"contentDecision" => ^content_decision, "navigationDecision" => ^nav_decision}] =
+             Enum.filter(selected.plan["operations"], &(&1["nodeKey"] == "intro"))
+
+    job = confirm(ctx, selected, choices)
+    key = claim_unit(job, hd(job.plan["units"]))
+
+    if content_decision == "update" do
+      assert {:ok, _} = stage(key, bodies, ["intro"])
+    end
+
+    assert {:ok, receipt} = Import.apply(principal(), key)
+    assert {:ok, ^receipt} = Import.apply(principal(), key)
+
+    assert navigation(ctx, :page).title ==
+             if(nav_decision == "update", do: "Source page", else: "Local page")
+
+    persisted = draft(mapping.article_id)
+
+    if content_decision == "keepLocal" do
+      assert persisted == local
+    else
+      assert CMS.Articles.Body.document(persisted).plain_text == "Source body"
+    end
+
+    reviewed = review(ctx.site, ctx.actor, data)
+    repeated = select(ctx.site, ctx.actor, reviewed, [target(ctx.site)])
+    assert repeated.plan["conflicts"] == []
+    [page] = Enum.filter(repeated.plan["operations"], &(&1["nodeKey"] == "intro"))
+
+    assert page["contentDecision"] ==
+             if(content_decision == "keepLocal", do: "keepLocal", else: "skip")
+
+    assert page["navigationDecision"] ==
+             if(nav_decision == "keepLocal", do: "keepLocal", else: "skip")
+  end
+
   defp navigation(ctx, type) do
     Repo.get_by!(DocsTreeNode,
       collection_id: ctx.site.docs_collection_id,

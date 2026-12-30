@@ -14,6 +14,7 @@ defmodule GroupherServer.CMS.Import.Planning.MappingConfirmationTest do
 
     base = %{
       "codecVersion" => "plate-v1",
+      "sourceTitle" => content["title"],
       "normalizedContentDigest" => Datasets.digest("base"),
       "assetDigests" => %{},
       "navigationDigest" => "nav",
@@ -21,9 +22,11 @@ defmodule GroupherServer.CMS.Import.Planning.MappingConfirmationTest do
     }
 
     local = %{
-      base
-      | "normalizedContentDigest" => Datasets.digest("local"),
-        "localDigest" => Datasets.digest("after")
+      "title" => content["title"],
+      "assetDigests" => base["assetDigests"],
+      "navigationDigest" => base["navigationDigest"],
+      "normalizedContentDigest" => Datasets.digest("local"),
+      "localDigest" => Datasets.digest("after")
     }
 
     binding = %{
@@ -139,7 +142,8 @@ defmodule GroupherServer.CMS.Import.Planning.MappingConfirmationTest do
       assert is_nil(operation["conflict"])
     end
 
-    facts = put_in(ctx.facts, [:bindings, @position, "local"], ctx.binding["base"])
+    local = Map.put(ctx.binding["base"], "title", ctx.binding["base"]["sourceTitle"])
+    facts = put_in(ctx.facts, [:bindings, @position, "local"], local)
     facts = put_in(facts, [:bindings, @position, "audienceDigest"], "shared")
     assert compare(%{ctx | facts: facts}, "confirmMapping")["conflict"] == "sharedAudience"
   end

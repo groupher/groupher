@@ -520,6 +520,86 @@ defmodule GroupherServer.CMS.Import.JobDispatchTest do
 
     assert Repo.get!(ContentMapping, mapping.id) == mapping
 
+    page =
+      Repo.get_by!(DocsTreeNode,
+        collection_id: site.docs_collection_id,
+        stage: :draft,
+        doc_id: mapping.article_id
+      )
+
+    assert {:ok, queue} = CMS.DocTree.Publish.Queue.read(site)
+
+    assert {:ok, _} =
+             CMS.DocTree.Commands.UpdateWorkspaceNode.execute(
+               site,
+               queue.tree_lock_version,
+               page.node_id,
+               %{title: "Local page"},
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
+    nav_source =
+      put_in(
+        dataset,
+        [
+          "collections",
+          Access.at(0),
+          "tabs",
+          Access.at(0),
+          "groups",
+          Access.at(0),
+          "pages",
+          Access.at(0),
+          "title"
+        ],
+        "Source page"
+      )
+
+    nav = %{
+      target_key: "desktop",
+      source_collection_key: "manual",
+      node_key: "intro",
+      action: "useSource"
+    }
+
+    preview = FlowHelpers.review(site, ctx.actor, nav_source)
+    blocked = FlowHelpers.select(site, ctx.actor, preview, [target])
+    compared = FlowHelpers.select(site, ctx.actor, blocked, [target], [decision])
+
+    assert [%{"code" => "divergentChanges", "dimension" => "navigation"}] =
+             compared.plan["conflicts"]
+
+    assert {:error, :import_intent_conflict} =
+             CMS.select_doc_import_targets(
+               site,
+               compared.job_id,
+               ctx.actor,
+               FlowHelpers.selection(compared, [target], [forced, nav])
+             )
+
+    chosen = FlowHelpers.select(site, ctx.actor, compared, [target], [decision, nav])
+    assert chosen.plan["conflicts"] == []
+
+    assert [%{"contentDecision" => "skip", "navigationDecision" => "update"}] =
+             Enum.filter(chosen.plan["operations"], &(&1["contentKey"] == "intro"))
+
+    revoked = FlowHelpers.select(site, ctx.actor, chosen, [target], [nav])
+    assert [%{"code" => "unresolvedIdentity"}] = revoked.plan["conflicts"]
+    assert {:ok, _} = CMS.cancel_doc_import(site, revoked.job_id, ctx.actor)
+
+    assert {:ok, queue} = CMS.DocTree.Publish.Queue.read(site)
+
+    assert {:ok, _} =
+             CMS.DocTree.Commands.UpdateWorkspaceNode.execute(
+               site,
+               queue.tree_lock_version,
+               page.node_id,
+               %{title: page.title},
+               ctx.actor,
+               Ecto.UUID.generate()
+             )
+
     local = mock_body_bag(mock_rich_text("Local edit"))
 
     assert {:ok, _} =
