@@ -2,9 +2,17 @@ import { expect, it } from 'vitest'
 
 import { collectionHref, hasDoc, publicNodePath, publicPagePath } from './helper'
 
-it('切换集合时只替换站内文档链接的集合参数', () => {
-  expect(collectionHref('/home/doc/1/start?collection=old&tab=guide#intro', 'sdk')).toBe(
-    '/home/doc/1/start?collection=sdk&tab=guide#intro',
+it.each([
+  ['Link', '/home/doc?collection=cloud&node=setup#install'],
+  ['Pin', '/home/doc?collection=cloud&node=quick-start'],
+  ['正文', '/home/doc/1/start?collection=old&tab=guide#intro'],
+])('保留 %s 显式指定的目标集合', (_, href) => {
+  expect(collectionHref(href, 'sdk')).toBe(href)
+})
+
+it('仅为未指定集合的站内文档链接补充当前集合', () => {
+  expect(collectionHref('/home/doc/1/start?tab=guide#intro', 'sdk')).toBe(
+    '/home/doc/1/start?tab=guide&collection=sdk#intro',
   )
   expect(collectionHref('/doc/1/start#intro', 'sdk')).toBe('/doc/1/start?collection=sdk#intro')
   expect(collectionHref('https://example.com/doc', 'sdk')).toBe('https://example.com/doc')

@@ -8,13 +8,14 @@ export const normalizePath = (path?: string | null): string => {
   return path.endsWith('/') ? path.slice(0, -1) : path
 }
 
-/** 集合只跟随本站文档路径，保留原查询参数与锚点。 */
+/** 仅为未指定目标集合的站内文档链接补充当前集合。 */
 export const collectionHref = (href: string, slug?: string): string => {
   if (!slug || !/^\/(?:[^/?#]+\/)?doc(?:[/?#]|$)/.test(href)) return href
   const [path, hash = ''] = href.split(/(?=#)/, 2)
   const queryStart = path.indexOf('?')
   const pathname = queryStart < 0 ? path : path.slice(0, queryStart)
   const search = new URLSearchParams(queryStart < 0 ? '' : path.slice(queryStart + 1))
+  if (search.has('collection')) return href
   search.set('collection', slug)
   return `${pathname}?${search}${hash}`
 }
