@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { graphqlQueryOptions } from '~/query'
 import type { TDocPublicTree, TDocPublicTreeQuery } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import useCommunity from '~/stores/community/hooks'
 
 import { useDocCollection } from './collection'
@@ -17,9 +18,18 @@ export default function usePublicTree(initialTree?: TDocPublicTree | null): TDoc
   const { selected } = useDocCollection()
   const collectionId = selected.id
 
-  const { data } = useQuery(
-    graphqlQueryOptions<TDocPublicTreeQuery>(S.docPublicTree, { community, collectionId }),
-  )
-
-  return data?.docPublicTree ?? initialTree ?? EMPTY_TREE
+  const { accountScope } = useAccount()
+  const query = useQuery({
+    ...graphqlQueryOptions<TDocPublicTreeQuery>(
+      S.docPublicTree,
+      { community, collectionId },
+      accountScope ? { accountScope } : { publicOnly: true },
+    ),
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    retry: false,
+  })
+  if (query.isError || query.isFetching || query.isPending) return initialTree ?? EMPTY_TREE
+  return query.data?.docPublicTree ?? EMPTY_TREE
 }

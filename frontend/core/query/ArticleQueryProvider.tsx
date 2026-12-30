@@ -100,9 +100,14 @@ export default function ArticleQueryProvider({
 
   const articleQuery = useQuery({
     ...Q.article.detail(community, thread, innerId, accountScope),
-    initialData: initialArticle || undefined,
+    initialData: thread === 'DOC' ? undefined : initialArticle || undefined,
   })
-  const state = useArticleState(articleQuery.data)
+  // Docs 的 SSR 正文只在首屏渲染，不写入跨身份复用的 Query 缓存。
+  const content =
+    thread === 'DOC' && (articleQuery.isError || articleQuery.isFetching || articleQuery.isPending)
+      ? initialArticle
+      : articleQuery.data
+  const state = useArticleState(content)
   const value = useMemo(
     () => ({
       article: state?.content || null,

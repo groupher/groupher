@@ -23,7 +23,7 @@ export const graphqlQueryOptions = <
 >(
   document: TDocument,
   variables: TVariables,
-  options?: { queryKey?: readonly unknown[]; accountScope?: string | null },
+  options?: { queryKey?: readonly unknown[]; accountScope?: string | null; publicOnly?: boolean },
 ) =>
   queryOptions({
     queryKey:
@@ -45,5 +45,5 @@ export const graphqlQueryOptions = <
         : browserGraphQLRequest<
             [TOverride] extends [never] ? ResultOf<TDocument> : TOverride,
             TVariables
-          >(document, variables),
+          >(document, variables, options?.publicOnly ? { signal, publicOnly: true } : undefined),
   })

@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router'
 import type { DocCoverQuery } from '~/graphql/generated/graphql'
 import { graphqlQueryOptions } from '~/query'
 import type { TDocCoverLayout, TDocFAQLayout, TDocFaq } from '~/spec'
+import useAccount from '~/stores/account/hooks'
 import { useArticleUI } from '~/stores/article/hooks'
 import useCommunity from '~/stores/community/hooks'
 import useDsb from '~/stores/dsb/hooks'
@@ -34,14 +35,20 @@ export default function useLogic(): TRet {
   const { selected } = useDocCollection()
   const collectionId = selected.id
   const navigate = useNavigate()
-  const { data } = useQuery(
-    graphqlQueryOptions<DocCoverQuery>(S.docCover, {
-      community,
-      collectionId,
-      view: DOC_COVER_VIEW.PUBLIC,
-    }),
-  )
-  const docCoversData = collectionCover(data?.docCover, selected.slug)
+  const { accountScope } = useAccount()
+  const query = useQuery({
+    ...graphqlQueryOptions<DocCoverQuery>(
+      S.docCover,
+      { community, collectionId, view: DOC_COVER_VIEW.PUBLIC },
+      accountScope ? { accountScope } : { publicOnly: true },
+    ),
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    retry: false,
+  })
+  const cover = query.isError || query.isFetching ? undefined : query.data?.docCover
+  const docCoversData = collectionCover(cover, selected.slug)
 
   const gotoDetailLayout = (): void => {
     article$.commit({ isFAQArticleLayout: false })

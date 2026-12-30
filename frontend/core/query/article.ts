@@ -133,6 +133,9 @@ const detail = (
 ) =>
   queryOptions({
     ...postRead(articleQueryKeys.detail(community, thread, innerId), scope),
+    ...(thread === THREAD.DOC
+      ? { staleTime: 0, gcTime: 0, refetchOnMount: 'always' as const, retry: false }
+      : {}),
     queryFn: async () => {
       const article = { community, thread, innerId: String(innerId) }
       if (thread === THREAD.CHANGELOG) {
@@ -146,9 +149,7 @@ const detail = (
         return data.blog as unknown as TPost
       }
       if (thread === THREAD.DOC) {
-        const data = await browserGraphQLRequest(doc, {
-          article,
-        })
+        const data = await browserGraphQLRequest(doc, { article }, reader(scope))
         return data.doc as unknown as TPost
       }
       const data = await browserGraphQLRequest(post, { article }, reader(scope))

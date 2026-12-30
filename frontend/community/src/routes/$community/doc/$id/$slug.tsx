@@ -4,9 +4,11 @@ import { loadResourceWithStatus } from '@community/query/restrictedResource'
 import { loadDoc, loadDocNode } from '@community/server/community'
 import { communityPublicPath } from '@community/server/public-path'
 import { createFileRoute, notFound } from '@tanstack/react-router'
+import { useSyncExternalStore } from 'react'
 
 import { THREAD } from '~/const/thread'
 import ArticleQueryProvider from '~/query/ArticleQueryProvider'
+import useAccount from '~/stores/account/hooks'
 import ArticleFooter from '~/unit/ArticleView/ArticleFooter'
 import PostSubscription from '~/unit/CommunitySubscription/PostSubscription'
 import DocThread from '~/unit/DocThread'
@@ -72,16 +74,36 @@ function detailCanonical(path: string, collection?: string, node?: string) {
   return collection && node ? `${href}&node=${encodeURIComponent(node)}` : href
 }
 
+const subscribeHydration = () => () => {}
+
 function DocArticle() {
-  const { restricted } = Route.useLoaderData()
+  const { doc, restricted } = Route.useLoaderData()
+  const { docPublicTree } = Route.useRouteContext()
+  const hydrated = useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  )
   const { community, id } = Route.useParams()
+  const { accountScope } = useAccount()
   if (restricted) {
     return <RestrictedResource node={restricted} />
   }
   return (
-    <ArticleQueryProvider community={community} innerId={id} thread={THREAD.DOC}>
+    <ArticleQueryProvider
+      initialArticle={hydrated ? undefined : doc}
+      accountScope={accountScope ?? undefined}
+      community={community}
+      innerId={id}
+      thread={THREAD.DOC}
+    >
       <>
-        <DocThread article community={community} innerId={Number(id)} />
+        <DocThread
+          article
+          initialTree={hydrated ? undefined : docPublicTree}
+          community={community}
+          innerId={Number(id)}
+        />
         <PostSubscription thread='DOC' innerId={Number(id)} />
         <ArticleFooter />
       </>

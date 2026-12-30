@@ -128,6 +128,9 @@ const sessionLoaders = new Set([
   'loadArticleStats',
   'loadTicket',
   'loadPostTicketProgress',
+  'loadDocCollections',
+  'loadDocNode',
+  'loadDocTree',
   'loadDoc',
   'loadComments',
 ])
