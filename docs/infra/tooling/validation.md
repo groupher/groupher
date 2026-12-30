@@ -89,5 +89,6 @@ Scale the explanation and checks to the risk. AI advice alone is not evidence; t
 
 - 日常后端使用 `pnpm verify:affected --backend --testgraph`。是否扩大到完整套件仍由上面的规则和 Mix 清单决定。只有原本就需要全量时才加 `--full`。不要为采样、补齐影子数据或检查是否接入而运行测试。
 - 未接入或观测路径异常时，下一次获授权的验证去掉 `--testgraph`，保留原参数和范围。若没有 `verify:affected`，沿用该分支既有后端验收入口。已执行的失败仍须处理，不因收据缺失或 Hub 离线重跑，不用局部通过覆盖失败。正式 CI、独立对照、真实数据库和 SQL 性能要求不变。
-- 先查 `.playwright/testgraph/<运行 ID>/result.json`。有完整 V3 计划时，使用其中的 bind 和 `node scripts/testgraph/read.mjs <verificationId> <attempt> summary`。查优先原因用 `impact`，查失败断言用 `diagnostics`。已有 Dev Hub MCP 时按[只读工具说明](../../../.agents/skills/dev-hub/SKILL.md)查询同一工作树、验证 ID 和尝试次数。stale 或规划回退可能没有 V3 计划。离线时查本地收据，过期、漂移或缺失不能签收。
+- 查询实时进度时，使用启动时打印的 `verificationId` 和 `attempt`，或用 `node scripts/testgraph/read.mjs active` 确认本树对应的 `id` 和 `attempt`。用 `node scripts/testgraph/read.mjs <verificationId> <attempt> summary` 查摘要，按需将末项换为 `impact` 或 `diagnostics`。重试后重新核对，运行目录名不能当作 verificationId。
+- 验证结束后再查本树 `.playwright/testgraph/<运行 ID>/result.json`。stale 或规划回退可能没有 V3 计划，此时以本地终态收据为准。已有 Dev Hub MCP 时按[只读工具说明](../../../.agents/skills/dev-hub/SKILL.md)查询同一工作树、验证 ID 和尝试次数。离线时查本地收据，过期、漂移或缺失不能签收。
 - 连续改动后核对缓存命中、预测墙钟和原生范围。正常全量结束或发生漏选、归属不明、失败、跳过、排除时，按[观察期指南](../../../scripts/testgraph/README.md)复核 `shadow-review.json` 和 `dev-cost.json`，异常再读事前 `shadow.json`、分批原始事件与探针收据。采集完整、本轮预测核对、长期授权独立判断。影子结果不得缩小正式范围，L3/L4 不放行，未配对不报告净收益。

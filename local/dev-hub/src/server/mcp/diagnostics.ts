@@ -32,7 +32,11 @@ function matches(event: Event, issue: Failure) {
   if (issue.code !== 'execution' || typeof issue.key !== 'string') return false
   // 进度事件以原生测试键的 JSON 摘要标识失败。
   const digest = createHash('sha256').update(JSON.stringify(issue.key)).digest('hex')
-  return event.errorRef === 'failure-' + digest
+  const id = 'failure-' + digest
+  return (
+    event.errorRef === id ||
+    (event.errorRef.startsWith(id + '-') && !!assertionValues(event.errorRef))
+  )
 }
 
 function eventId(event: Event, ref: Ref) {

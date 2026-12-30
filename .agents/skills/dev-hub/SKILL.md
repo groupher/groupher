@@ -88,6 +88,7 @@ Hub 的 Web 启动、开发 API 和桌面端冷启动共用一套准备流程。
 ## Agent 日常验证与只读查询
 
 - 先确认当前工作树和验证要求。已提供 `verify:affected`、`--testgraph` 和对应实现时，获授权的日常后端验证使用 `pnpm verify:affected --backend --testgraph`。只有原任务需要全量才使用 `pnpm verify:affected --backend --full --testgraph`。共享变更、历史基线或 Mix 清单失效可能自动扩大范围，不为采样额外执行验证。
-- 只查进度时先看本树 `.playwright/testgraph/<运行 ID>/result.json`。有 V3 计划时用 `node scripts/testgraph/read.mjs <verificationId> <attempt> summary`，按需将末项换为 `impact` 或 `diagnostics`。重试后重新取引用，运行目录名不能当作 verificationId。
+- 查询实时进度时，使用启动时打印的 `verificationId` 和 `attempt`，或用 `node scripts/testgraph/read.mjs active` 确认本树对应的 `id` 和 `attempt`。用 `node scripts/testgraph/read.mjs <verificationId> <attempt> summary` 查摘要，按需将末项换为 `impact` 或 `diagnostics`。重试后重新核对，运行目录名不能当作 verificationId。
+- 验证结束后再查本树 `.playwright/testgraph/<运行 ID>/result.json`。stale 或规划回退可能没有 V3 计划，此时以本地终态收据为准。
 - 通过 Dev Hub MCP 查询时先用 `tools/list` 确认工具。`devhub_status` 查服务和活动验证，`devhub_impact` 查范围、优先原因与回退，`devhub_verification` 查进度、首败和时效，`devhub_diagnostics` 查断言预期和实际值。按需用游标或首败 errorId 展开。函数关系用 CodeGraph，业务数据用获授权的产品 MCP。
 - 查询不启动服务、不重算、不跑测试。Hub 离线时说明离线，改读本地收据。仅明确要求历史时传 `history: true`。过期、缺失或漂移时报告缺口，身份冲突或越权直接拒绝。采集完整、本轮预测匹配均不能授权 L3/L4 或减少必测项。未接入或观测异常时按[验证指南](../../../docs/infra/tooling/validation.md)恢复原生入口，保留原范围和失败。详见[观察收据与复核条件](../../../scripts/testgraph/README.md)。

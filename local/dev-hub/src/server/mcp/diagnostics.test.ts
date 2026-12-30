@@ -80,6 +80,31 @@ test('按执行器和类别分组，首败按原生键摘要定位，敏感字�
   assert.equal(diagnostics(detail, { errorId: secret }, ref).error, 'unauthorized')
 })
 
+test('实时首败仅按同一执行器、测试键和已知布尔断言后缀定位', () => {
+  const detail = fixture()
+  detail.snapshot.failures = []
+  const event = detail.snapshot.activity.firstFailure!
+  const base = event.errorRef
+  for (const suffix of ['', '-true-false', '-false-true']) {
+    event.errorRef = base + suffix
+    const first = firstFailure(detail, ref)!
+    assert.equal(first.entryId, ref('entry', JSON.stringify(['p', secret])))
+    assert.equal(first.case, 'comment.page')
+    assert.equal(diagnostics(detail, { errorId: String(first.id) }, ref).summary.confirmed, false)
+  }
+  for (const errorRef of [
+    base + '-true-true',
+    base + '-false-true-extra',
+    'failure-' + '0'.repeat(64) + '-true-false',
+  ]) {
+    event.errorRef = errorRef
+    assert.equal(firstFailure(detail, ref)?.entryId, undefined)
+  }
+  event.errorRef = base + '-true-false'
+  event.producerId = 'q'
+  assert.equal(firstFailure(detail, ref)?.entryId, undefined)
+})
+
 test('活动首败保留独立引用，历史记录没有时序时不猜测首败', () => {
   const detail = fixture()
   const first = firstFailure(detail, ref)!
