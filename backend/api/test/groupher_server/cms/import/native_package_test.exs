@@ -17,6 +17,66 @@ defmodule GroupherServer.CMS.Import.NativePackageTest do
   def record_query(_, _, _, {pid, ref}) when pid == self(), do: send(pid, {:query, ref})
   def record_query(_, _, _, _), do: :ok
 
+  test "来源集合、节点与正文键按 255 字节校验，目标键仍限 128 字节" do
+    files = sample("A")
+    manifest = Jason.decode!(files["manifest.json"])
+
+    target = %{
+      target_key: String.duplicate("t", 128),
+      existing_collection_id: Ecto.UUID.generate()
+    }
+
+    for key <- [
+          String.duplicate("a", 128),
+          String.duplicate("a", 129),
+          String.duplicate("a", 255),
+          String.duplicate("a", 256),
+          String.duplicate("文", 85),
+          String.duplicate("文", 85) <> "a"
+        ] do
+      navigation = %{
+        target_key: target.target_key,
+        source_collection_key: key,
+        node_key: key,
+        action: "useSource"
+      }
+
+      content = %{target_key: target.target_key, content_key: key, action: "keepLocal"}
+
+      input = %{
+        plan_revision: 1,
+        targets: [Map.put(target, :source_collection_keys, [key])],
+        decisions: []
+      }
+
+      raw = put_in(manifest, ["collections", Access.at(0), "sourceCollectionKey"], key)
+      package = Map.put(files, "manifest.json", Jason.encode!(raw))
+
+      if byte_size(key) <= 255 do
+        assert {:ok, _} = NativePackage.validate(package)
+        assert {:ok, _} = CMS.Import.Targets.validate(input)
+        assert CMS.Import.Targets.decision?(navigation)
+        assert CMS.Import.Targets.decision?(content)
+      else
+        assert {:error, %{stage: "limit", path: "collections.0.sourceCollectionKey"}} =
+                 NativePackage.validate(package)
+
+        assert {:error, :import_input_invalid} = CMS.Import.Targets.validate(input)
+        refute CMS.Import.Targets.decision?(navigation)
+        refute CMS.Import.Targets.decision?(content)
+      end
+    end
+
+    oversized =
+      Map.merge(target, %{
+        target_key: String.duplicate("t", 129),
+        source_collection_keys: ["desktop"]
+      })
+
+    assert {:error, :import_input_invalid} =
+             CMS.Import.Targets.validate(%{plan_revision: 1, targets: [oversized], decisions: []})
+  end
+
   test "A 与 B 保留原始图片、共享身份及双向引用，校验过程没有 SQL", %{ref: ref} do
     assert {:ok, a} = NativePackage.validate(sample("A"))
     assert a.manifest["scope"] == "public"

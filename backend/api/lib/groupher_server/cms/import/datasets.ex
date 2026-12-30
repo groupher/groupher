@@ -130,8 +130,14 @@ defmodule GroupherServer.CMS.Import.Datasets do
 
   defp valid_diagnostic?(_), do: false
 
+  # 正文标题按 Unicode 码点计数，导航标题由 TargetTree 单独校验。
+  defp title?(value) do
+    is_binary(value) and value != "" and String.valid?(value) and
+      not String.contains?(value, <<0>>) and length(String.codepoints(value)) <= 255
+  end
+
   defp valid_content?(content) do
-    label?(content["title"]) and Manifest.valid_path?(content["bodyRef"]) and
+    title?(content["title"]) and Manifest.valid_path?(content["bodyRef"]) and
       digest?(content["sourceDigest"]) and digest?(content["normalizedContentDigest"]) and
       is_list(content["links"]) and is_list(content["assetKeys"]) and
       Enum.all?(content["assetKeys"], &label?/1)

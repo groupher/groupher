@@ -52,6 +52,24 @@ const rejected = (run: () => unknown, stage: string, reason: string) => {
 }
 
 describe('原生包 v2', () => {
+  it.each([
+    ['a'.repeat(128), true],
+    ['a'.repeat(129), true],
+    ['a'.repeat(255), true],
+    ['a'.repeat(256), false],
+    ['文'.repeat(85), true],
+    ['文'.repeat(85) + 'a', false],
+  ] as const)('按 UTF-8 字节数核对来源集合键 %#', (key, valid) => {
+    const pkg = load('A')
+    pkg.manifest.collections[0].sourceCollectionKey = key
+    pkg.files.set('manifest.json', json(pkg.manifest))
+    if (valid) {
+      expect(decodeNativePackage(pkg.files).manifest.collections[0].sourceCollectionKey).toBe(key)
+    } else {
+      rejected(() => decodeNativePackage(pkg.files), 'limit', '字段过长')
+    }
+  })
+
   it.each(['A', 'B'])(
     '读取 %s 原始文件，保留完整导航与正文，允许已校验 PNG 进入授权流程',
     (name) => {

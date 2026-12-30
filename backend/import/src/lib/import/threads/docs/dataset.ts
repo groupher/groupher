@@ -54,7 +54,7 @@ const canonicalBlocked = (value: unknown): unknown => {
 export const normalizedDigest = (body: unknown, rawNodes: boolean) =>
   sha256(JSON.stringify(rawNodes ? canonicalBlocked(body) : canonicalizeValue(body)))
 
-/** 校验标题和正文键的字节长度，按键摘要保存正文，返回包含文件引用和规范摘要的条目。 */
+/** 按字符校验正文标题，按 UTF-8 字节校验正文键，按键摘要保存正文，返回包含文件引用和规范摘要的条目。 */
 export const storeContent = async (
   store: PreviewStore,
   instanceId: string,
@@ -62,8 +62,15 @@ export const storeContent = async (
   body: unknown,
   blocked = false,
 ): Promise<DatasetContent> => {
-  if (Buffer.byteLength(data.title) > 255 || Buffer.byteLength(data.contentKey) > 255) {
-    throw new ContractError('contents', 'title or key exceeds 255 bytes')
+  if (!data.title || data.title.includes('\0') || Array.from(data.title).length > 255) {
+    throw new ContractError('contents', 'invalid title or more than 255 characters')
+  }
+  if (
+    !data.contentKey ||
+    data.contentKey.includes('\0') ||
+    Buffer.byteLength(data.contentKey) > 255
+  ) {
+    throw new ContractError('contents', 'invalid key or more than 255 bytes')
   }
   const bodyRef = `bodies/${sha256(data.contentKey)}.json`
   const normalizedContentDigest = normalizedDigest(body, blocked)

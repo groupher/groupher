@@ -8,7 +8,7 @@ defmodule GroupherServer.CMS.Import.NativePackage.Manifest do
   alias GroupherServer.CMS
   alias CMS.Import.NativePackage.JSON
 
-  @node [{"nodeKey", :id}, {"title", :title}]
+  @node [{"nodeKey", :source_key}, {"title", :title}]
   @fields %{
     root: [
       {"version", {:const, 2}},
@@ -19,26 +19,30 @@ defmodule GroupherServer.CMS.Import.NativePackage.Manifest do
       {"collections", {:array, :collection}}
     ],
     content: [
-      {"contentKey", :id},
+      {"contentKey", :source_key},
       {"codec", {:const, "plate-v1"}},
       {"path", :path},
       {"digest", :string}
     ],
-    asset: [{"assetKey", :id}, {"path", :path}, {"digest", :string}],
+    asset: [{"assetKey", :source_key}, {"path", :path}, {"digest", :string}],
     collection: [
-      {"sourceCollectionKey", :id},
+      {"sourceCollectionKey", :source_key},
       {"title", :title},
       {"slug", :id},
       {"tabs", {:array, :tab}},
       {"pins", {:array, :pin}}
     ],
-    pin: [{"nodeKey", :id}],
+    pin: [{"nodeKey", :source_key}],
     tab: @node ++ [{"groups", {:array, :group}}],
     group: @node ++ [{"pages", {:array, :entry}}],
     nested: @node ++ [{"type", {:const, "group"}}, {"pages", {:array, :entry}}],
-    page: @node ++ [{"type", {:const, "page"}}, {"contentKey", :id}],
+    page: @node ++ [{"type", {:const, "page"}}, {"contentKey", :source_key}],
     link: @node ++ [{"type", {:const, "link"}}, {"target", :target}],
-    target: [{"sourceCollectionKey", :id}, {"nodeKey", :id}, {"contentKey", :id}]
+    target: [
+      {"sourceCollectionKey", :source_key},
+      {"nodeKey", :source_key},
+      {"contentKey", :source_key}
+    ]
   }
   @nav [:tab, :group, :nested, :page, :link, :pin]
 
@@ -113,6 +117,14 @@ defmodule GroupherServer.CMS.Import.NativePackage.Manifest do
 
   defp check(value, {:enum, values}, path, _, count) do
     if value in values, do: {:ok, count}, else: schema(path, "范围")
+  end
+
+  defp check(value, :source_key, path, _, count) when is_binary(value) and value != "" do
+    if byte_size(value) <= 255 and not String.contains?(value, <<0>>) do
+      {:ok, count}
+    else
+      limit(path, "字段过长")
+    end
   end
 
   defp check(value, kind, path, _, count)

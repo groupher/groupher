@@ -71,7 +71,7 @@ const file = (sample: string, path: string) =>
     new NodeURL('../../../../../docs/import/m3-0/a/' + sample + '/' + path, import.meta.url),
   )
 
-const archive = async (sample: string, image?: Buffer) => {
+const archive = async (sample: string, image?: Buffer, pageTitle?: string) => {
   const manifest = JSON.parse(file(sample, 'manifest.json').toString())
   const paths = [
     'manifest.json',
@@ -84,6 +84,10 @@ const archive = async (sample: string, image?: Buffer) => {
     manifest.assets[0].digest = sha256(image)
     initial['manifest.json'] = Buffer.from(JSON.stringify(manifest))
   }
+  if (pageTitle) {
+    manifest.collections[0].tabs[0].groups[0].pages[0].title = pageTitle
+    initial['manifest.json'] = Buffer.from(JSON.stringify(manifest))
+  }
   const files = createFiles({
     adapter: memory({
       initial,
@@ -92,6 +96,24 @@ const archive = async (sample: string, image?: Buffer) => {
   })
   return new Response(files.zip(paths)).arrayBuffer()
 }
+
+it.each([85, 86, 100])('原生包保留 %i 个中文字符的页面标题和正文标题', async (length) => {
+  const title = '文'.repeat(length)
+  const bytes = await archive('A', undefined, title)
+  const artifactRef = 'import/uploads/' + jobId + '.zip'
+  objects.set(artifactRef, bytes)
+  const store = createR2PreviewStore(bucket)
+  const dataset = await archiveDataset(bucket, store, instanceId, {
+    platform: 'archive',
+    sourceKey: grant.sourceKey,
+    artifactRef,
+    digest: sha256(new Uint8Array(bytes)),
+  })
+  expect(dataset.contents[0].title).toBe(title)
+  const page = dataset.collections[0].tabs[0].groups[0].pages[0]
+  expect(page.title).toBe(title)
+  expect(dataset.diagnostics).toEqual([])
+})
 
 const upload = (
   bytes: ArrayBuffer,
