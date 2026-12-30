@@ -103,6 +103,7 @@ export type TImportPlan = {
     nodeKey?: string
   }[]
   conflicts: {
+    dimension?: 'content' | 'navigation'
     targetKey: string | null
     contentKey: string | null
     code: string

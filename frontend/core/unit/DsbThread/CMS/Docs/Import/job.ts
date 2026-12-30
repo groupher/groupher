@@ -2,6 +2,7 @@ import {
   DECISIONS,
   type TImportDecision,
   type TImportJob,
+  type TImportPlan,
   type TImportSource,
   type TImportTarget,
   type TImportUnit,
@@ -230,7 +231,7 @@ function decodePlan(value: unknown): TImportJob['plan'] {
         typeof item.navigationDecision === 'string' ? item.navigationDecision : null,
     }
   })
-  const conflicts = value.conflicts.map((item) => {
+  const conflicts = value.conflicts.map((item): TImportPlan['conflicts'][number] => {
     if (!record(item)) throw new Error('INVALID_IMPORT_CONFLICT')
     const code = item.code
     if (typeof code !== 'string') throw new Error('INVALID_IMPORT_CONFLICT')
@@ -238,6 +239,9 @@ function decodePlan(value: unknown): TImportJob['plan'] {
       targetKey: typeof item.targetKey === 'string' ? item.targetKey : null,
       contentKey: typeof item.contentKey === 'string' ? item.contentKey : null,
       code,
+      ...(item.dimension === 'content' || item.dimension === 'navigation'
+        ? { dimension: item.dimension }
+        : {}),
       ...(typeof item.path === 'string' &&
         safePath(item.path) &&
         !/[:?#@\p{Cc}\p{Cf}]/u.test(item.path) && { path: item.path }),

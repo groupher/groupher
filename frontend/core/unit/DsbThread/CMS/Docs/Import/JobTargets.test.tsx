@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { expect, it, vi } from 'vitest'
 
+import { decodeJob } from './job'
 import JobTargets from './JobTargets'
 
 vi.mock('~/hooks/useTrans', () => ({ default: () => ({ t: (key: string) => key }) }))
@@ -806,3 +807,66 @@ it('offers only the affected Page dimension and keeps retained navigation indepe
   fireEvent.click(save())
   expect(onSave).toHaveBeenCalledWith(targets, [{ ...id, action: 'useSource' }])
 })
+
+it.each([true, false])(
+  'clears navigation on skip and leaves it undecided on undo (navigation first: %s)',
+  (navigationFirst) => {
+    const targets = [
+      { targetKey: 'guide', existingCollectionId: 'existing', sourceCollectionKeys: ['a'] },
+    ]
+    const id = { targetKey: 'guide', sourceCollectionKey: 'a', nodeKey: 'intro' }
+    const row = {
+      ...id,
+      contentKey: 'body',
+      nodeType: 'page',
+      contentDecision: 'conflict',
+      navigationDecision: 'conflict',
+      operation: 'conflict',
+      decision: null,
+    }
+    const job = decodeJob({
+      jobId: 'job',
+      status: 'reviewing',
+      expiresAt: '2030-01-01T00:00:00Z',
+      planRevision: 1,
+      retryable: false,
+      actions: ['selectTargets'],
+      progress: {},
+      targets,
+      sourceCollections: props.sources,
+      plan: {
+        units: [],
+        operations: [row],
+        decisions: [],
+        conflicts: ['content', 'navigation'].map((dimension) => ({
+          ...id,
+          contentKey: 'body',
+          code: 'divergentChanges',
+          dimension,
+        })),
+      },
+    })
+    expect(job.plan?.conflicts.map((issue) => issue.dimension)).toEqual(['content', 'navigation'])
+    const onSave = vi.fn()
+    render(<JobTargets {...props} targets={targets} plan={job.plan} onSave={onSave} />)
+    expect(screen.getByText('dsb.doc.bulk_import.job.body ·')).toBeInTheDocument()
+    expect(screen.getByText('dsb.doc.bulk_import.job.navigation ·')).toBeInTheDocument()
+    const body = screen.getByLabelText('dsb.doc.bulk_import.job.body body')
+    const nav = screen.getByLabelText('dsb.doc.bulk_import.job.navigation a / intro')
+    if (navigationFirst) fireEvent.change(nav, { target: { value: 'keepLocal' } })
+    fireEvent.change(body, { target: { value: 'skip' } })
+    expect(nav).toBeDisabled()
+    expect(nav).toHaveValue('')
+    fireEvent.change(nav, { target: { value: 'useSource' } })
+    fireEvent.click(screen.getByRole('button', { name: 'dsb.doc.bulk_import.job.recompute' }))
+    expect(onSave).toHaveBeenCalledWith(targets, [
+      { targetKey: 'guide', contentKey: 'body', action: 'skip' },
+    ])
+    fireEvent.change(body, { target: { value: '' } })
+    expect(nav).toBeEnabled()
+    expect(nav).toHaveValue('')
+    fireEvent.change(nav, { target: { value: 'useSource' } })
+    fireEvent.click(save())
+    expect(onSave).toHaveBeenLastCalledWith(targets, [{ ...id, action: 'useSource' }])
+  },
+)

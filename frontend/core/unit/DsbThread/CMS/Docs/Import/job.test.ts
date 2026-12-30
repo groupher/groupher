@@ -88,6 +88,7 @@ it('accepts exactly one target binding and rejects malformed projections', () =>
         resolution: 'fixSource',
         code: 'unsupported_image',
         message: 'secret',
+        dimension: 'private',
         path: 'content/a.json',
       },
     ],

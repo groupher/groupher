@@ -81,9 +81,15 @@ export default function PlanReview({
 
   function choose(targetKey: string, contentKey: string, value: string) {
     const action = DECISIONS.find((item) => item === value)
-    const rest = decisions.filter(
-      (item) => item.targetKey !== targetKey || item.contentKey !== contentKey,
-    )
+    const rest = decisions.filter((item) => {
+      if (item.targetKey !== targetKey) return true
+      if (item.contentKey === contentKey) return false
+      return (
+        action !== 'skip' ||
+        !('sourceCollectionKey' in item) ||
+        operations.get(navigationKey(item))?.contentKey !== contentKey
+      )
+    })
     onChange(action ? [...rest, { targetKey, contentKey, action }] : rest)
   }
 
@@ -119,6 +125,7 @@ export default function PlanReview({
       !targetKey ||
       !sourceCollectionKey ||
       !nodeKey ||
+      issue.dimension === 'content' ||
       (issue.contentKey && operation?.navigationDecision !== 'conflict') ||
       issue.resolution ||
       !['divergentChanges', 'retainedChanged'].includes(issue.code)
@@ -145,7 +152,13 @@ export default function PlanReview({
   for (const issue of plan.conflicts) {
     if (issue.code === 'sharedIdentity' && issue.contentKey && shared.has(issue.contentKey))
       continue
-    if (!issue.targetKey || !issue.contentKey || issue.resolution === 'fixSource') continue
+    if (
+      !issue.targetKey ||
+      !issue.contentKey ||
+      issue.resolution === 'fixSource' ||
+      issue.dimension === 'navigation'
+    )
+      continue
     if (
       navigation.has(navigationKey(issue)) &&
       ['divergentChanges', 'retainedChanged'].includes(issue.code) &&
@@ -377,6 +390,16 @@ export default function PlanReview({
         .map((issue) => (
           <div className={s.item} key={JSON.stringify(issue)}>
             <span className={s.conflict}>
+              {issue.dimension && (
+                <span>
+                  {t(
+                    issue.dimension === 'content'
+                      ? 'dsb.doc.bulk_import.job.body'
+                      : 'dsb.doc.bulk_import.job.navigation',
+                  )}{' '}
+                  ·{' '}
+                </span>
+              )}
               {issue.code === 'sharedAudience'
                 ? t('dsb.doc.bulk_import.review.shared_overwrite')
                 : t(
@@ -422,7 +445,16 @@ export default function PlanReview({
           row.sourceCollectionKey === identity.sourceCollectionKey &&
           row.nodeKey === identity.nodeKey
         const current = decisions.find(matches)
-        const retained = operations.get(key)?.retained?.navigationDecision === 'keepLocal'
+        const operation = operations.get(key)
+        const retained = operation?.retained?.navigationDecision === 'keepLocal'
+        const skipped =
+          operation?.contentKey &&
+          decisions.some(
+            (row) =>
+              row.targetKey === identity.targetKey &&
+              row.contentKey === operation.contentKey &&
+              row.action === 'skip',
+          )
         return (
           <div className={s.item} key={key}>
             <span>{titles.get(identity.targetKey) ?? identity.targetKey}</span>
@@ -431,10 +463,11 @@ export default function PlanReview({
               {t('dsb.doc.bulk_import.job.navigation')} {identity.sourceCollectionKey} /{' '}
               {identity.nodeKey}
               <select
-                disabled={busy}
+                disabled={busy || !!skipped}
                 className={s.input}
                 value={current?.action ?? ''}
                 onChange={(event) => {
+                  if (skipped) return
                   const action = event.currentTarget.value
                   const rest = decisions.filter((row) => !matches(row))
                   onChange(
