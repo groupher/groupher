@@ -61,6 +61,7 @@
     "clean:assets-hub": "pnpm --filter @groupher/assets-hub run clean",
     "clean:landing": "pnpm --filter @groupher/frontend-landing run clean",
     "clean:inspire-me": "pnpm --filter @groupher/inspire-me exec bun x --bun --no-install rimraf dist *.tsbuildinfo",
+    "devhub:mcp": "bun local/dev-hub/src/server/mcp/stdio.ts",
     "devhub": "pnpm --filter @groupher/local-dev-hub exec bun src/server/cli.ts",
     "seed": "pnpm --filter @groupher/local-dev-hub exec bun src/server/cli.ts seed",
     "check:icons": "bun frontend/icons/scripts/generate-site.mjs --check && bun frontend/icons/scripts/groupher-assets.mjs --check && bun frontend/icons/scripts/generate-iconhub.mjs --check && bun frontend/icons/scripts/scan-usage.mjs --strict",
