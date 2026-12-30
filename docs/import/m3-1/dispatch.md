@@ -4,17 +4,17 @@
 
 Workspace 使用登录会话。GraphQL 使用 community 现有社区定位参数，服务端从会话取 actor。业务入口在 GroupherServer.CMS，返回 `{:ok, projection} | {:error, reason}`。Web 转换 camelCase 与 snake_case，内部状态用 atom，外部用小写字符串。
 
-| GraphQL                | CMS                                                          | 输入              |
-| ---------------------- | ------------------------------------------------------------ | ----------------- |
-| startDocImport         | start_doc_import(community, actor, input)                    | commandId、source |
-| importJob              | doc_import_job(community, job_id, actor)                     | jobId             |
-| cancelDocImport        | cancel_doc_import(community, job_id, actor)                  | jobId             |
-| retryDocImport         | retry_doc_import(community, job_id, actor, command_id)       | jobId、commandId  |
-| selectDocImportTargets | select_doc_import_targets(community, job_id, actor, targets) | jobId、targets    |
+| GraphQL                | CMS                                                                | 输入                                       |
+| ---------------------- | ------------------------------------------------------------------ | ------------------------------------------ |
+| startDocImport         | start_doc_import(community, actor, input)                          | commandId、source                          |
+| importJob              | doc_import_job(community, job_id, actor)                           | jobId                                      |
+| cancelDocImport        | cancel_doc_import(community, job_id, actor)                        | jobId                                      |
+| retryDocImport         | retry_doc_import(community, job_id, actor, command_id, generation) | jobId、commandId、retryGeneration: String! |
+| selectDocImportTargets | select_doc_import_targets(community, job_id, actor, targets)       | jobId、targets                             |
 
 commandId 是 UUID 字符串。source 为 `{platform:"github", repo:"owner/name", branch:"main", contentRoot:"docs"}`，根目录用 "."。repo 小写规范化，分支和根路径保留大小写。归档来源 `{platform:"archive", sourceKey:"显式来源键", artifactRef:"已授权上传引用"}` 待 M3.2 接入授权上传，M3.1 返回 import_input_invalid。来源由 Phoenix 绑定社区连接，包内声明不能证明归属。相同操作者、社区、来源、命令和意图恢复原 Job，异意图冲突。分析前不要求集合。未确认 Job 每人每社区最多 5 个，有效期 1 小时，UTC。重试只允许可重试失败，原命令重放不产生第二次尝试。
 
-projection 返回 `{jobId, status, planRevision, expiresAt, progress, targets, errorCode, retryable, retryGeneration, actions}`。jobId 是 UUID，planRevision 为整数，初始 0，expiresAt 为 UTC ISO 8601。status 为 analyzing、reviewing、processing、applying、completed、failed、cancelled、expired。actions 为 cancel、retry、selectTargets 的可用子集。progress 为对象，targets 为数组，errorCode 可空。拒绝跨社区和其他操作者读取。客户端不传 attempt。失败代次 `retryGeneration` 是可空字符串，客户端按当前计划和代次恢复重试命令。分析、审核、处理及失败允许取消。提交中的取消返回 `import_job_not_ready`。取消删除暂存正文并保留已提交结果，完成、已取消及过期任务返回原状态。
+projection 返回 `{jobId, status, planRevision, expiresAt, progress, targets, errorCode, retryable, retryGeneration, actions}`。jobId 是 UUID，planRevision 为整数，初始 0，expiresAt 为 UTC ISO 8601。status 为 analyzing、reviewing、processing、applying、completed、failed、cancelled、expired。actions 为 cancel、retry、selectTargets 的可用子集。progress 为对象，targets 为数组，errorCode 可空。拒绝跨社区和其他操作者读取。客户端不传 attempt。Job 投影中的 `retryGeneration` 可为空。重试时必须提交当前失败代次的非空字符串，客户端按当前计划和代次恢复重试命令。分析、审核、处理及失败允许取消。提交中的取消返回 `import_job_not_ready`。取消删除暂存正文并保留已提交结果，完成、已取消及过期任务返回原状态。
 
 targets 每项为 `{targetKey, existingCollectionId}` 或 `{targetKey, newCollectionSpec:{name, slug, requestKey}}`。targetKey 为非空字符串，两个 ID 和 requestKey 为 UUID。跳过项不进入数组。已有集合核对社区和权限，新建仅保存规格。改选递增 planRevision。Phoenix 生成权威 Plan，Node 保存同一份不可变 Preview。M3.2 补充来源映射、基线和决定，M3.3 才执行单元写入。
 

@@ -4,9 +4,9 @@
 
 ## G 与 F
 
-登录用户调用 confirmDocImport，必传 community、jobId、planRevision、commandId、decisions。community 为社区 slug，jobId 和 commandId 为 UUID，planRevision 为正整数。decisions 直接取当前 importJob.plan.decisions，元素为 {targetKey,contentKey,action}，无决定传空数组。仅允许当前 reviewing 计划且 conflicts 为空。共享正文更新须有明确 useSource 决定。确认界面展示实际目标、决定和共享影响，禁止提交客户端树、正文或权限。请求重试沿用原 commandId，修改计划或决定后使用新 ID。
+登录用户调用 confirmDocImport，必传 community、jobId、planRevision、commandId、decisions。community 为社区 slug，jobId 和 commandId 为 UUID，planRevision 为正整数。decisions 直接取当前 importJob.plan.decisions，正文项为 `{targetKey,contentKey,action}`，导航项为 `{targetKey,sourceCollectionKey,nodeKey,action}`，仅接受 `keepLocal` 或 `useSource`。单项定位互斥，无决定传空数组。仅允许当前 reviewing 计划且 conflicts 为空。共享正文更新须有明确 useSource 决定。确认界面展示实际目标、决定和共享影响，禁止提交客户端树、正文或权限。请求重试沿用原 commandId，修改计划或决定后使用新 ID。
 
-G 调用 CMS.confirm_doc_import(community,job_id,actor,%{plan_revision: revision,command_id: uuid,decisions: [%{target_key: key,content_key: key,action: action}]})，返回同 importJob 的 Job 投影。同命令同意图返回当前进度，异文或旧版本返回 import_intent_conflict。预览冲突或状态不允许返回 import_job_not_ready。执行失败沿用 retryDocImport，新命令只重试失败单元。
+G 调用 CMS.confirm_doc_import(community,job_id,actor,%{plan_revision: revision,command_id: uuid,decisions: decisions})，返回同 importJob 的 Job 投影。正文项传 `target_key`、`content_key` 和 `action`，导航项传 `target_key`、`source_collection_key`、`node_key` 和 `action`。同命令同意图返回当前进度，异文或旧版本返回 import_intent_conflict。预览冲突或状态不允许返回 import_job_not_ready。执行失败沿用 retryDocImport，新命令只重试失败单元。
 
 ## C 与 E
 

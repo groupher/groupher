@@ -12,7 +12,7 @@
 
 ## G 与 F 的登录入口
 
-沿用 dispatch.md 的 start、importJob、cancel、retry、selectDocImportTargets。importJob 增加 `sourceCollections`、`plan`，后者为 JSON 或 null。目标新增 `sourceCollectionKeys` 字符串数组，指明合入该目标的来源集合，未选集合跳过。既有集合和新建规格仍二选一。映射选项 `decisions` 为数组，元素 `{targetKey,contentKey,action}`，action 为 `keepLocal`、`useSource`、`skip`、`independentCopy`、`share`，以及下述原映射确认动作。选择只提交稳定键，不能提交树、正文、授权或基线。每次提交带当前 planRevision，旧版返回 import_intent_conflict。CMS 调用 `select_doc_import_targets(community,job_id,actor,%{plan_revision: revision,targets: targets,decisions: decisions})`。改选后重算未完成内容；成功单元保留。M3.3 确认使用 confirmDocImport，CMS.confirm_doc_import(community, job_id, actor, %{plan_revision: integer, command_id: uuid, decisions: list})，委托 CMS.Import.Confirmation.confirm/4。返回 Job projection，同命令同意图恢复，预览冲突、不同决定或旧版拒绝。
+沿用 dispatch.md 的 start、importJob、cancel、retry、selectDocImportTargets。importJob 增加 `sourceCollections`、`plan`，后者为 JSON 或 null。目标新增 `sourceCollectionKeys` 字符串数组，指明合入该目标的来源集合，未选集合跳过。既有集合和新建规格仍二选一。映射选项 `decisions` 为数组。正文决定使用 `{targetKey,contentKey,action}`，action 为 `keepLocal`、`useSource`、`skip`、`independentCopy`、`share`，以及下述原映射确认动作。导航决定使用 `{targetKey,sourceCollectionKey,nodeKey,action}`，仅允许 `keepLocal` 或 `useSource`。同一条决定只能使用一种定位，正文键与导航键互斥。页面的正文和导航可分别决定，导航选择不覆盖正文选择。选择只提交稳定键，不能提交树、正文、授权或基线。每次提交带当前 planRevision，旧版返回 import_intent_conflict。CMS 调用 `select_doc_import_targets(community,job_id,actor,%{plan_revision: revision,targets: targets,decisions: decisions})`。改选后重算未完成内容；成功单元保留。M3.3 确认使用 confirmDocImport，CMS.confirm_doc_import(community, job_id, actor, %{plan_revision: integer, command_id: uuid, decisions: list})，委托 CMS.Import.Confirmation.confirm/4。返回 Job projection，同命令同意图恢复，预览冲突、不同决定或旧版拒绝。
 
 GitHub 原映射仅在操作标记 `mappingConfirmation: true` 时可选。Phoenix 比对前后计划中的唯一页面、同一来源连接、目标集合、节点、正文、已有文章及授权绑定。首次只提交 `confirmMapping`，重新比较基线、来源与本地状态。若上一版已确认且该操作仍有三方冲突、共享受众或保留状态变化，用户才可分别选择 `confirmMappingKeepLocal` 或 `confirmMappingUseSource`。撤销时从 decisions 移除该决定。提交时重新核验权限和冻结事实。路径相同不能代替身份确认。[计划校验](../../../backend/api/lib/groupher_server/cms/import/plans.ex)
 
@@ -27,6 +27,12 @@ GitHub 原映射仅在操作标记 `mappingConfirmation: true` 时可选。Phoen
 Phoenix 在锁内生成并保存不可变 Plan，绑定 jobId、planRevision、datasetDigest、目标和决定。Worker 在 `/internal/import/plan` 以服务身份提交 `{jobId,planRevision}`，调用 `CMS.doc_import_plan(principal,input)`，返回已冻结的 plan、payload、planDigest 和 datasetRef。payload 为不可变原始 JSON 字符串，planDigest 覆盖 payload 原字节，Node 保存同一份 Preview。执行读取服务端版本，过期、撤权或旧版拒绝。Writer 在单元事务中调用 `CMS.Import.Mappings.commit(job, rows)`，其中 rows 每项为 `%{collection_id,source_collection_key,node_key,node_type,tree_node_id,content_key,article_id,baseline}`。baseline 含 `sourceRevision,sourceDigest,localDigest,normalizedContentDigest,contentVersionRef,navigationDigest,codecVersion,assetDigests,baseRef`。只在实际同步或核实等价后推进。保留决定单独记录来源、映射、Base、双方摘要、算法及共享受众，任一变化重新提示。映射按连接和目标隔离，独立副本保留来源追踪。
 
 M3.3 由协调层调用 CMS.DocTree.Workflows.Import.UnitWriter.run(job, actor, operation_ref, unit)。unit 包含 targets、contents、mappings。目标带已锁定的 community、queue、rows 和完整目标草稿 nodes，正文按 article_id 去重，带 community、attrs、state，新建时 state 为 nil。Writer 返回 {:ok, %{articles: ..., collections: ..., mappings: ...}}。协调层负责锁、授权、版本复核及回滚。
+
+### 导航重导与共享覆盖
+
+目录比较按稳定映射定位父节点和同级顺序。来源顺序先按 Group 前置、Page 与 Link 保持相对次序规范化。写入时保留目标已有节点，Pin 单独排序。重导须以同一位置语义比较上次同步、来源和本地。已有无关节点造成的物理索引变化不能单独触发更新。用户实际移动、重排或修改可见性时仍须识别变化。原样重导应保留目标节点、正文、版本及映射。
+
+已有正文同时出现在多个集合时，计划以 `shared` 标识共享风险，受众摘要留在服务端。隐藏位置也参与风险判断。覆盖须明确选择使用来源，取消或保留本地不得覆盖。受众变化后重新审核，未授权的位置只保留风险提示，禁止泄露集合名、路径或身份。[导航](../../../backend/api/lib/groupher_server/cms/import/planning/navigation.ex) · [映射与受众](../../../backend/api/lib/groupher_server/cms/import/bindings.ex)
 
 来源错误在每次换版后按新计划投影。可定位的正文错误返回 code、path、targetKey、sourceCollectionKey、nodeKey、contentKey、unitId 和 resolution=skip。原生图片错误使用 Phoenix 校验过的原包正文路径和内容键，按位置去重。只跳过对应目标中的该页，其余依赖照常重算。未知错误、导航歧义和缺失定位返回 resolution=fixSource，身份字段为空，禁止通过跳过解除。path 仅展示安全相对路径，不回传原始错误消息、URL 或对象引用。警告不阻断。确认仍需清除所有冲突。
 

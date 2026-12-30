@@ -24,7 +24,12 @@ M2 引入目标集合。M3 的本地实现与验收进展见下节，后续各�
 
 复核时使用[原生 B 包](../../../../import/m3-0/a/README.md)和[跨社区回环测试](../../../../../backend/api/test/groupher_server/cms/import/cross_community_roundtrip_test.exs)。逐集合检查四个位置只对应三篇正文，核对共享页图片引用与互链。重导前后比较正文 ID、版本、摘要和映射，确认没有新增。公开快照错配和多篇同一收件人分别按[选版测试](../../../../../backend/api/test/groupher_server/cms/articles/doc_publication_batch_test.exs)和[发布副作用测试](../../../../../backend/api/test/groupher_server/cms/doc_tree/release_effects_test.exs)核对。
 
-这些结果仅覆盖对应样本和运行条件。七类仓库的独立预期核对、完整浏览器流程、双提交同步、故障恢复、规模和真实切换仍按[验收剧本](../../../../import/roadmap/import-export-acceptance.md)逐项核验。另有公开快照与正文错配、同一收件人多篇发布两项回归失败，见 `.playwright/docs-m3-validation/q-extra.log`。待复验前保留为未决项。
+这些结果仅覆盖对应样本和运行条件。七类仓库的独立预期核对、完整浏览器流程、双提交同步、故障恢复、规模和真实切换仍按[验收剧本](../../../../import/roadmap/import-export-acceptance.md)逐项核验。初轮 `q-extra.log` 中两项失败均已在隔离库复验通过。
+
+- 公开快照与正文错配时，整批拒绝，公开头、正文和修订保持一致。选版测试所在的 `q-batch.log` 共 31 项通过。
+- 两篇文章同时新增同一收件人时，关系、凭据和事件按文章隔离，重放不产生重复记录。发布副作用测试所在的 `r-source.log` 共 19 项通过。
+
+日志位于本地 `.playwright/docs-m3-validation/`。上述数量为各批次总数。
 
 ## v1 导航示例（仅作历史对照）
 
