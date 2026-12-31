@@ -90,8 +90,22 @@ jobs:
           install: false
       - uses: ./.github/actions/setup-bun-runtime
         if: steps.docs.outputs.docs-only != 'true'
-      - run: pnpm install --frozen-lockfile
+      - name: Prepare dependencies and disposable PostgreSQL image
         if: steps.docs.outputs.docs-only != 'true'
+        env:
+          LOAD_ONLY: ${{ inputs.load_only }}
+        run: |
+          set -uo pipefail
+          # 镜像构建与宿主依赖安装互不依赖；退出前收取两方结果。
+          docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres &
+          image_pid=$!
+          status=0
+          pnpm install --frozen-lockfile || status=$?
+          if [ "$status" = 0 ] && [ "$LOAD_ONLY" != true ]; then
+            pnpm exec playwright install --with-deps chromium || status=$?
+          fi
+          wait "$image_pid" || status=$?
+          exit "$status"
       - name: Generate the scenario plan
         if: steps.docs.outputs.docs-only != 'true'
         id: plan
@@ -106,11 +120,6 @@ jobs:
           if [ "$SSR_ONLY" = true ]; then extra=(--full --check ssr); fi
           bun scripts/scenarios/select.mjs --base "$SCENARIO_BASE" --head "$SCENARIO_HEAD" "${extra[@]}" > scenario-plan.json
           echo "baseline=$(bun -p 'require("./scenario-plan.json").baseline')" >> "$GITHUB_OUTPUT"
-      - run: pnpm exec playwright install --with-deps chromium
-        if: steps.docs.outputs.docs-only != 'true' && (!inputs.load_only)
-      - name: Build disposable PostgreSQL image
-        if: steps.docs.outputs.docs-only != 'true'
-        run: docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres
       - name: Start disposable database
         if: steps.docs.outputs.docs-only != 'true' && (!inputs.load_only)
         run: |
