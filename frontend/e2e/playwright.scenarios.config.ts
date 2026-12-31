@@ -5,12 +5,16 @@ import { defineConfig } from '@playwright/test'
 import { scenarioPorts } from '../../local/dev-hub/src/server/seed/ci'
 import { repoRoot } from './fixtures/seed'
 
+const workers = process.env.SCENARIO_E2E_WORKERS ?? '1'
+if (!['1', '2'].includes(workers)) throw new Error('SCENARIO_E2E_WORKERS 仅支持 1 或 2')
+
 export default defineConfig({
   testDir: './scenarios',
   globalSetup: './ci/prepare.ts',
   testMatch: '**/*.live.spec.ts',
   projects: [{ name: 'fullstack' }],
-  workers: 1,
+  workers: Number(workers),
+  fullyParallel: false,
   webServer:
     process.env.CI === 'true'
       ? Object.entries(scenarioPorts).map(([id, port]) => ({

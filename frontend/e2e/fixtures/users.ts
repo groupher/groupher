@@ -7,6 +7,7 @@ import {
   GROUPHER_AUTH_SIGNED_IN_COOKIE,
   GROUPHER_AUTH_TOKEN_COOKIE,
 } from '../../../packages/contracts/src/auth'
+import { observe } from './observation'
 import { hub, seed } from './seed'
 
 type Sites = { community: string; workspace: string }
@@ -43,13 +44,17 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
     const contexts: BrowserContext[] = []
     let member: MemberIdentity | undefined
     try {
-      await seed(run, 'case', 'theme-edit-permission', '--community', run)
+      await observe('fixture.seed', () =>
+        seed(run, 'case', 'theme-edit-permission', '--community', run),
+      )
       const signIn = async (page: Page, role: Role, sharedAuth = false) => {
         const context = page.context()
         if (!contexts.includes(context)) throw new Error('Cannot sign in outside the Seed run')
         if (sharedAuth) ciSeedDatabase()
         const accessToken = (
-          await seed<{ accessToken: string }>(run, 'user', 'login', '--as', role)
+          await observe('fixture.login', () =>
+            seed<{ accessToken: string }>(run, 'user', 'login', '--as', role),
+          )
         ).accessToken
         if (sharedAuth) {
           const scope = { domain: '.groupher.localhost', path: '/' }
@@ -88,7 +93,9 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
         },
         open: async (role, sharedAuth) => {
           if (role === 'member') {
-            const created = await seed<MemberIdentity[]>(run, 'user', 'create', '--alias', role)
+            const created = await observe('fixture.member', () =>
+              seed<MemberIdentity[]>(run, 'user', 'create', '--alias', role),
+            )
             if (created.length !== 1 || created[0].alias !== role)
               throw new Error('Expected exactly one member in this Seed run')
             member = created[0]
@@ -101,10 +108,12 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
         },
       })
     } finally {
-      await Promise.all(contexts.map((context) => context.close()))
+      await observe('fixture.context-close', () =>
+        Promise.all(contexts.map((context) => context.close())),
+      )
       if (testInfo.status === 'passed') {
-        await seed(run, 'cleanup', 'run')
-        await seed(run, 'cleanup', 'run', '--apply')
+        await observe('fixture.cleanup-preview', () => seed(run, 'cleanup', 'run'))
+        await observe('fixture.cleanup-apply', () => seed(run, 'cleanup', 'run', '--apply'))
       }
     }
   },

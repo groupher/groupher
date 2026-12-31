@@ -6,6 +6,7 @@ import { GROUPHER_AUTH_TOKEN_COOKIE } from '../../../../packages/contracts/src/a
 import { inboxEvidence, privateEditEvidence } from '../../ci/inbox-evidence'
 import { openAccountMenu, visitSignedIn } from '../../fixtures/account-menu'
 import { assertDenied, data, session } from '../../fixtures/member-graphql'
+import { observePoll } from '../../fixtures/observation'
 import { privateMember } from '../../fixtures/private-member'
 import { preparePostList, publish, publishPost } from '../../fixtures/publisher'
 import { expect, test } from '../../fixtures/users'
@@ -147,20 +148,22 @@ async function entries(page: Page, stream: Stream) {
 
 async function settledEntries(page: Page, stream: Stream, count: number, timeout = 25_000) {
   let rows: Row[] = []
-  await expect
-    .poll(
-      async () => {
-        const result = await entries(page, stream)
-        rows = result.entries
-        return {
-          pending: result.pending,
-          hasNext: Boolean(result.continuation),
-          size: rows.length,
-        }
-      },
-      { timeout, intervals: [500, 1_000, 2_000, 5_000] },
-    )
-    .toEqual({ pending: false, hasNext: false, size: count })
+  await observePoll(`inbox.${stream}.${count}`, async (sample) => {
+    await expect
+      .poll(
+        async () => {
+          const result = await sample(() => entries(page, stream))
+          rows = result.entries
+          return {
+            pending: result.pending,
+            hasNext: Boolean(result.continuation),
+            size: rows.length,
+          }
+        },
+        { timeout, intervals: [500, 1_000, 2_000, 5_000] },
+      )
+      .toEqual({ pending: false, hasNext: false, size: count })
+  })
   return rows
 }
 

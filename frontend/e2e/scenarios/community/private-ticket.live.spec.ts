@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 
 import { openAccountMenu } from '../../fixtures/account-menu'
 import { assertDenied, data } from '../../fixtures/member-graphql'
+import { observePoll } from '../../fixtures/observation'
 import { privateMember } from '../../fixtures/private-member'
 import { publishPost } from '../../fixtures/publisher'
 import { expect, test } from '../../fixtures/users'
@@ -28,32 +29,36 @@ const ticketRead = `query TicketPublic($community: String!, $innerId: Int!) {
 
 async function inbox(page: Page, count: number, timeout = 25_000) {
   let rows: Row[] = []
-  await expect
-    .poll(
-      async () => {
-        const result = await data<{
-          pagedNotifications: { pending: boolean; continuation: string | null; entries: Row[] }
-          pagedMentions: { pending: boolean; continuation: string | null; entries: Row[] }
-        }>(
-          page,
-          `query TicketStreams($pagi: PagiInput!) {
+  await observePoll(`ticket.inbox.${count}`, async (sample) => {
+    await expect
+      .poll(
+        async () => {
+          const result = await sample(() =>
+            data<{
+              pagedNotifications: { pending: boolean; continuation: string | null; entries: Row[] }
+              pagedMentions: { pending: boolean; continuation: string | null; entries: Row[] }
+            }>(
+              page,
+              `query TicketStreams($pagi: PagiInput!) {
       pagedNotifications(pagi: $pagi) { pending continuation entries { id read readRef } }
       pagedMentions(pagi: $pagi) { pending continuation entries { id } }
     }`,
-          { pagi: { cursor: { first: 20 } } },
-        )
-        rows = result.pagedNotifications.entries
-        return {
-          ready: [result.pagedNotifications, result.pagedMentions].every(
-            (stream) => !stream.pending && !stream.continuation,
-          ),
-          notifications: rows.length,
-          mentions: result.pagedMentions.entries.length,
-        }
-      },
-      { timeout, intervals: [500, 1000, 2000, 5000] },
-    )
-    .toEqual({ ready: true, notifications: count, mentions: 0 })
+              { pagi: { cursor: { first: 20 } } },
+            ),
+          )
+          rows = result.pagedNotifications.entries
+          return {
+            ready: [result.pagedNotifications, result.pagedMentions].every(
+              (stream) => !stream.pending && !stream.continuation,
+            ),
+            notifications: rows.length,
+            mentions: result.pagedMentions.entries.length,
+          }
+        },
+        { timeout, intervals: [500, 1000, 2000, 5000] },
+      )
+      .toEqual({ ready: true, notifications: count, mentions: 0 })
+  })
   return rows
 }
 

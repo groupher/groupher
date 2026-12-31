@@ -83,7 +83,8 @@ test(
       await expect(async () => {
         await guest.reload()
         await expect(thread).toContainText(question)
-        await expect(guestHeart).toHaveCount(0)
+        // Retry a fresh server-rendered page within the existing 20s observation budget.
+        await expect(guestHeart).toHaveCount(0, { timeout: 1500 })
       }).toPass({ timeout: 20000 })
     })
   },

@@ -2,14 +2,15 @@ import { randomUUID } from 'node:crypto'
 
 import { visitSignedIn } from './account-menu'
 import { assertDenied, data, session } from './member-graphql'
+import { observe } from './observation'
 import { expect, type test } from './users'
 
 export async function privateMember({ users, sites }: Parameters<Parameters<typeof test>[2]>[0]) {
   const home = new URL('/home/post', sites.community).href
   const owner = await users.open('owner')
   const recipient = await users.open('member')
-  await visitSignedIn(owner, home)
-  await visitSignedIn(recipient, home)
+  await observe('fixture.owner-navigation', () => visitSignedIn(owner, home))
+  await observe('fixture.member-navigation', () => visitSignedIn(recipient, home))
   const reader = (await session(recipient)).user
   expect(reader).toBeTruthy()
   const memberIdentity = users.memberIdentity()
@@ -31,9 +32,11 @@ export async function privateMember({ users, sites }: Parameters<Parameters<type
       command: randomUUID(),
       user: action === 'PRIVATE' ? '0' : String(memberIdentity.id),
     }
-    const result = await data<{
-      updatePrivateMembership: { memberId: string; boundary: number; currentBoundary: number }
-    }>(owner, mutation, variables)
+    const result = await observe(`membership.${action.toLowerCase()}`, () =>
+      data<{
+        updatePrivateMembership: { memberId: string; boundary: number; currentBoundary: number }
+      }>(owner, mutation, variables),
+    )
     expect(result.updatePrivateMembership).toMatchObject({
       boundary: boundary + 1,
       currentBoundary: boundary + 1,
