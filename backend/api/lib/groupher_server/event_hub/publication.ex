@@ -5,8 +5,8 @@ defmodule GroupherServer.EventHub.Publication do
       事实事务 -> 新增计数 -> 提交后信号与补扫提示
   """
 
-  alias GroupherServer.{Jobs, Repo}
-  alias GroupherServer.EventHub.Registry
+  alias GroupherServer.{EventHub, Jobs, Repo}
+  alias EventHub.Registry
 
   @key {__MODULE__, :inserted}
   @operation_key {__MODULE__, :operation}
