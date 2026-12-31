@@ -142,9 +142,42 @@ jobs:
           key: performance-baseline-deps-v1-${{ runner.os }}-otp29.1.3-elixir1.20.5-${{ hashFiles('.scenario-baseline/backend/api/.tool-versions', '.scenario-baseline/backend/api/mix.exs', '.scenario-baseline/backend/api/mix.lock') }}
       - name: Start isolated PostgreSQL
         run: |
-          docker build -t groupher-scenario-postgres -f ops/postgres/Dockerfile ops/postgres
-          docker run -d --name scenario-postgres -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=postgres groupher-scenario-postgres
-          timeout 60 bash -c 'until docker exec scenario-postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+          bun scripts/scenarios/sql-ci.mjs phase sql-timings.ndjson postgres-image . docker build -t groupher-scenario-postgres -f ops/postgres/Dockerfile ops/postgres
+          bun scripts/scenarios/sql-ci.mjs phase sql-timings.ndjson postgres-start . docker run -d --name scenario-postgres -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=postgres groupher-scenario-postgres
+          bun scripts/scenarios/sql-ci.mjs phase sql-timings.ndjson postgres-ready . timeout 60 bash -c 'until docker exec scenario-postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+      - name: Identify SQL shadow cache
+        id: sql-shadow-key
+        continue-on-error: true
+        run: |
+          baseline_key="$(bun scripts/scenarios/sql-ci.mjs key scenario-plan.json baseline)"
+          publish_key="$(bun scripts/scenarios/sql-ci.mjs key scenario-plan.json candidate)"
+          [[ "$baseline_key" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$publish_key" =~ ^[a-f0-9]{64}$ ]]
+          printf 'key=%s\npublish-key=%s\n' "$baseline_key" "$publish_key" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: sql-shadow-cache
+        if: steps.sql-shadow-key.outcome == 'success' && steps.sql-shadow-key.outputs.key != ''
+        continue-on-error: true
+        with:
+          path: sql-shadow-cache.json
+          key: sql-shadow-v1-${{ runner.os }}-${{ steps.sql-shadow-key.outputs.key }}
+      - name: Prepare baseline dependencies
+        id: baseline-deps
+        if: hashFiles('.scenario-baseline/scripts/scenarios/run.mjs') != '' && hashFiles('.scenario-baseline/backend/api/test/performance/support/sql_case.exs') != ''
+        continue-on-error: true
+        env:
+          MIX_ENV: test
+        run: |
+          bun scripts/scenarios/sql-ci.mjs phase sql-timings.ndjson baseline-install .scenario-baseline pnpm install --frozen-lockfile
+          bun scripts/scenarios/sql-ci.mjs phase sql-timings.ndjson baseline-deps .scenario-baseline/backend/api bash -e -o pipefail -c 'mix deps.get && git diff --exit-code -- mix.lock'
+      - name: Prepare baseline database
+        id: baseline-database
+        if: steps.baseline-deps.outcome == 'success'
+        continue-on-error: true
+        env:
+          TEST_DB_NAME: groupher_scenario_sql_baseline
+          MIX_ENV: test
+        run: bun scripts/scenarios/sql-ci.mjs phase sql-timings.ndjson baseline-database .scenario-baseline/backend/api bash -e -o pipefail -c 'mix ecto.create --quiet && mix ecto.migrate --quiet'
       - name: Measure baseline when supported
         id: baseline
         if: hashFiles('.scenario-baseline/scripts/scenarios/run.mjs') != '' && hashFiles('.scenario-baseline/backend/api/test/performance/support/sql_case.exs') != ''
@@ -152,19 +185,44 @@ jobs:
         env:
           TEST_DB_NAME: groupher_scenario_sql_baseline
           MIX_ENV: test
-        working-directory: .scenario-baseline
+          DEPS_OUTCOME: ${{ steps.baseline-deps.outcome }}
+          DATABASE_OUTCOME: ${{ steps.baseline-database.outcome }}
         run: |
-          pnpm install --frozen-lockfile
-          (cd backend/api && mix deps.get && git diff --exit-code -- mix.lock && mix ecto.create --quiet && mix ecto.migrate --quiet)
-          bun ../scripts/scenarios/baseline-sql.mjs --checkout . --plan ../scenario-plan.json --output ../baseline-sql
+          test "$DEPS_OUTCOME" = success
+          test "$DATABASE_OUTCOME" = success
+          bun scripts/scenarios/sql-ci.mjs phase sql-timings.ndjson baseline-measure .scenario-baseline bun ../scripts/scenarios/baseline-sql.mjs --checkout . --plan ../scenario-plan.json --output ../baseline-sql
+      - name: Prepare candidate dependencies
+        env:
+          MIX_ENV: test
+        run: |
+          bun scripts/scenarios/sql-ci.mjs phase sql-timings.ndjson candidate-install . pnpm install --frozen-lockfile
+          bun scripts/scenarios/sql-ci.mjs phase sql-timings.ndjson candidate-deps backend/api bash -e -o pipefail -c 'mix deps.get && git diff --exit-code -- mix.lock'
+      - name: Prepare candidate database
+        env:
+          TEST_DB_NAME: groupher_scenario_sql_candidate
+          MIX_ENV: test
+        run: bun scripts/scenarios/sql-ci.mjs phase sql-timings.ndjson candidate-database backend/api bash -e -o pipefail -c 'mix ecto.create --quiet && mix ecto.migrate --quiet'
       - name: Measure candidate
         env:
           TEST_DB_NAME: groupher_scenario_sql_candidate
           MIX_ENV: test
-        run: |
-          pnpm install --frozen-lockfile
-          (cd backend/api && mix deps.get && git diff --exit-code -- mix.lock && mix ecto.create --quiet && mix ecto.migrate --quiet)
-          bun scripts/scenarios/run.mjs --check sql --plan scenario-plan.json --output candidate-sql
+        run: bun scripts/scenarios/sql-ci.mjs phase sql-timings.ndjson candidate-measure . bun scripts/scenarios/run.mjs --check sql --plan scenario-plan.json --output candidate-sql
+      - name: Compare SQL reuse and incremental prediction in shadow mode
+        if: always()
+        continue-on-error: true
+        run: bun scripts/scenarios/sql-ci.mjs shadow scenario-plan.json baseline-sql/sql/report.json candidate-sql/sql/report.json sql-shadow-cache.json sql-timings.ndjson sql-shadow.json
+      - name: Prepare SQL shadow publication
+        id: sql-shadow-publish
+        if: success() && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && hashFiles('sql-shadow-cache.json.publish') != ''
+        continue-on-error: true
+        run: cp sql-shadow-cache.json.publish sql-shadow-cache.json
+      # PR 只读缓存；仅主干 push 发布观察样本，缓存始终不参与正式门禁。
+      - uses: actions/cache/save@v6
+        continue-on-error: true
+        if: success() && steps.sql-shadow-publish.outcome == 'success' && steps.sql-shadow-key.outcome == 'success' && steps.sql-shadow-key.outputs.publish-key != '' && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && hashFiles('sql-shadow-cache.json.publish') != ''
+        with:
+          path: sql-shadow-cache.json
+          key: sql-shadow-v1-${{ runner.os }}-${{ steps.sql-shadow-key.outputs.publish-key }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -174,6 +232,8 @@ jobs:
             baseline-sql/sql/report.json
             baseline-sql/execution-plan.json
             baseline-sql/execution-report.json
+            sql-timings.ndjson
+            sql-shadow.json
 
   bundle:
     runs-on: ubuntu-latest
