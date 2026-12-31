@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 
 const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -83,6 +83,7 @@ export function sqlCacheProjection(candidate) {
   }
 }
 
+/** 核对本轮完整实测与历史摘要，输出不参与门禁的确定性混淆矩阵和阶段计时。 */
 export function sqlShadow(plan, fresh, candidate, cached, timings = []) {
   const complete = (report, side) =>
     report?.version === 1 &&
@@ -212,6 +213,7 @@ if (import.meta.main) {
   const [mode, ...args] = process.argv.slice(2)
   if (mode === 'phase') {
     const [receipt, name, cwd, command, ...commandArgs] = args
+    mkdirSync(dirname(resolve(receipt)), { recursive: true })
     const started = new Date().toISOString()
     const start = performance.now()
     const result = spawnSync(command, commandArgs, {

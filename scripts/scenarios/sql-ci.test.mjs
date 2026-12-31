@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 
 import { incrementalSqlKeys, sqlCacheProjection, sqlShadow } from './sql-ci.mjs'
+import { summarize } from './summary.mjs'
 
 const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const source = 'backend/api/test/performance/ticket_test.exs'
@@ -166,5 +175,158 @@ test('额外、重复或空样本不进入全量对照，不会解引用缺失ca
     assert.equal(result.baselineValid, false)
     assert.equal(result.incremental.confusion, null)
     assert.deepEqual(result.rows, [])
+  }
+})
+
+test('冷与热缓存证据不污染两侧checkout，根目录未跟踪产物仍被正式检查拒绝', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'sql-ci-clean-'))
+  const script = resolve('scripts/scenarios/sql-ci.mjs')
+  const git = (cwd, ...args) => execFileSync('git', args, { cwd, stdio: 'pipe' })
+  const prepare = (checkout) => {
+    mkdirSync(join(checkout, 'scripts/scenarios'), { recursive: true })
+    copyFileSync('.gitignore', join(checkout, '.gitignore'))
+    for (const file of [
+      'select.mjs',
+      'registry.mjs',
+      'validate.mjs',
+      'system.mjs',
+      'seed-run.ts',
+    ]) {
+      copyFileSync('scripts/scenarios/' + file, join(checkout, 'scripts/scenarios', file))
+    }
+    // 仅满足未使用的浏览器 CLI 模块解析；干净校验使用真实 select.mjs。
+    const playwright = join(checkout, 'node_modules/@playwright/test')
+    mkdirSync(playwright, { recursive: true })
+    writeFileSync(
+      join(playwright, 'package.json'),
+      JSON.stringify({ name: '@playwright/test', exports: { './cli': './cli.js' } }),
+    )
+    writeFileSync(join(playwright, 'cli.js'), '')
+    git(checkout, 'init', '--quiet')
+    git(checkout, 'add', '.')
+    git(
+      checkout,
+      '-c',
+      'user.name=fixture',
+      '-c',
+      'user.email=fixture@example.test',
+      '-c',
+      'core.hooksPath=/dev/null',
+      'commit',
+      '--quiet',
+      '--no-gpg-sign',
+      '-m',
+      'fixture',
+    )
+  }
+  const clean = (checkout) =>
+    spawnSync(
+      process.execPath,
+      [
+        '--eval',
+        "import { assertCleanWorkspace } from './scripts/scenarios/select.mjs'; assertCleanWorkspace()",
+      ],
+      { cwd: checkout, encoding: 'utf8' },
+    )
+  try {
+    const candidate = join(directory, 'candidate')
+    const baseline = join(candidate, '.scenario-baseline')
+    prepare(candidate)
+    prepare(baseline)
+    const evidence = join(candidate, '.playwright/scenarios/sql-ci')
+    const receipt = join(evidence, 'timings.ndjson')
+    for (const warm of [false, true]) {
+      if (warm)
+        writeFileSync(join(evidence, 'cache.json'), JSON.stringify(cache(report('baseline'))))
+      for (const checkout of [baseline, candidate]) {
+        const phase = spawnSync(
+          process.execPath,
+          [
+            script,
+            'phase',
+            receipt,
+            'clean-check',
+            checkout,
+            process.execPath,
+            '--eval',
+            "import { assertCleanWorkspace } from './scripts/scenarios/select.mjs'; assertCleanWorkspace()",
+          ],
+          { encoding: 'utf8' },
+        )
+        assert.equal(phase.status, 0, phase.stderr)
+        assert.equal(clean(checkout).status, 0)
+      }
+    }
+    writeFileSync(join(candidate, 'sql-timings.ndjson'), '{}\n')
+    const rejected = clean(candidate)
+    assert.notEqual(rejected.status, 0)
+    assert.match(rejected.stderr, /sql-timings.ndjson/)
+  } finally {
+    rmSync(directory, { recursive: true })
+  }
+})
+
+test('隐藏观测证据显式上传，正式artifact相对路径与汇总输入保持完整', () => {
+  const workflow = readFileSync('.github/workflows/scenario-performance.yml', 'utf8')
+  const sql = workflow.split('\n  sql:')[1].split('\n  bundle:')[0]
+  const upload = sql.split('name: performance-sql-${{ github.run_attempt }}')[1]
+  assert.match(upload, /include-hidden-files: true/)
+  assert.match(upload, /candidate-sql\/sql\/report.json/)
+  assert.match(upload, /baseline-sql\/sql\/report.json/)
+  assert.match(upload, /\.playwright\/scenarios\/sql-ci\/timings.ndjson/)
+  assert.match(upload, /\.playwright\/scenarios\/sql-ci\/shadow.json/)
+  assert.ok(!sql.includes('sql-shadow-v1-'))
+  assert.match(sql, /sql-shadow-v2-/)
+  assert.ok(!/phase sql-timings|path: sql-shadow-cache/.test(sql))
+  const directory = mkdtempSync(join(tmpdir(), 'sql-ci-artifact-'))
+  try {
+    const payload = {
+      version: 1,
+      baseline: plan.baseline,
+      candidate: plan.candidate,
+      revision: plan.candidate,
+      files: [],
+      scenarios: {},
+      selected: plan.selected,
+    }
+    const execution = { ...payload, id: digest(payload) }
+    const identity = { workflow: 'local', run: 'local', attempt: '1' }
+    const write = (file, value) => {
+      const path = join(directory, file)
+      mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, JSON.stringify(value))
+    }
+    for (const side of ['baseline', 'candidate'])
+      write(`${side}-sql/sql/report.json`, {
+        ...report(side),
+        plan: execution.id,
+        ...identity,
+      })
+    write('.playwright/scenarios/sql-ci/shadow.json', { mode: 'shadow-only' })
+    const reports = readdirSync(directory, { recursive: true })
+      .filter((file) => file.endsWith('/report.json'))
+      .map((file) => JSON.parse(readFileSync(join(directory, file), 'utf8')))
+    const result = summarize({
+      plan: execution,
+      reports,
+      identity,
+      approved: { budgets: [], exceptions: [] },
+      proposed: { budgets: [], exceptions: [] },
+      date: '2026-12-31',
+    })
+    assert.equal(reports.length, 2)
+    assert.equal(result.blocking, false)
+    assert.equal(result.byCheck.sql.status, 'collected')
+    const missing = summarize({
+      plan: execution,
+      reports: reports.filter((item) => item.side !== 'candidate'),
+      identity,
+      approved: { budgets: [], exceptions: [] },
+      proposed: { budgets: [], exceptions: [] },
+      date: '2026-12-31',
+    })
+    assert.equal(missing.blocking, true)
+  } finally {
+    rmSync(directory, { recursive: true })
   }
 })
