@@ -8,7 +8,18 @@ defmodule GroupherServer.EventHub.Runner do
   import Ecto.Query
 
   alias GroupherServer.{EventHub, Repo}
-  alias EventHub.{Event, Lease, Listener, Model, Persist, Progress, Registry, WorkItems}
+
+  alias EventHub.{
+    Event,
+    Lease,
+    Listener,
+    Model,
+    Persist,
+    Progress,
+    Publication,
+    Registry,
+    WorkItems
+  }
 
   @doc "校验角色后领取一批，只有确认全部处置才返回成功。"
   def consume(registry, key, partition, limit) do
@@ -28,14 +39,17 @@ defmodule GroupherServer.EventHub.Runner do
       started = System.monotonic_time()
 
       result =
-        Repo.transact_result(fn ->
-          with {:ok, rows} <- lock_group(listener, partition, limit) do
-            case rows do
-              [] -> {:ok, []}
-              _ -> execute_group(registry, listener, rows)
+        Publication.transact(
+          fn ->
+            with {:ok, rows} <- lock_group(listener, partition, limit) do
+              case rows do
+                [] -> {:ok, []}
+                _ -> execute_group(registry, listener, rows)
+              end
             end
-          end
-        end)
+          end,
+          wake: true
+        )
 
       committed =
         case result do
@@ -197,15 +211,18 @@ defmodule GroupherServer.EventHub.Runner do
     started = System.monotonic_time()
 
     result =
-      Repo.transact_result(fn ->
-        with {:ok, rows} <- Lease.lock_batch(model, key, claims),
-             {:ok, inputs} <- inputs(registry, listener, rows),
-             {:ok, reports} <- invoke(listener, inputs),
-             {:ok, outcomes} <- validate(rows, inputs, reports),
-             {:ok, :verified} <- verify_handoff(listener, inputs, outcomes) do
-          settle(outcomes, :lease)
-        end
-      end)
+      Publication.transact(
+        fn ->
+          with {:ok, rows} <- Lease.lock_batch(model, key, claims),
+               {:ok, inputs} <- inputs(registry, listener, rows),
+               {:ok, reports} <- invoke(listener, inputs),
+               {:ok, outcomes} <- validate(rows, inputs, reports),
+               {:ok, :verified} <- verify_handoff(listener, inputs, outcomes) do
+            settle(outcomes, :lease)
+          end
+        end,
+        wake: true
+      )
 
     committed =
       case result do

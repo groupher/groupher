@@ -227,7 +227,7 @@ defmodule GroupherServer.EventHub.Persist do
 
     case result do
       {:ok, events} ->
-        Enum.each(inserted, fn _ -> EventHub.Publication.inserted() end)
+        Enum.each(inserted, fn event -> EventHub.Publication.inserted(event.operation_ref) end)
         {:ok, Enum.reverse(events)}
 
       error ->
@@ -265,7 +265,7 @@ defmodule GroupherServer.EventHub.Persist do
         if EventHub.Retention.retired?(attrs.type, key), do: Repo.rollback(:expired_fact)
 
         with {:ok, event} <- runtime_event(contract, record) do
-          EventHub.Publication.inserted()
+          EventHub.Publication.inserted(meta.operation_ref)
           {:ok, event}
         end
 

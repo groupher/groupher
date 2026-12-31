@@ -100,6 +100,41 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
   end
 
   @tag :controlled
+  test "真实话题消费提交 matched 后即时唤醒，重放不重复登记", f do
+    {root, _pending, registry} = topic_publication_fixture(f)
+    previous = Application.fetch_env!(:groupher_server, :env)
+    Application.put_env(:groupher_server, :env, :dev)
+    on_exit(fn -> Application.put_env(:groupher_server, :env, previous) end)
+    assert Oban.whereis(Oban) == nil
+    start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
+    consume(registry, root, :controlled_topic_scan)
+    selection = selection_event(root)
+    consume(registry, selection, :controlled_topic_scan)
+
+    assert [_ | _] =
+             Repo.all(
+               from(e in EventHub.Model.Event,
+                 where:
+                   e.type == "subs_post_topic_matched" and e.operation_ref == ^root.operation_ref
+               )
+             )
+
+    jobs = fn ->
+      Repo.all(
+        from(j in Oban.Job,
+          where:
+            j.worker == "GroupherServer.Jobs.EventHubWake" and
+              j.args["operation_ref"] == ^root.operation_ref
+        )
+      )
+    end
+
+    assert [wake] = jobs.()
+    consume(registry, selection, :controlled_topic_scan, 0)
+    assert [^wake] = jobs.()
+  end
+
+  @tag :controlled
   test "首发跨页以条件身份续领，原范围与两个收件人各自去重", f do
     {root, pending, registry} = topic_publication_fixture(f)
     selection = selection_event(root)
