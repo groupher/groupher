@@ -59,7 +59,12 @@ test('统计失败重跑、并行分片、取消整次成本，不相加作为�
 test('SQL 仅显示可见分段，缺失时间和运行中终态保持未知', () => {
   const data = attempt(1, null, 1, 9, [
     job('SQL comparison', 2, 8, null, [
-      { name: 'Measure baseline', conclusion: 'success', started_at: at(2), completed_at: at(4) },
+      {
+        name: 'Measure baseline when supported',
+        conclusion: 'success',
+        started_at: at(2),
+        completed_at: at(4),
+      },
       { name: 'Measure candidate', conclusion: null, started_at: at(4), completed_at: null },
     ]),
   ])
@@ -92,8 +97,54 @@ test('单次运行限制请求范围、保留全部 attempt 并拒绝 SHA 不匹
 test('bundle baseline/candidate 不属于 SQL 对照', () => {
   const data = attempt(1, 'success', 1, 9, [
     job('Bundle comparison', 2, 8, 'success', [
-      { name: 'Measure baseline', conclusion: 'success', started_at: at(2), completed_at: at(4) },
+      {
+        name: 'Measure baseline when supported',
+        conclusion: 'success',
+        started_at: at(2),
+        completed_at: at(4),
+      },
     ]),
   ])
   assert.deepEqual(report({ sha: 'abc', attempts: [data] }).attempts[0].sqlComparisons, [])
+})
+
+test('首次成功之后再次成功重跑不延长签收时间，仍累计全部运行成本', () => {
+  const result = report({
+    sha: 'abc',
+    attempts: [
+      attempt(3, 'success', 12, 15, [job('partition 1/8', 12, 15)]),
+      attempt(1, 'failure', 1, 4, [job('partition 1/8', 1, 4, 'failure')]),
+      attempt(2, 'success', 5, 9, [job('partition 1/8', 5, 9)]),
+    ],
+  })
+  assert.equal(result.workflows[0].firstTriggerToSuccessSecondsApprox, 540)
+  assert.equal(result.workflows[0].runnerSeconds, 600)
+  assert.equal(result.workflows[0].attempts, 3)
+})
+
+test('SQL 分段只统计真实测量，排除恢复和保存 baseline 缓存步骤', () => {
+  const data = attempt(1, 'success', 1, 15, [
+    job('SQL comparison', 1, 15, 'success', [
+      {
+        name: 'Cache baseline Mix dependencies independently',
+        started_at: at(1),
+        completed_at: at(2),
+      },
+      { name: 'Measure baseline when supported', started_at: at(2), completed_at: at(6) },
+      { name: 'Measure candidate', started_at: at(6), completed_at: at(9) },
+      {
+        name: 'Post Cache baseline Mix dependencies independently',
+        started_at: at(9),
+        completed_at: at(15),
+      },
+    ]),
+  ])
+  const comparisons = report({ sha: 'abc', attempts: [data] }).attempts[0].sqlComparisons
+  assert.deepEqual(
+    comparisons.map(({ name, elapsedSeconds }) => [name, elapsedSeconds]),
+    [
+      ['Measure baseline when supported', 240],
+      ['Measure candidate', 180],
+    ],
+  )
 })

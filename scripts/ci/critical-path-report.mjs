@@ -53,17 +53,17 @@ export function report(input) {
       .map((attempt) => attempt.createdAt)
       .filter(Boolean)
       .sort()[0]
-    const lastSuccess = successful
+    const firstSuccess = successful
       .map((attempt) => attempt.terminalUpdatedAt)
       .filter(Boolean)
       .sort()
-      .at(-1)
+      .at(0)
     return {
       name,
       attempts: group.length,
       failedAttempts: group.filter((attempt) => attempt.conclusion === 'failure').length,
       cancelledAttempts: group.filter((attempt) => attempt.conclusion === 'cancelled').length,
-      firstTriggerToSuccessSecondsApprox: lastSuccess ? seconds(first, lastSuccess) : null,
+      firstTriggerToSuccessSecondsApprox: firstSuccess ? seconds(first, firstSuccess) : null,
       jobsWithoutDuration: group
         .flatMap((attempt) => attempt.jobs)
         .filter((job) => job.elapsedSeconds === null).length,
@@ -94,7 +94,9 @@ export function report(input) {
         .filter((job) => /sql/i.test(job.name))
         .flatMap((job) =>
           job.steps
-            .filter((step) => /baseline|candidate/i.test(step.name))
+            .filter((step) =>
+              ['Measure baseline when supported', 'Measure candidate'].includes(step.name),
+            )
             .map((step) => ({ job: job.name, ...step })),
         ),
       firstFailure:

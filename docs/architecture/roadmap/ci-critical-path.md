@@ -187,7 +187,7 @@ node --test scripts/ci/critical-path-report.test.mjs
 
 离线输入为 `{ "sha": "...", "attempts": [{ "run": { ... }, "jobs": [...] }] }`，`run` 和 `jobs` 使用 GitHub Actions API 的原字段。单次运行模式校验 `head_sha`，并保留该运行全部重试。
 
-输出包含各 workflow 的首次触发到成功时间、各 attempt 墙钟近似值、失败步骤、分片启动延迟、已知 runner-seconds、取消运行成本，以及 SQL Job 内 baseline/candidate 步骤耗时。API 的 `updated_at` 只是终态近似时间；Job 启动延迟混合依赖、并发组与 Runner 等待，不能冒充纯排队。缺失时长单独计数；运行中的完成时间保持未知。脚本不读取分支保护，因此不能直接宣称输出是 required checks 签收时间；旧 SHA 的取消成本需要另行采样。
+输出包含各 workflow 的首次触发到首次成功完成时间（后续成功重跑只累计成本，不延长该时间）、各 attempt 墙钟近似值、失败步骤、分片启动延迟、已知 runner-seconds、取消运行成本，以及 SQL Job 内 `Measure baseline when supported` / `Measure candidate` 的真实测量步骤耗时（排除缓存恢复与 Post 保存步骤）。API 的 `updated_at` 只是终态近似时间；Job 启动延迟混合依赖、并发组与 Runner 等待，不能冒充纯排队。缺失时长单独计数；运行中的完成时间保持未知。脚本不读取分支保护，因此不能直接宣称输出是 required checks 签收时间；旧 SHA 的取消成本需要另行采样。
 
 ### 尚未启用与验收限制
 
