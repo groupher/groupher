@@ -38,6 +38,9 @@ export function report(input) {
       // 此项混合依赖、并发组和 Runner 等待，API 不足以再拆分。
       startDelayIncludesDependencies: true,
       elapsedSeconds: seconds(job.started_at, job.completed_at),
+      // 部分重跑会沿用旧 Job 的时间；保留证据，但不再次计入本次执行成本。
+      carriedOver:
+        run.run_attempt > 1 && Date.parse(job.started_at) < Date.parse(run.run_started_at),
       steps: (job.steps ?? []).map((step) => ({
         name: step.name,
         startedAt: step.started_at ?? null,
@@ -68,12 +71,18 @@ export function report(input) {
       jobsWithoutDuration: group
         .flatMap((attempt) => attempt.jobs)
         .filter((job) => job.elapsedSeconds === null).length,
-      runnerSeconds: sum(group.flatMap((attempt) => attempt.jobs.map((job) => job.elapsedSeconds))),
+      runnerSeconds: sum(
+        group.flatMap((attempt) =>
+          attempt.jobs.filter((job) => !job.carriedOver).map((job) => job.elapsedSeconds),
+        ),
+      ),
       // 取消整次运行之前已完成的 Job 也消耗资源，因此按整次取消运行累加。
       cancelledRunSeconds: sum(
         group
           .filter((attempt) => attempt.conclusion === 'cancelled')
-          .flatMap((attempt) => attempt.jobs.map((job) => job.elapsedSeconds)),
+          .flatMap((attempt) =>
+            attempt.jobs.filter((job) => !job.carriedOver).map((job) => job.elapsedSeconds),
+          ),
       ),
     }
   })
@@ -85,7 +94,7 @@ export function report(input) {
       'Job 启动延迟无法分离依赖、并发组和 Runner 排队。',
       'updated_at 为终态近似时间；SQL 仅按现有步骤名称识别，缺少分段步骤时保持未知。',
       '仅统计指定 SHA；同一 PR 旧 SHA 的取消成本需要分别采样。',
-      'runnerSeconds 仅累加已知 Job 时长；缺失项单独列出。',
+      'runnerSeconds 仅累加已知 Job 时长并排除早于本次 attempt 启动的沿用 Job；缺失项单独列出。',
     ],
     workflows,
     attempts: attempts.map((attempt) => {

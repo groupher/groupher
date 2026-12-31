@@ -183,3 +183,33 @@ test('校验后的大写 SHA 规范为小写后再请求与匹配', () => {
   assert.equal(collect('groupher/groupher', sha.toUpperCase(), undefined, read).sha, sha)
   assert.ok(paths[0].includes(`head_sha=${sha}`))
 })
+
+test('部分重跑沿用的 Job 保留证据但不重复计入执行和取消成本', () => {
+  const original = { ...job('setup', 1, 2), id: 101, run_attempt: 1 }
+  const carriedOver = { ...original, id: 201, run_attempt: 2 }
+  const rerun = { ...job('tests', 5, 7, 'cancelled'), id: 202, run_attempt: 2 }
+  const result = report({
+    sha: 'abc',
+    attempts: [
+      attempt(1, 'failure', 1, 4, [original, job('tests', 2, 4, 'failure')]),
+      attempt(2, 'cancelled', 5, 7, [carriedOver, rerun]),
+    ],
+  })
+  assert.equal(result.workflows[0].runnerSeconds, 300)
+  assert.equal(result.workflows[0].cancelledRunSeconds, 120)
+  assert.equal(result.attempts[0].jobs[0].carriedOver, false)
+  assert.equal(result.attempts[1].jobs[0].carriedOver, true)
+  assert.equal(result.attempts[1].jobs[0].elapsedSeconds, 60)
+  assert.equal(result.attempts[1].jobs[1].carriedOver, false)
+  assert.equal(result.attempts[1].jobs.length, 2)
+})
+
+test('首次 attempt 的 Job 时间早于运行时间也不按沿用任务扣除', () => {
+  const result = report({
+    sha: 'abc',
+    attempts: [attempt(1, 'cancelled', 1, 3, [job('setup', 0, 2)])],
+  })
+  assert.equal(result.attempts[0].jobs[0].carriedOver, false)
+  assert.equal(result.workflows[0].runnerSeconds, 120)
+  assert.equal(result.workflows[0].cancelledRunSeconds, 120)
+})
