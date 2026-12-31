@@ -124,6 +124,20 @@ defmodule GroupherServer.EventHubWakeupTest do
   end
 
   defp wake_until_dispatched(ctx, event) do
+    until_dispatched(event, fn -> Jobs.EventHubWake.wake(ctx.registry) end)
+  end
+
+  defp dispatch_fixture(ctx) do
+    events = Repo.all(from(e in Model.Event, where: e.operation_ref == ^ctx.operation))
+
+    for event <- events do
+      if Repo.get!(Model.Event, event.id).dispatch_status == :pending do
+        until_dispatched(event, fn -> Batch.dispatch(ctx.registry, 100) end)
+      end
+    end
+  end
+
+  defp until_dispatched(event, scan) do
     now = DateTime.utc_now()
 
     due =
@@ -136,7 +150,7 @@ defmodule GroupherServer.EventHubWakeupTest do
 
     # 全库补扫每轮最多处理 100 条；坏来源也可能单独占一轮。
     Enum.reduce_while(1..pending, pending, fn _, previous ->
-      assert {:ok, _} = Jobs.EventHubWake.wake(ctx.registry)
+      assert {:ok, _} = scan.()
 
       if Repo.get!(Model.Event, event.id).dispatch_status == :dispatched do
         {:halt, :dispatched}
@@ -148,6 +162,79 @@ defmodule GroupherServer.EventHubWakeupTest do
     end)
 
     assert Repo.get!(Model.Event, event.id).dispatch_status == :dispatched
+  end
+
+  defp perform_wake_chain(ctx, wake) do
+    before_ids =
+      Repo.all(
+        from(j in Oban.Job,
+          where: j.worker == "GroupherServer.Jobs.EventHubWake" and j.state == "available",
+          select: j.id
+        )
+      )
+
+    now = DateTime.utc_now()
+    due = from(e in Model.Event, where: e.dispatch_status == :pending and e.available_at <= ^now)
+    pending = Repo.aggregate(due, :count)
+
+    # 即时任务每批最多交接 100 条；真实执行续扫，避免它吞掉后续派生提示。
+    Enum.reduce_while(1..(pending + 1), {wake, pending, []}, fn _, state ->
+      {current, previous, completed} = state
+      assert DateTime.compare(current.scheduled_at, DateTime.utc_now()) != :gt
+
+      executing =
+        Repo.update!(
+          Ecto.Changeset.change(current, state: "executing", attempted_at: DateTime.utc_now())
+        )
+
+      assert {:ok, _} = Jobs.EventHubWake.perform(executing)
+
+      done =
+        Repo.update!(
+          Ecto.Changeset.change(executing, state: "completed", completed_at: DateTime.utc_now())
+        )
+
+      next =
+        Repo.all(
+          from(j in Oban.Job,
+            where:
+              j.id not in ^before_ids and
+                j.worker == "GroupherServer.Jobs.EventHubWake" and j.state == "available"
+          )
+        )
+
+      case next do
+        [] ->
+          {:halt, Enum.reverse([done | completed])}
+
+        [continuation] ->
+          assert continuation.args["operation_ref"] != ctx.operation
+          remaining = Repo.aggregate(due, :count)
+          assert remaining < previous
+          {:cont, {continuation, remaining, [done | completed]}}
+      end
+    end)
+    |> then(fn completed ->
+      assert is_list(completed)
+      completed
+    end)
+  end
+
+  defp first_due_item(item) do
+    assert item.status == :pending
+    assert DateTime.compare(item.available_at, DateTime.utc_now()) != :gt
+
+    oldest =
+      Repo.aggregate(
+        from(w in Model.WorkItem,
+          where: w.listener_key == ^item.listener_key and w.partition == ^item.partition
+        ),
+        :min,
+        :available_at
+      )
+
+    # 仅调整本夹具，真实消费仍按监听器和分区领取；不让旧工作占满 100 条。
+    Repo.update!(Ecto.Changeset.change(item, available_at: DateTime.add(oldest, -1, :second)))
   end
 
   defp without_wakeup(run) do
@@ -202,7 +289,7 @@ defmodule GroupherServer.EventHubWakeupTest do
   test "逐项消费已提交派生事实保留提示，后续失败回滚自己的派生事实", ctx do
     refs = [ctx.ref, Ecto.UUID.generate()]
     for ref <- refs, do: Repo.transact_result(fn -> persist(ctx, :wake_root, ref) end)
-    assert {:ok, _} = Batch.dispatch(ctx.registry, 100)
+    dispatch_fixture(ctx)
 
     assert {:ok, rows} = EventHub.WorkItems.claim_batch("wake_derive", 0, 100)
     [first, second] = rows
@@ -222,7 +309,7 @@ defmodule GroupherServer.EventHubWakeupTest do
     Process.put(:wake_registry, registry)
     ctx = %{ctx | registry: registry}
     assert {:ok, _} = Repo.transact_result(fn -> persist(ctx, :wake_root, ctx.ref) end)
-    assert {:ok, _} = Batch.dispatch(registry, 100)
+    dispatch_fixture(ctx)
     assert {:ok, [_]} = EventHub.consume(registry, :wake_derive, 0, 100)
     assert length(wakes(ctx)) == 1
 
@@ -241,7 +328,7 @@ defmodule GroupherServer.EventHubWakeupTest do
     Process.put(:wake_fail, ctx.ref)
     ctx = %{ctx | registry: registry}
     assert {:ok, _} = Repo.transact_result(fn -> persist(ctx, :wake_root, ctx.ref) end)
-    assert {:ok, _} = Batch.dispatch(registry, 100)
+    dispatch_fixture(ctx)
     assert {:ok, [%{status: :pending}]} = EventHub.consume(registry, :wake_derive, 0, 100)
     assert wakes(ctx) == []
     refute Repo.get_by(Model.Event, type: "wake_child", operation_ref: ctx.operation)
@@ -374,35 +461,79 @@ defmodule GroupherServer.EventHubWakeupTest do
     assert {:ok, _} = without_wakeup(fn -> run.(:public) end)
     assert [^wake] = wakes(ctx)
 
-    wake =
-      Repo.update!(
-        Ecto.Changeset.change(wake, state: "executing", attempted_at: DateTime.utc_now())
-      )
+    source = Repo.get_by!(Model.Event, type: "subs_ticket_scan", operation_ref: operation)
+    assert DateTime.compare(source.available_at, DateTime.utc_now()) != :gt
 
-    assert {:ok, _} = Jobs.EventHubWake.perform(wake)
+    assert {:ok, runtime} =
+             EventHub.source_event(EventHub.registry!(), source.id, :subs_ticket_scan, 1)
 
-    Repo.update!(
-      Ecto.Changeset.change(wake, state: "completed", completed_at: DateTime.utc_now())
+    assert {:ok, earlier_ids} =
+             Repo.transact_result(fn ->
+               ids =
+                 Enum.map(1..101, fn _ ->
+                   assert {:ok, prior} =
+                            EventHub.persist(
+                              EventHub.registry!(),
+                              :subs_ticket_scan,
+                              1,
+                              %{runtime.payload | origin_ref: Ecto.UUID.generate()},
+                              %{runtime.meta | operation_ref: Ecto.UUID.generate()}
+                            )
+
+                   prior.id
+                 end)
+
+               {:ok, ids}
+             end)
+
+    Repo.update_all(
+      from(e in Model.Event, where: e.id in ^earlier_ids),
+      set: [available_at: DateTime.add(source.available_at, -3600, :second)]
     )
 
-    source = Repo.get_by!(Model.Event, type: "subs_ticket_scan", operation_ref: operation)
+    [first | continuations] = perform_wake_chain(ctx, wake)
+    assert first.id == wake.id
+    assert continuations != []
+    assert Enum.all?(continuations, &(&1.state == "completed"))
+    assert Repo.get!(Model.Event, source.id).dispatch_status == :dispatched
+    assert [^first] = wakes(ctx)
+
+    assert Repo.aggregate(
+             from(e in Model.Event,
+               where: e.id in ^earlier_ids and e.dispatch_status == :dispatched
+             ),
+             :count
+           ) == 101
 
     item =
       Repo.get_by!(Model.WorkItem, event_id: source.id, listener_key: "isolated_subs_resource")
 
+    first_due_item(item)
+
     assert {:ok, [_ | _]} =
              EventHub.consume(EventHub.registry!(), :isolated_subs_resource, item.partition, 100)
+
+    assert Repo.get!(Model.WorkItem, item.id).status == :completed
 
     derived =
       Repo.get_by!(Model.Event, type: "subs_post_resource_matched", operation_ref: operation)
 
     assert derived.dispatch_status == :pending
     assert [next] = Enum.filter(wakes(ctx), &(&1.state == "available"))
-    assert {:ok, _} = Jobs.EventHubWake.perform(next)
+    assert next.args["operation_ref"] == operation
+    assert DateTime.compare(derived.available_at, DateTime.utc_now()) != :gt
+    perform_wake_chain(ctx, next)
     assert Repo.get!(Model.Event, derived.id).dispatch_status == :dispatched
+
+    delivery =
+      Repo.get_by!(Model.WorkItem, event_id: derived.id, listener_key: "isolated_subs_resource")
+
+    first_due_item(delivery)
 
     assert {:ok, [_ | _]} =
              EventHub.consume(EventHub.registry!(), :isolated_subs_resource, item.partition, 100)
+
+    assert Repo.get!(Model.WorkItem, delivery.id).status == :completed
 
     assert {:ok, %{entries: [_]}} = Messaging.inbox_page(reader.id, :notification, 10, nil)
     # 内部进展不登记订阅来源，因此也不得产生空提示。
