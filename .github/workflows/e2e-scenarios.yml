@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       e2e_workers:
-        description: '浏览器实验 worker 数；PR 始终使用 1'
+        description: '浏览器 worker 对照数；PR Full-stack 使用 2'
         type: choice
         options: ['1', '2']
         default: '1'
@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 45
     env:
       GROUPHER_E2E_SEED: '1'
-      SCENARIO_E2E_WORKERS: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e_workers || '1' }}
+      SCENARIO_E2E_WORKERS: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e_workers || (github.event_name == 'pull_request' && !inputs.load_only && !inputs.ssr_only && '2') || '1' }}
       MIX_ENV: dev
       DB_HOST: 127.0.0.1
       DB_NAME: groupher_e2e_${{ github.run_id }}
@@ -178,13 +178,13 @@ jobs:
           bun scripts/scenarios/run.mjs --plan scenario-plan.json "${mode[@]}" --e2e-workers "$SCENARIO_E2E_WORKERS" --output full-e2e || browser_status=$?
           if [ "$BROWSER_COMPARISON" = true ]; then bun scripts/scenarios/browser-comparison.mjs after || true; fi
           if [ "$browser_status" != 0 ]; then exit "$browser_status"; fi
-          if [ "$BROWSER_COMPARISON" = true ]; then
+          if [ "$SSR_ONLY" != true ]; then
             bun -e '
               const report = require("./full-e2e/e2e/report.json")
               const plan = require("./scenario-plan.json")
               if (report.workers !== Number(process.env.SCENARIO_E2E_WORKERS) ||
                   report.commit !== process.env.SCENARIO_HEAD || report.plan !== plan.id)
-                throw Error("browser comparison identity mismatch")
+                throw Error("browser report identity or worker mismatch")
             '
           fi
           if [ "$SCENARIO_BS2" = 1 ]; then
