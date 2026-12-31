@@ -165,7 +165,13 @@ jobs:
           set -euo pipefail
           mode=(--check e2e --full-e2e)
           if [ "$SSR_ONLY" = true ]; then mode=(--check ssr); fi
-          bun scripts/scenarios/run.mjs --plan scenario-plan.json "${mode[@]}" --e2e-workers "$SCENARIO_E2E_WORKERS" --output full-e2e
+          if [ "$BROWSER_COMPARISON" = true ]; then
+            bun scripts/scenarios/browser-comparison.mjs before || true
+          fi
+          browser_status=0
+          bun scripts/scenarios/run.mjs --plan scenario-plan.json "${mode[@]}" --e2e-workers "$SCENARIO_E2E_WORKERS" --output full-e2e || browser_status=$?
+          if [ "$BROWSER_COMPARISON" = true ]; then bun scripts/scenarios/browser-comparison.mjs after || true; fi
+          if [ "$browser_status" != 0 ]; then exit "$browser_status"; fi
           if [ "$BROWSER_COMPARISON" = true ]; then
             bun -e '
               const report = require("./full-e2e/e2e/report.json")
