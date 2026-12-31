@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'frontend/workspace/**'
+      - 'packages/contracts/mcp/tools.contract.json'
       - 'frontend/core/**'
       - 'frontend/icons/**'
       - '!frontend/icons/app/**'
@@ -21,6 +22,7 @@ on:
       - dev
     paths:
       - 'frontend/workspace/**'
+      - 'packages/contracts/mcp/tools.contract.json'
       - 'frontend/core/**'
       - 'frontend/icons/**'
       - '!frontend/icons/app/**'
