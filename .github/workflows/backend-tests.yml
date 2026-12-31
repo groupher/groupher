@@ -20,6 +20,10 @@ on:
       - 'frontend/core/unit/DsbThread/ThirdPart/Credentials/**'
       - 'ops/postgres/**'
       - 'packages/**'
+      - 'frontend/core/config/oxfmt.json'
+      - 'docs/migrations/evidence/public-contract-v2.1-reviewed.json'
+      - '.github/workflows/build-workspace.yml'
+      - '.github/workflows/deploy-workspace-worker.yml'
       - 'scripts/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
@@ -44,6 +48,10 @@ on:
       - 'frontend/core/unit/DsbThread/ThirdPart/Credentials/**'
       - 'ops/postgres/**'
       - 'packages/**'
+      - 'frontend/core/config/oxfmt.json'
+      - 'docs/migrations/evidence/public-contract-v2.1-reviewed.json'
+      - '.github/workflows/build-workspace.yml'
+      - '.github/workflows/deploy-workspace-worker.yml'
       - 'scripts/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
@@ -108,9 +116,11 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: pnpm install --frozen-lockfile
 
-      - name: Check generated Passport action contract
+      - name: Test contract tools and consumers
+        working-directory: ${{ github.workspace }}
         run: |
-          bun ../../packages/contracts/scripts/generate-gate-contract.mjs --check
+          pnpm --filter @groupher/contracts test
+          pnpm --filter @groupher/contracts type-check
 
       - name: Setup Elixir
         uses: erlef/setup-beam@v1
@@ -263,7 +273,12 @@ jobs:
 
       - name: Install JavaScript dependencies for Production Seed and MCP contract tests
         working-directory: ${{ github.workspace }}
-        run: pnpm install --frozen-lockfile --filter @groupher/backend-auth... --filter @groupher/publisher... --filter @groupher/mcp-server... --filter @groupher/edge-router...
+        run: |
+          if [ "${{ matrix.partition }}" = "1" ]; then
+            pnpm install --frozen-lockfile
+          else
+            pnpm install --frozen-lockfile --filter @groupher/backend-auth... --filter @groupher/publisher... --filter @groupher/mcp-server... --filter @groupher/edge-router...
+          fi
 
       - name: Verify MCP tools contracts and Worker behavior
         working-directory: ${{ github.workspace }}
@@ -280,7 +295,6 @@ jobs:
           MIX_ENV: test
         run: |
           pnpm --dir ../.. contracts:check
-          bun test ../../packages/contracts/scripts/report-public-contract.test.mjs
 
       - name: Run tests
         id: native_tests

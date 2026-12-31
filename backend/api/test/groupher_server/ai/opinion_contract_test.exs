@@ -7,7 +7,7 @@ defmodule GroupherServer.Test.AI.OpinionContractTest do
 
   test "Phoenix validator vocabularies match the shared Review AI contract" do
     contract_path =
-      Path.expand("../../../../../packages/contracts/review-ai.contract.json", __DIR__)
+      Path.expand("../../../../../packages/contracts/review-ai.json", __DIR__)
 
     contract = contract_path |> File.read!() |> Jason.decode!()
     request = contract["definitions"]["request"]

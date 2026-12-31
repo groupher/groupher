@@ -144,6 +144,12 @@ V3.5 Runtime Index 与 Resolver Precision 的可用能力收敛到同一证据�
 
 目标入口沿用实验中的 `pnpm verify:affected`。直接运行 `mix test` 保留原生语义。需要采集的项目全量入口由项目脚本接入。可选诊断命令为 `testgraph plan`、`impact`、`status`、`rebuild`，仅为提案。Agent 不需要自行猜测文件或选择索引，现有只读 MCP 权限保持不变。
 
+### Contracts 任务接入边界（规划）
+
+TestGraph 为 [V3](incremental-verification-v3.md#contracts-与场景的后续接入)提供影响证据，不接管合同生成或验证范围判定。通过[合同 ID 与任务 ID](../contracts-maintenance.md#跨模块职责与稳定引用)引用 Contracts；路径与命令是定位和执行信息，不能作为跨模块身份。源码依赖优先来自静态和构建证据，隐式依赖、场景、发布触发由所属配置维护，不在 Contracts Registry 手抄全部消费者。
+
+V3 合并必测任务；Evidence 核验快照、版本、时效及复用。Dev Hub MCP 只复用已有查询解释结果，不建立 Contracts 或 TestGraph MCP。该衔接仍是后续 T4 规划，不改变现有选测门禁。
+
 ### Agent 接入
 
 TestGraph 保持独立模块边界，向 V3 规划器提供静态依赖、运行时命中和索引有效性。规划器决定范围并记录理由。Dev Hub MCP 直接读取与 CLI、Hub 页面相同的计划和执行证据，不另设 TestGraph MCP，也不增加 MCP 转发层。CLI 和 CI 的规划、选测与索引维护均不依赖 Dev Hub 在线。
@@ -322,7 +328,7 @@ T0–T2 已支持原生工具优先的选型，剩余验证与 T3 并行。T3–
 
 1. **关联**。以 [comment.page 的场景登记](../../../scenarios/registry/comment.json)为入口，将变更路径、静态消费者和可用的运行时命中关联到场景 ID、SQL 用例和证据来源。区分直接命中、共享触发和未知。`backend/api/lib` 是宽泛触发路径，不能据此认定所有改动都直接调用分页查询，也不能因历史未命中移除必测。
 2. **规划与执行**。V3 Planner 按[场景验收指南](../../infra/tooling/acceptance/scenarios.md)和[现有 SQL 预算](../../../scenarios/budgets/sql.json)合并必测，交给原生场景执行器。常规入口为 `pnpm scenario:run comment.page --check sql`。保留 offset、cursor、嵌套、作者规模及字段规模维度，深分页沿用定时入口。相同场景、用例和全部执行维度可去重，保留每条命中理由。
-3. **对照与读取**。固定基线和候选的角色、数据规模、查询选集、分页方式、配置及环境，先核对响应内容和返回规模，再比较查询次数、指纹、重复查询、跨规模增长和耗时。准备与采样分列。缺少基线或维度不符标为不可比。预算沿用原模式，功能失败不能被性能结论覆盖。Dev Hub MCP 只读展示已有计划与结果，查询不启动采样。
+3. **对照与读取**。固定基线和候选的 Fixture/Seed 身份与资源版本、角色、数据规模、查询选集、分页方式、配置及环境，先核对响应内容和返回规模，再比较查询次数、指纹、重复查询、跨规模增长和耗时。准备与采样分列。缺少基线或维度不符标为不可比。预算沿用原模式，功能失败不能被性能结论覆盖。Dev Hub MCP 只读展示已有计划与结果，查询不启动采样。
 4. **验收**。用分页直接改动、共享 Dataloader 变更、无关改动和故意注入的 N+1 做对照。核对无关改动不产生虚假直接命中、共享触发不漏合同、故障触发既有告警、无基准不误报改善。记录从变更到场景的理由、实际执行身份、比较键、结果及新增耗时。自动关联不依赖 Resolver 精选获批。
 
 ### 阶段决策记录

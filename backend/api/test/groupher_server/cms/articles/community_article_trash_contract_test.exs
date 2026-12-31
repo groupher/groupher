@@ -7,7 +7,7 @@ defmodule GroupherServer.Test.CMS.Articles.CommunityArticleTrashContractTest do
 
   test "shared thread contract matches GraphQL input, item and adapter dispatch" do
     path =
-      Path.expand("../../packages/contracts/community-article-trash.contract.json", File.cwd!())
+      Path.expand("../../packages/contracts/community-article-trash.json", File.cwd!())
 
     %{"threads" => threads} = path |> File.read!() |> Jason.decode!()
     expected = Enum.map(threads, &String.to_existing_atom/1)

@@ -2,15 +2,15 @@ import { execFileSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
+import { contractPaths } from './registry.mjs'
 import { validateGateContract } from './validate-gate-contract.mjs'
 
-const root = new URL('../', import.meta.url)
-const repo = new URL('../../', root)
-const source = JSON.parse(await readFile(new URL('permissions/actions.contract.json', root), 'utf8'))
-const tsTarget = new URL('src/gate.generated.ts', root)
-const exTarget = new URL('../../backend/api/lib/groupher_server/passport/gate_action.ex', root)
+const paths = contractPaths('gate')
+const source = JSON.parse(await readFile(paths.inputs[0], 'utf8'))
+const tsTarget = paths.outputs[0]
+const exTarget = paths.outputs[1]
 
-const config = await readFile(new URL('backend/api/config/config.exs', repo), 'utf8')
+const config = await readFile(paths.inputs[1], 'utf8')
 const articleSections = [
   ...config.matchAll(
     /config\s+:groupher_server,\s*:article,([\s\S]*?)(?=\nconfig\s|\nimport_config\s|$)/g,
@@ -77,17 +77,24 @@ export const GATE_PERMISSION: Record<TGateAction, TGatePermission> = {
 ${tsMetadata}
 }
 `
-const formattedTs = execFileSync(
-  'pnpm',
-  [
-    'exec',
-    'oxfmt',
-    '-c',
-    fileURLToPath(new URL('../../frontend/core/config/oxfmt.json', root)),
-    `--stdin-filepath=${fileURLToPath(tsTarget)}`,
-  ],
-  { input: ts, encoding: 'utf8' },
-)
+let formattedTs
+try {
+  formattedTs = execFileSync(
+    'pnpm',
+    [
+      'exec',
+      'oxfmt',
+      '-c',
+      fileURLToPath(paths.inputs[3]),
+      `--stdin-filepath=${fileURLToPath(tsTarget)}`,
+    ],
+    { input: ts, encoding: 'utf8' },
+  )
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error
+  console.error(error.message)
+  process.exit(11)
+}
 
 const exFunctions = permissions
   .map(
@@ -169,11 +176,13 @@ if (process.argv.includes('--check')) {
   }
   if (mismatches.length) {
     console.error(`Generated Gate contract is stale:\n${mismatches.join('\n')}`)
-    process.exitCode = 1
+    process.exitCode = 10
   }
 } else {
-  await Promise.all(outputs.map(async ([target, content]) => {
-    const actual = await readFile(target, 'utf8').catch(() => '')
-    if (actual !== content) await writeFile(target, content)
-  }))
+  await Promise.all(
+    outputs.map(async ([target, content]) => {
+      const actual = await readFile(target, 'utf8').catch(() => '')
+      if (actual !== content) await writeFile(target, content)
+    }),
+  )
 }

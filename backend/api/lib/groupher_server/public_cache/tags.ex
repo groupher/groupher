@@ -3,7 +3,7 @@ defmodule GroupherServer.PublicCache.Tags do
   Generates the canonical public-cache tag wire protocol.
 
   This is the Elixir implementation of
-  `packages/contracts/public-cache.contract.json`. Community and Phoenix must
+  `packages/contracts/public-cache.json`. Community and Phoenix must
   produce byte-for-byte identical tags; arbitrary tags are never accepted from
   a browser or domain caller.
 

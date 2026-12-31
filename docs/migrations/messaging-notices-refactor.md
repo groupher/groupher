@@ -51,7 +51,7 @@ CMS Mention 关系 / 领域请求与决定 / 活动事实
 - messaging.notification_deliveries → messaging.notice_dedup，notification_id → notice_id；delivery_key、已有 claim 主键和 claim / attach 幂等语义不变。rename 后 FK 指向 notices，维持现有可空及删除通知时置空的行为；即便 notice_id 为空，已有 key 仍阻止该事件重新投递。索引 / 约束名、Schema、Query / Persist、worker payload 及 fixture 同批更新，无旧字段 alias。
 - rename 与 action 值转换、请求分支列 / CHECK / 部分唯一索引切换在停写窗口和同一迁移单元内完成；M0 列出旧聚合唯一索引、依赖 SQL 和外部消费者。M2 同批直切当前 Messaging 生产者 / 消费者（包括已接入的 Community Admin 请求 producer）、worker payload、schema / codegen 及 Inbox，验证旧读状态、embed users、claim 和新请求分支后恢复写入；不能等待 H / C / D 或 Passport P4 才恢复 Messaging 写入。尚未实现的 Article co-author producer 由 Co-authors C1 单独接入，不阻塞 M2。Messaging 后续只做最终查漏、生成检查及旧层清理。回退使用整套匹配备份，不提供双写。
 
-Notice type 的唯一合同源为 packages/contracts/notice.contract.json；M0 枚举全部现存 producer / 存量值，合同覆盖其合法活动类型及 invite / apply / result，不凭示例裁掉其他活动。新增生成器输出 TS 常量 / union、Elixir Ecto.Enum values 与数据库 text CHECK 所需值；GraphQL 从同源生成或做 parity 检查。Schema 使用 Ecto.Enum，内部调用传明确枚举值，外部解析仅接受规范值，禁止运行时字符串大小写修正及不受控 atom 转换，不引入 PostgreSQL 原生 ENUM。M1 提供 generate:notice / generate:notice:check 与前后端 parity 检查；M2 检查迁移后全量值和旧消费者清理。
+Notice type 的唯一合同源为 packages/contracts/notice.json；M0 枚举全部现存 producer / 存量值，合同覆盖其合法活动类型及 invite / apply / result，不凭示例裁掉其他活动。新增生成器输出 TS 常量 / union、Elixir Ecto.Enum values 与数据库 text CHECK 所需值；GraphQL 从同源生成或做 parity 检查。Schema 使用 Ecto.Enum，内部调用传明确枚举值，外部解析仅接受规范值，禁止运行时字符串大小写修正及不受控 atom 转换，不引入 PostgreSQL 原生 ENUM。M1 提供 generate:notice / generate:notice:check 与前后端 parity 检查；M2 检查迁移后全量值和旧消费者清理。
 
 ## 唯一写入、查询及未读事实
 

@@ -1,9 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const contract = JSON.parse(readFileSync(path.join(root, 'review-ai.contract.json'), 'utf8'))
+import { contractPaths } from './registry.mjs'
+
+const paths = contractPaths('review-ai')
+const contract = JSON.parse(readFileSync(paths.inputs[0], 'utf8'))
 const request = contract.definitions.request.properties
 const response = contract.definitions.response.properties
 const literals = (values) => values.map((value) => `'${value}'`).join(' | ')
@@ -13,16 +13,14 @@ const coverages = literals(response.coverage.properties.text.enum)
 const noteTypes = literals(response.susNotes.items.properties.type.enum)
 const arrayLiteral = (values) => {
   const inline = `[${values.map((value) => `'${value}'`).join(', ')}]`
-  return inline.length <= 55
-    ? inline
-    : `[\n${values.map((value) => `  '${value}',`).join('\n')}\n]`
+  return inline.length <= 55 ? inline : `[\n${values.map((value) => `  '${value}',`).join('\n')}\n]`
 }
 const objectLiteral = (values) =>
   `{
 ${values.map((value) => `  ${value}: '${value}',`).join('\n')}
 } as const`
 
-const output = `/** Generated from review-ai.contract.json by scripts/generate-review-ai-contract.mjs. */
+const output = `/** Generated from review-ai.json by scripts/generate-review-ai-contract.mjs. */
 export type ReviewAIStatus = ${statuses}
 export type ReviewAIModality = ${modalities}
 export type ReviewAICoverage = ${coverages}
@@ -65,11 +63,11 @@ export type ReviewAIResponse = {
 }
 `
 
-const outputPath = path.join(root, 'src/review-ai.generated.ts')
+const outputPath = paths.outputs[0]
 if (process.argv.includes('--check')) {
   if (readFileSync(outputPath, 'utf8') !== output) {
-    console.error('Stale src/review-ai.generated.ts; run pnpm --filter @groupher/contracts generate:review-ai.')
-    process.exit(1)
+    console.error('Stale src/review-ai.generated.ts; run pnpm contracts:generate --only review-ai.')
+    process.exit(10)
   }
   console.log('Review AI contract types are up to date.')
 } else {

@@ -1,4 +1,4 @@
-/** Generated from review-ai.contract.json by scripts/generate-review-ai-contract.mjs. */
+/** Generated from review-ai.json by scripts/generate-review-ai-contract.mjs. */
 export type ReviewAIStatus = 'clear' | 'suspect' | 'uncertain'
 export type ReviewAIModality = 'text' | 'image'
 export type ReviewAICoverage = 'complete' | 'unsupported' | 'failed'
