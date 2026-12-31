@@ -30,6 +30,15 @@ export async function privateEditEvidence(
   return proof?.merged === true
 }
 
+/** 用例结束后的一次有界只读快照；缺失证据不替代原业务断言。 */
+export async function notificationTimeline(run: string, command: string, message?: string) {
+  return (
+    (await readEvidence([run, 'timeline', command, message ?? '0'], 20_000)) ?? {
+      status: 'disabled',
+    }
+  )
+}
+
 async function readEvidence(args: string[], timeout: number, waitForMerge = false) {
   if (process.env.CI !== 'true' || process.env.SCENARIO_INBOX !== '1') return
   const deadline = performance.now() + timeout

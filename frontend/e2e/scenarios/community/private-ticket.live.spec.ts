@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 
 import { openAccountMenu } from '../../fixtures/account-menu'
 import { assertDenied, data } from '../../fixtures/member-graphql'
+import { recordNotification } from '../../fixtures/notification-diagnostics'
 import { observePoll } from '../../fixtures/observation'
 import { privateMember } from '../../fixtures/private-member'
 import { publishPost } from '../../fixtures/publisher'
@@ -108,6 +109,7 @@ async function progress(
   ticket: TicketVersion,
   visibility: 'PUBLIC' | 'INTERNAL',
   body: string,
+  command = randomUUID(),
 ) {
   const result = await data<{ addTicketUpdate: TicketVersion }>(
     owner,
@@ -120,7 +122,7 @@ async function progress(
     {
       community,
       id: ticket.id,
-      command: randomUUID(),
+      command,
       body,
       visibility,
       ...(visibility === 'PUBLIC' ? { lifecycle: ticket.lifecycleVersion } : {}),
@@ -178,8 +180,13 @@ test(
 
     const updated = await progress(owner, community, ticket, 'INTERNAL', internal)
     await inbox(reader, 0)
-    await progress(owner, community, updated, 'PUBLIC', published)
+    const command = randomUUID()
+    const diagnostic = recordNotification(community, command)
+    await progress(owner, community, updated, 'PUBLIC', published, command)
+    diagnostic.client.publicationFinishedAt = new Date().toISOString()
     const [row] = await inbox(reader, 1, 135_000)
+    diagnostic.client.firstVisibleAt = new Date().toISOString()
+    diagnostic.message = row.id
     expect(row.read).toBe(false)
     expect(row.readRef).toBeTruthy()
     const message = await data<{ mailboxDetail: { title: string; url: string } }>(reader, detail, {

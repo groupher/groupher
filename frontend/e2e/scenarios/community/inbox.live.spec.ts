@@ -6,6 +6,7 @@ import { GROUPHER_AUTH_TOKEN_COOKIE } from '../../../../packages/contracts/src/a
 import { inboxEvidence, privateEditEvidence } from '../../ci/inbox-evidence'
 import { openAccountMenu, visitSignedIn } from '../../fixtures/account-menu'
 import { assertDenied, data, session } from '../../fixtures/member-graphql'
+import { recordNotification } from '../../fixtures/notification-diagnostics'
 import { observePoll } from '../../fixtures/observation'
 import { privateMember } from '../../fixtures/private-member'
 import { preparePostList, publish, publishPost } from '../../fixtures/publisher'
@@ -120,16 +121,18 @@ async function publishDockerEdit(
     previous: snapshotId,
     command: randomUUID(),
   }
+  const diagnostic = recordNotification(community, variables.command)
   const edited = await data<{ publishArticle: { snapshotId: string; plainText: string } }>(
     owner,
     mutation,
     variables,
   )
+  diagnostic.client.publicationFinishedAt = new Date().toISOString()
   const publishedAt = performance.now()
   expect(edited.publishArticle.snapshotId).not.toBe(snapshotId)
   expect(edited.publishArticle.plainText).toContain('Docker')
   expect(await data(owner, mutation, variables)).toEqual(edited)
-  return { publishedAt, command: variables.command }
+  return { publishedAt, command: variables.command, diagnostic }
 }
 
 async function entries(page: Page, stream: Stream) {
@@ -454,7 +457,7 @@ test(
 
     const { snapshot } = await publishPost(owner, community)
     const topic = await updateDockerTopic(recipient, community)
-    const { publishedAt, command } = await publishDockerEdit(
+    const { publishedAt, command, diagnostic } = await publishDockerEdit(
       owner,
       community,
       snapshot,
@@ -468,12 +471,15 @@ test(
       1,
       Math.max(1, deadline - performance.now()),
     )
+    diagnostic.client.firstVisibleAt = new Date().toISOString()
+    diagnostic.message = mention.id
     await test.info().attach('inbox.private-arrival', {
       contentType: 'application/json',
       body: JSON.stringify({ firstVisibleMs: Math.round(performance.now() - publishedAt) }),
     })
     expect(mention.readRef).toBeTruthy()
     await expectUnread(recipient, 1, 0)
+    diagnostic.client.mergeStartedAt = new Date().toISOString()
     const merged = await privateEditEvidence(
       community,
       command,
@@ -482,6 +488,7 @@ test(
       mention.id,
       deadline,
     )
+    diagnostic.client.mergeFinishedAt = new Date().toISOString()
     expect(merged, 'Original mention and topic Match must share the observed message').toBe(true)
     await test.info().attach('inbox.private-merge', {
       contentType: 'application/json',
@@ -563,14 +570,19 @@ test(
     expect(await settledEntries(recipient, 'mentions', 0)).toEqual([])
     expect(await settledEntries(recipient, 'notifications', 0)).toEqual([])
 
+    const command = randomUUID()
+    const diagnostic = recordNotification(community, command)
     const comment = await publish(owner, {
       action: 'comment.create',
-      commandId: randomUUID(),
+      commandId: command,
       target: { article },
       payload: { content: { format: 'markdown', markdown: 'A new top-level comment' } },
     })
+    diagnostic.client.publicationFinishedAt = new Date().toISOString()
     expect(String(comment.comment.innerId)).toMatch(/^[1-9]\d*$/)
     const [row] = await settledEntries(recipient, 'notifications', 1, 135_000)
+    diagnostic.client.firstVisibleAt = new Date().toISOString()
+    diagnostic.message = row.id
     expect(row.read).toBe(false)
     expect(row.readRef).toBeTruthy()
     expect(await settledEntries(recipient, 'mentions', 0)).toEqual([])

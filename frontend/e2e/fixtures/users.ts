@@ -7,6 +7,7 @@ import {
   GROUPHER_AUTH_SIGNED_IN_COOKIE,
   GROUPHER_AUTH_TOKEN_COOKIE,
 } from '../../../packages/contracts/src/auth'
+import { flushNotifications } from './notification-diagnostics'
 import { observe } from './observation'
 import { hub, seed } from './seed'
 
@@ -108,6 +109,7 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
         },
       })
     } finally {
+      await flushNotifications()
       await observe('fixture.context-close', () =>
         Promise.all(contexts.map((context) => context.close())),
       )
