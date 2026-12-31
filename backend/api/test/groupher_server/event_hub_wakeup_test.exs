@@ -85,7 +85,13 @@ defmodule GroupherServer.EventHubWakeupTest do
 
     registry = fixture(:runner)
     Process.put(:wake_registry, registry)
-    %{registry: registry, ref: Ecto.UUID.generate(), operation: Ecto.UUID.generate()}
+
+    %{
+      registry: registry,
+      ref: Ecto.UUID.generate(),
+      operation: Ecto.UUID.generate(),
+      occurred_at: DateTime.utc_now(:second)
+    }
   end
 
   defp fixture(execution) do
@@ -103,7 +109,7 @@ defmodule GroupherServer.EventHubWakeupTest do
   defp persist(ctx, type, ref) do
     EventHub.persist(ctx.registry, type, 1, %{ref: ref}, %Meta{
       operation_ref: ctx.operation,
-      occurred_at: DateTime.utc_now(:second)
+      occurred_at: ctx.occurred_at
     })
   end
 
@@ -115,6 +121,12 @@ defmodule GroupherServer.EventHubWakeupTest do
             j.args["operation_ref"] == ^ctx.operation
       )
     )
+  end
+
+  defp without_wakeup(run) do
+    {result, sample} = SqlCapture.capture(Ecto.UUID.generate(), "event-hub.no-wakeup", run)
+    refute Enum.any?(sample.queries, &(&1.source == "oban_jobs"))
+    result
   end
 
   test "无观测时提交才提示；回滚、重放、空事务和嵌套事务不提前提示", ctx do
@@ -143,8 +155,11 @@ defmodule GroupherServer.EventHubWakeupTest do
              )
 
     assert length(wakes(ctx)) == 1
-    assert {:ok, ^event} = Publication.transact(write, wake: true)
-    assert {:ok, []} = Publication.transact(fn -> {:ok, []} end, wake: true)
+    assert {:ok, ^event} = without_wakeup(fn -> Publication.transact(write, wake: true) end)
+
+    assert {:ok, []} =
+             without_wakeup(fn -> Publication.transact(fn -> {:ok, []} end, wake: true) end)
+
     assert length(wakes(ctx)) == 1
 
     assert {:ok, {:ok, _}} =
@@ -329,7 +344,7 @@ defmodule GroupherServer.EventHubWakeupTest do
     operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: command).operation_ref
     ctx = %{operation: operation}
     [wake] = wakes(ctx)
-    assert {:ok, _} = run.(:public)
+    assert {:ok, _} = without_wakeup(fn -> run.(:public) end)
     assert [^wake] = wakes(ctx)
 
     wake =
@@ -368,7 +383,7 @@ defmodule GroupherServer.EventHubWakeupTest do
                "Internal",
                :internal,
                nil,
-               latest.lifecycle_version,
+               nil,
                latest.workflow_version,
                owner,
                internal

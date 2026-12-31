@@ -4,7 +4,8 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
 
   import Ecto.Query
 
-  alias GroupherServer.{CMS, EventHub, Subs}
+  alias GroupherServer.{CMS, EventHub, Performance, Subs}
+  alias Performance.SqlCapture
   alias CMS.Model.CommandReceipt
   alias Subs.TopicInbox
 
@@ -130,7 +131,13 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     end
 
     assert [wake] = jobs.()
-    consume(registry, selection, :controlled_topic_scan, 0)
+
+    {_result, sample} =
+      SqlCapture.capture(Ecto.UUID.generate(), "topic.replay-wakeup", fn ->
+        consume(registry, selection, :controlled_topic_scan, 0)
+      end)
+
+    refute Enum.any?(sample.queries, &(&1.source == "oban_jobs"))
     assert [^wake] = jobs.()
   end
 
