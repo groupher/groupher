@@ -211,3 +211,11 @@ Runner 在内部区分首次执行和恢复，公开 Context 只返回业务结�
    2026-11-27 使用合并候选 `e59ca2490`，在空 B 开发库经受管入口连续两次执行 prepare，返回相同社区 ref；读回 7 篇文章、明暗两套壁纸、8 个有效图片资源，8 个 B 本地资产地址均返回 200，Community 页面显示 4 篇预期 Post。Phoenix 与 Assets Hub 使用同一环境的 capability 密钥，上传经 Phoenix 回调完成；资产存储位于 B，未配置 R2。B 服务、数据库和 worktree 已回收。该次覆盖受管 B，不等于完整生产隔离验收。
 
 3. 随跨进程动作交付，在隔离环境发出创建请求，在下游提交前暂停它并终止协调进程。此时申请显式保留须被拒绝，run 仍开放；放行下游提交，再按原 command ID 恢复唯一 ref，验证没有第二次创建。另模拟 fixture 确认写回失败、Receipt 结果过期但身份仍有效、结果及身份均过期，均不得自动重放。对下游已终止且归属仍未明的一项，验证显式保留的原因和证据可读、重复申请读回同一决定、迟到回填仅追加证据、报告部分完成。其他 run 的引用须被拒绝。
+
+## 后续 Seed Catalog 与开发 MCP
+
+本节仅为规划。Seed Catalog 拥有可发现的场景 ID、资源要求、状态及准备和清理合同；Fixture/Seed 记录实际资源与执行结果。它不承担合同生成、测试选测或 Evidence 的版本有效性判定。
+
+[开发 MCP](roadmap/incremental-verification-mcp.md#后续-seed-能力与分级授权)未来在同一 Server 中按能力分级授权：catalog/status 为只读，prepare/cleanup 分别获得执行授权。固定少量工具通过目录动态发现场景，避免每个场景一个工具。首期查询不准备、修改或清理资源，CLI 与 CI 仍可独立执行已授权流程。
+
+SQL 基线与候选须保留 Fixture/Seed 身份、资源版本、角色、数据规模及环境，由[Evidence](roadmap/incremental-verification-evidence.md#contracts-任务与复用规划)核验可比性。未完成真实接入前，不将这些规划表述为已有目录、工具或自动资源准备能力。

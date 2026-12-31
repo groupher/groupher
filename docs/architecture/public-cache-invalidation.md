@@ -227,7 +227,7 @@ Phoenix 生成 purge tag，Community 生成 response tag；两端必须消费同
 `packages/contracts` 的共享目录，不建立第二套 contract 系统：
 
 ```text
-packages/contracts/public-cache.contract.json
+packages/contracts/public-cache.json
   ├─ packages/contracts/src/public-cache.ts
   │    └─ Community / Core 的 canonical constructors
   ├─ backend/api/lib/groupher_server/public_cache/tags.ex
@@ -238,7 +238,7 @@ packages/contracts/public-cache.contract.json
 
 职责：
 
-- `public-cache.contract.json`：tag version、scope 名称、template 和输入规则的唯一来源；
+- `public-cache.json`：tag version、scope 名称、template 和输入规则的唯一来源；
 - `public-cache.ts`：Community/Core 使用的 TypeScript constructors 和 validator；
 - `tags.ex`：Phoenix 使用的同构实现和 validator；
 - `public-cache-tags-v1.json`：跨语言 golden vectors；contract 变更必须同时更新两端测试。
@@ -524,7 +524,7 @@ id 的旧式入口必须被标记为 non-replayable，不得把每次随机 UUID
 
 不设置兼容中间层：
 
-1. 增加 `public-cache.contract.json`、双端生成器、stale check 和 golden vectors；
+1. 增加 `public-cache.json`、双端生成器、stale check 和 golden vectors；
 2. 建立 `PublicCache.Const/Invalidation/Scope/Tags/DeliveryConfig/Cloudflare`；
 3. 建立 outbox migration 和 `Jobs.PublicCachePurge`；
 4. 所有 content/publish/visibility/config command 在事务内写 typed invalidation；

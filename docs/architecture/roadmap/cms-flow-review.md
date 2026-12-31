@@ -21,7 +21,7 @@
 
 ### 1. 按客户端的恢复动作定义冲突
 
-**现状。** WorkingCopy 冲突码 4561 来自生成契约，content-publisher adapter 以生成常量识别 4569 docs_state_conflict，两者都投影为 HTTP 409、revision_conflict。实施中已将 4569 加入生成输入，与 4539、4540、4561 一起生成；此项仍待完整 B1 验收。Docs 的其他操作仍可能将 default revision、queue version、public conflict、preview changed 和部分 owner 异常折叠进 4569；队列副本保存已将队列版本和副本 revision 分别映射为 4582、4583。saveWorkingCopy、saveDocsQueueCopy、文章创建与发布、评论写入等转发操作共享该 HTTP 错误投影。[adapter 与 saveDocsQueueCopy](../../../frontend/core/lib/server/content-publisher.ts) · [Docs 错误投影](../../../backend/api/lib/groupher_server_web/resolvers/cms/docs.ex) · [生成契约的输入](../../../packages/contracts/content-publish.contract.json)
+**现状。** WorkingCopy 冲突码 4561 来自生成契约，content-publisher adapter 以生成常量识别 4569 docs_state_conflict，两者都投影为 HTTP 409、revision_conflict。实施中已将 4569 加入生成输入，与 4539、4540、4561 一起生成；此项仍待完整 B1 验收。Docs 的其他操作仍可能将 default revision、queue version、public conflict、preview changed 和部分 owner 异常折叠进 4569；队列副本保存已将队列版本和副本 revision 分别映射为 4582、4583。saveWorkingCopy、saveDocsQueueCopy、文章创建与发布、评论写入等转发操作共享该 HTTP 错误投影。[adapter 与 saveDocsQueueCopy](../../../frontend/core/lib/server/content-publisher.ts) · [Docs 错误投影](../../../backend/api/lib/groupher_server_web/resolvers/cms/docs.ex) · [生成契约的输入](../../../packages/contracts/content-publish.json)
 
 **场景。** 编辑者基于 W7 保存正文，另一标签页已保存 W8，需要读取 W8 并保留本地输入。另一种情况是队列在打开抽屉后被重新编排，正文仍是 W7，用户需要更新的是队列基线。一个 revision_conflict 无法单独指导这两个恢复动作。owner 无效时反复刷新正文也无助于恢复。这是协议表达能力的问题，具体 UI 是否走错分支需通过消费者测试确认。
 

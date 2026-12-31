@@ -30,8 +30,8 @@ UI 文案通常应保持原样；跨文件、跨 package、跨前后端共享的
 | 领域                                   | 状态     | 当前唯一来源                                              |
 | -------------------------------------- | -------- | --------------------------------------------------------- |
 | Auth channel / event                   | ✓ 已收口 | `frontend/core/lib/auth/constant.ts`                      |
-| Auth 错误码 / JWT claims               | ✓ 已收口 | `packages/contracts/auth.contract.json`                   |
-| Content Publisher 冲突错误码           | ✓ 已收口 | `packages/contracts/content-publish.contract.json`        |
+| Auth 错误码 / JWT claims               | ✓ 已收口 | `packages/contracts/auth.json`                            |
+| Content Publisher 冲突错误码           | ✓ 已收口 | `packages/contracts/content-publish.json`                 |
 | Auth recovery action                   | ✓ 已收口 | `frontend/core/lib/auth/constant.ts`                      |
 | Auth / 公共 API path                   | ✓ 已收口 | `packages/route-contract/src/index.ts`                    |
 | Query key                              | ✓ 已收口 | 各 query domain 的 key factory；matcher 由 key owner 导出 |
@@ -41,8 +41,8 @@ UI 文案通常应保持原样；跨文件、跨 package、跨前后端共享的
 | 平台 host                              | ✓ 已收口 | `packages/route-contract/src/index.ts`                    |
 | GraphQL 本地 fallback                  | ✓ 已收口 | `packages/contracts/src/endpoint.ts`                      |
 | Docs Import path family                | ✓ 已收口 | `packages/route-contract/src/index.ts`                    |
-| Public cache tag grammar               | ✓ 已收口 | `packages/contracts/public-cache.contract.json`           |
-| ViewTracker human visibility threshold | ✓ 已收口 | `packages/contracts/view-counting.contract.json`          |
+| Public cache tag grammar               | ✓ 已收口 | `packages/contracts/public-cache.json`                    |
+| ViewTracker human visibility threshold | ✓ 已收口 | `packages/contracts/view-counting.json`                   |
 | Gate Action                            | ✓ 已收口 | `packages/contracts/permissions/actions.contract.json`    |
 | 测试协议字符串                         | ✓ 已审计 | 消费测试引用 contract；稳定值断言保留字面值               |
 | Constant / spec 文件职责               | ✓ 已整理 | 公开类型位于各目录 `spec.d.ts`                            |
@@ -64,7 +64,7 @@ UI 文案通常应保持原样；跨文件、跨 package、跨前后端共享的
 
 - `AUTH_CHANNEL`、`AUTH_EVENT`、`AUTH_DOM_EVENT`、`AUTH_RECOVERY` 位于
   `frontend/core/lib/auth/constant.ts`；
-- auth 错误码和 JWT claims 来自 `packages/contracts/auth.contract.json`；
+- auth 错误码和 JWT claims 来自 `packages/contracts/auth.json`；
 - `AUTH_ROUTE` 位于 `packages/route-contract/src/index.ts`；
 - Cookie / CSRF 手写协议位于 `packages/contracts/src/auth.ts`，其中 token Cookie 的原生 Node
   专属入口位于 `packages/contracts/src/auth-cookie.ts`。
@@ -176,7 +176,7 @@ TanStack 文件路由声明仍保留字面路径，因为它们是路由框架�
 Auth 错误码和 JWT claim 同时被 TypeScript 与 Elixir 使用。当前生成关系是：
 
 ```text
-packages/contracts/auth.contract.json
+packages/contracts/auth.json
   ├─ 生成 packages/contracts/src/auth.generated.ts
   │    └─ 由手写 packages/contracts/src/auth.ts 统一导出
   └─ 生成 backend/api/lib/groupher_server/auth/contract.ex
@@ -184,7 +184,7 @@ packages/contracts/auth.contract.json
 
 文件职责：
 
-- `auth.contract.json`：语言无关的唯一来源；
+- `auth.json`：语言无关的唯一来源；
 - `auth.generated.ts`：TypeScript 生成文件，禁止手工修改；
 - `auth.ts`：手写公共入口，转出生成内容并维护 Cookie / CSRF 协议；
 - `auth-cookie.ts`：手写的 token Cookie 专属入口，供原生 Node 源码直接消费；
@@ -208,7 +208,7 @@ packages/contracts/auth.contract.json
 本次改造直接复用 `packages/contracts` 的共享 contract 与 golden vectors，不建立第二套 framework：
 
 ```text
-packages/contracts/public-cache.contract.json
+packages/contracts/public-cache.json
   ├─ packages/contracts/src/public-cache.ts
   │    └─ Community/Core constructors
   ├─ backend/api/lib/groupher_server/public_cache/tags.ex

@@ -153,4 +153,4 @@ Blog 与 Changelog 的平台和社区审核变化由 [NoticeFact](../../../backe
 
 [前序 Notices 迁移](../../migrations/messaging-notices-refactor.md)记录历史表、旧 DTO 和防重凭据。本候选的统一入口使用事实、成员、展示和阅读收据。仓库保留的旧 Schema、helper 或待对账任务不能证明仍有有效业务读写者。上线前应逐一验证实际任务与调用方，尤其是历史回放和其他模块尚未覆盖的来源。旧表回收由独立的停流、对账和回退签核决定。
 
-[旧通知合同](../../../packages/contracts/notice.contract.json)只用于核对仍需解释的历史类型。当前站内读合同以 [GraphQL Mailbox schema](../../../backend/api/lib/groupher_server_web/schema/account/spec.ex)及生成客户端为准。
+[旧通知合同](../../../packages/contracts/notice.json)只用于核对仍需解释的历史类型。当前站内读合同以 [GraphQL Mailbox schema](../../../backend/api/lib/groupher_server_web/schema/account/spec.ex)及生成客户端为准。

@@ -53,7 +53,7 @@ language-neutral contract
 需要跨语言生成的协议采用下列结构：
 
 ```text
-packages/contracts/<domain>.contract.json
+packages/contracts/<domain>.json
   -> packages/contracts/scripts/generate-<domain>-contract.mjs
      -> packages/contracts/src/<domain>.generated.ts
      -> backend/.../<domain>/contract.ex
@@ -63,7 +63,7 @@ packages/contracts/<domain>.contract.json
 
 规则：
 
-1. `*.contract.json` 是语言无关的唯一维护入口；
+1. 手写 JSON 是对应领域的权威输入，派生目录由生成器维护。详见[维护清单](contracts-maintenance.md)。
 2. `*.generated.ts` 和生成的 Elixir 模块禁止手工修改；
 3. 手写 TypeScript 入口负责 re-export，并可加入无副作用的类型或窄 helper；
 4. generator 的 `--check` 模式不得写文件，只比较当前生成物；
