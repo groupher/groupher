@@ -22,22 +22,30 @@ export async function observePoll<T>(
   action: (sample: <R>(read: () => Promise<R>) => Promise<R>) => Promise<T>,
 ): Promise<T> {
   const started = performance.now()
-  const requests: { startedMs: number; durationMs: number; status: string }[] = []
+  const requests: {
+    startedMs: number
+    durationMs: number | null
+    status: 'pending' | 'passed' | 'failed'
+  }[] = []
   try {
     return await observe(stage, () =>
       action(async (read) => {
         const at = performance.now()
-        let status = 'failed'
+        const request: (typeof requests)[number] = {
+          startedMs: Math.round(at - started),
+          durationMs: null,
+          status: 'pending',
+        }
+        requests.push(request)
         try {
           const result = await read()
-          status = 'passed'
+          request.status = 'passed'
           return result
+        } catch (error) {
+          request.status = 'failed'
+          throw error
         } finally {
-          requests.push({
-            startedMs: Math.round(at - started),
-            durationMs: Math.round(performance.now() - at),
-            status,
-          })
+          request.durationMs = Math.round(performance.now() - at)
         }
       }),
     )
