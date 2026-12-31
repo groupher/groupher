@@ -2,6 +2,16 @@ name: Full-stack scenarios
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      e2e_workers:
+        description: '浏览器实验 worker 数；PR 始终使用 1'
+        type: choice
+        options: ['1', '2']
+        default: '1'
+      comparison_base:
+        description: '可选：同 SHA PR 对照的完整 base SHA；留空沿用 HEAD^'
+        type: string
+        default: ''
   workflow_call:
     inputs:
       load_only:
@@ -15,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: scenarios-${{ github.ref }}-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}
+  group: scenarios-${{ github.ref }}-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'standard' }}
   cancel-in-progress: true
 
 jobs:
@@ -24,6 +34,7 @@ jobs:
     timeout-minutes: 45
     env:
       GROUPHER_E2E_SEED: '1'
+      SCENARIO_E2E_WORKERS: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e_workers || '1' }}
       MIX_ENV: dev
       DB_HOST: 127.0.0.1
       DB_NAME: groupher_e2e_${{ github.run_id }}
@@ -38,6 +49,20 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Validate optional browser comparison inputs
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          COMPARISON_BASE: ${{ inputs.comparison_base }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          case "$SCENARIO_E2E_WORKERS" in 1|2) ;; *) exit 1 ;; esac
+          if [ -n "$COMPARISON_BASE" ]; then
+            [[ "$COMPARISON_BASE" =~ ^[0-9a-f]{40}$ ]]
+            test "$(git rev-parse "$COMPARISON_BASE^{commit}")" = "$COMPARISON_BASE"
+            git merge-base --is-ancestor "$COMPARISON_BASE" "refs/remotes/origin/$DEFAULT_BRANCH"
+            git merge-base --is-ancestor "$COMPARISON_BASE" HEAD
+          fi
       - name: Classify with the approved target-branch script
         id: docs
         if: github.event_name == 'pull_request'
@@ -72,7 +97,7 @@ jobs:
         if: steps.docs.outputs.docs-only != 'true'
         id: plan
         env:
-          SCENARIO_BASE: ${{ github.event.pull_request.base.sha || format('{0}^', github.sha) }}
+          SCENARIO_BASE: ${{ github.event.pull_request.base.sha || (github.event_name == 'workflow_dispatch' && inputs.comparison_base) || format('{0}^', github.sha) }}
           SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           LOAD_ONLY: ${{ inputs.load_only }}
           SSR_ONLY: ${{ inputs.ssr_only }}
@@ -128,6 +153,7 @@ jobs:
         if: steps.docs.outputs.docs-only != 'true' && (!inputs.load_only)
         env:
           SSR_ONLY: ${{ inputs.ssr_only }}
+          BROWSER_COMPARISON: ${{ github.event_name == 'workflow_dispatch' && !inputs.ssr_only && !inputs.load_only }}
           SCENARIO_BS2: ${{ !inputs.ssr_only && '1' || '0' }}
           SCENARIO_INBOX: ${{ !inputs.ssr_only && '1' || '0' }}
           SCENARIO_BS3: ${{ !inputs.ssr_only && '1' || '0' }}
@@ -140,7 +166,16 @@ jobs:
           set -euo pipefail
           mode=(--check e2e --full-e2e)
           if [ "$SSR_ONLY" = true ]; then mode=(--check ssr); fi
-          bun scripts/scenarios/run.mjs --plan scenario-plan.json "${mode[@]}" --output full-e2e
+          bun scripts/scenarios/run.mjs --plan scenario-plan.json "${mode[@]}" --e2e-workers "$SCENARIO_E2E_WORKERS" --output full-e2e
+          if [ "$BROWSER_COMPARISON" = true ]; then
+            bun -e '
+              const report = require("./full-e2e/e2e/report.json")
+              const plan = require("./scenario-plan.json")
+              if (report.workers !== Number(process.env.SCENARIO_E2E_WORKERS) ||
+                  report.commit !== process.env.SCENARIO_HEAD || report.plan !== plan.id)
+                throw Error("browser comparison identity mismatch")
+            '
+          fi
           if [ "$SCENARIO_BS2" = 1 ]; then
             test -s .playwright/scenarios/bs2-ci/bs2.github.identity/bs2.github.identity/report.json
             test -s .playwright/scenarios/bs2-ci/bs2.github.interrupt/recovery.json
@@ -255,7 +290,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      SCENARIO_BASE: ${{ github.event.pull_request.base.sha || format('{0}^', github.sha) }}
+      SCENARIO_BASE: ${{ github.event.pull_request.base.sha || (github.event_name == 'workflow_dispatch' && inputs.comparison_base) || format('{0}^', github.sha) }}
       SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
       LOAD_ONLY: ${{ inputs.load_only }}
     steps:
