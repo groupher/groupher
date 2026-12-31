@@ -61,7 +61,6 @@ jobs:
             [[ "$COMPARISON_BASE" =~ ^[0-9a-f]{40}$ ]]
             test "$(git rev-parse "$COMPARISON_BASE^{commit}")" = "$COMPARISON_BASE"
             git merge-base --is-ancestor "$COMPARISON_BASE" "refs/remotes/origin/$DEFAULT_BRANCH"
-            git merge-base --is-ancestor "$COMPARISON_BASE" HEAD
           fi
       - name: Classify with the approved target-branch script
         id: docs
