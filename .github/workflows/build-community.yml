@@ -21,15 +21,36 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Classify with the approved target-branch script
+        id: docs
+        if: github.event_name == 'pull_request'
+        env:
+          APPROVED_BASE: ${{ github.event.pull_request.base.sha }}
+          CLASSIFY_ENABLED: 'true'
+        shell: bash
+        run: |
+          classifier="$(mktemp "$RUNNER_TEMP/roadmap-classifier.XXXXXX.py")"
+          trap 'rm -f "$classifier"' EXIT
+          if [[ "$APPROVED_BASE" =~ ^[0-9a-f]{40}$ ]] &&
+             git show "$APPROVED_BASE:.github/actions/classify-roadmap-pr/classify.py" > "$classifier"; then
+            python3 "$classifier"
+          else
+            echo 'docs-only=false' >> "$GITHUB_OUTPUT"
+            printf '目标分支无可用分类器，执行正式验证。\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: pnpm/setup@v3
+        if: steps.docs.outputs.docs-only != 'true'
         with:
           install: false
       - uses: ./.github/actions/setup-bun-runtime
+        if: steps.docs.outputs.docs-only != 'true'
 
       - name: Install dependencies
+        if: steps.docs.outputs.docs-only != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Generate the scenario plan
+        if: steps.docs.outputs.docs-only != 'true'
         id: plan
         env:
           SCENARIO_BASE: ${{ github.event.pull_request.base.sha || github.event.before || format('{0}^', github.sha) }}
@@ -42,19 +63,19 @@ jobs:
           ' >> "$GITHUB_OUTPUT"
       - name: Build project
         id: build
-        if: steps.plan.outputs.affected == 'true'
+        if: steps.docs.outputs.docs-only != 'true' && (steps.plan.outputs.affected == 'true')
         run: pnpm run build:prod:community
 
       - name: Install Chromium for hydration checks
-        if: steps.plan.outputs.affected == 'true'
+        if: steps.docs.outputs.docs-only != 'true' && (steps.plan.outputs.affected == 'true')
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Verify Community development SSR against GraphQL fixtures
         id: ssr
-        if: steps.plan.outputs.affected == 'true'
+        if: steps.docs.outputs.docs-only != 'true' && (steps.plan.outputs.affected == 'true')
         run: pnpm test:ssr:community
       - name: Summarize Community build scope
-        if: always()
+        if: steps.docs.outputs.docs-only != 'true' && (always())
         env:
           AFFECTED: ${{ steps.plan.outputs.affected }}
           BUILD_RESULT: ${{ steps.build.outcome }}
@@ -78,7 +99,7 @@ jobs:
             if (status === "incomplete") process.exitCode = 1
           ' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: steps.docs.outputs.docs-only != 'true' && (always())
         with:
           name: community-build-plan-${{ github.run_attempt }}
           path: |

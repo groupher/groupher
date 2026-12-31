@@ -23,9 +23,38 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      docs-only: ${{ steps.docs.outputs.docs-only }}
       available: ${{ steps.restore.outputs.available }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 20
+          persist-credentials: false
+      - name: Fetch fixed PR base for classification
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: git fetch --no-tags --depth=20 origin "$BASE" || true
+      - name: Classify with the approved target-branch script
+        id: docs
+        if: github.event_name == 'pull_request'
+        env:
+          APPROVED_BASE: ${{ github.event.pull_request.base.sha }}
+          CLASSIFY_ENABLED: 'true'
+        shell: bash
+        run: |
+          classifier="$(mktemp "$RUNNER_TEMP/roadmap-classifier.XXXXXX.py")"
+          trap 'rm -f "$classifier"' EXIT
+          if [[ "$APPROVED_BASE" =~ ^[0-9a-f]{40}$ ]] &&
+             git show "$APPROVED_BASE:.github/actions/classify-roadmap-pr/classify.py" > "$classifier"; then
+            python3 "$classifier"
+          else
+            echo 'docs-only=false' >> "$GITHUB_OUTPUT"
+            printf '目标分支无可用分类器，执行正式验证。\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Restore last successful dev timing history
+        if: steps.docs.outputs.docs-only != 'true'
         id: restore
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,7 +70,7 @@ jobs:
             echo "available=false" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v7
-        if: steps.restore.outputs.available == 'true'
+        if: steps.docs.outputs.docs-only != 'true' && (steps.restore.outputs.available == 'true')
         with:
           name: frontend-vitest-timing-input
           path: timing-history/history.json
@@ -51,6 +80,7 @@ jobs:
     name: Frontend Vitest shard ${{ matrix.index }}/4
     runs-on: ubuntu-latest
     needs: history
+    if: needs.history.outputs.docs-only != 'true'
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -108,14 +138,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        if: needs.history.outputs.docs-only != 'true'
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: ./.github/actions/setup-bun-runtime
+        if: needs.history.outputs.docs-only != 'true'
       - uses: actions/download-artifact@v8
+        if: needs.history.outputs.docs-only != 'true'
         with:
           pattern: frontend-vitest-shard-4-*
           path: .playwright/shards
       - name: Verify full coverage and report affected selection
+        if: needs.history.outputs.docs-only != 'true'
         run: |
           mkdir -p .playwright/vitest-ci
           for folder in .playwright/shards/frontend-vitest-shard-*; do
@@ -124,7 +158,7 @@ jobs:
           cp .playwright/vitest-ci/shard-4-1/plan.json .playwright/vitest-ci/plan.json
           bun scripts/ci/frontend-vitest-report.mjs verify .playwright/vitest-ci
       - name: Publish result summary
-        if: always()
+        if: needs.history.outputs.docs-only != 'true' && (always())
         run: |
           bun -e '
             const r = await Bun.file(".playwright/vitest-ci/summary.json").json()
@@ -135,7 +169,7 @@ jobs:
             for (const error of r.errors) console.log(`- ${error}`)
           ' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: needs.history.outputs.docs-only != 'true' && (always())
         with:
           name: frontend-vitest-selection-report
           path: |
@@ -143,6 +177,7 @@ jobs:
             .playwright/vitest-ci/summary.json
           overwrite: true
       - uses: actions/upload-artifact@v7
+        if: needs.history.outputs.docs-only != 'true'
         with:
           name: frontend-vitest-history
           path: .playwright/vitest-ci/history.json
@@ -152,5 +187,13 @@ jobs:
         if: always()
         env:
           HISTORY_RESULT: ${{ needs.history.result }}
+          DOCS_ONLY: ${{ needs.history.outputs.docs-only }}
           SHARD_RESULT: ${{ needs.shards.result }}
-        run: test "$HISTORY_RESULT" = success && test "$SHARD_RESULT" = success
+        run: |
+          test "$HISTORY_RESULT" = success
+          if [ "$DOCS_ONLY" = true ]; then
+            test "$SHARD_RESULT" = skipped
+            printf 'Roadmap 文档快速路径：通过。\n' >> "$GITHUB_STEP_SUMMARY"
+          else
+            test "$SHARD_RESULT" = success
+          fi
