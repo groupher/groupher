@@ -3,7 +3,7 @@ import { existsSync, lstatSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { registry, repoRoot, publicSnapshots } from './registry.mjs'
+import { registry, repoRoot, publicSnapshots, monitorSnapshot } from './registry.mjs'
 
 /** 全局核对登记结构与归属；仅核对所选合同的文件，生成前允许产物缺失。 */
 export function validateRegistry(entries, root, selected = entries, { outputs = false } = {}) {
@@ -166,6 +166,19 @@ function validateEntryFiles(entry, root, { outputs }) {
       stat = lstatSync(target)
     } catch (error) {
       if (error.code !== 'ENOENT') throw error
+    }
+    // Phoenix 编译时会读取此快照，缺失时生成器本身也无法启动。
+    if (!stat && file === monitorSnapshot) {
+      const repair = {
+        message:
+          'Restore the reviewed monitor snapshot from version control before compiling Phoenix',
+      }
+      throw failure(
+        'missing_bootstrap_snapshot',
+        `Missing bootstrap snapshot: ${file}; repair: ${repair.message}`,
+        [file],
+        repair,
+      )
     }
     if (stat && !stat.isFile())
       throw failure('unsafe_output_path', `Output must be a regular file: ${file}`, [file], {

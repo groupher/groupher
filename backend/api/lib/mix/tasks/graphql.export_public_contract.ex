@@ -29,7 +29,9 @@ defmodule Mix.Tasks.Graphql.ExportPublicContract do
       name = Path.basename(path)
 
       if args == ["--check"] do
-        unless current?(name, File.read(path), content), do: Mix.raise("过期的外部合同 #{name}")
+        unless current?(name, File.read(path), content) do
+          Mix.raise("过期的外部合同 #{path}", exit_status: 10)
+        end
       else
         File.mkdir_p!(Path.dirname(path))
         if File.read(path) != {:ok, content}, do: File.write!(path, content)

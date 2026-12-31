@@ -149,6 +149,11 @@ test(
     const root = fixture()
     try {
       assert.equal(run(root, 'check').status, 0)
+      const catalogDir = path.dirname(path.join(root, catalog))
+      rmSync(catalogDir, { recursive: true })
+      assert.notEqual(run(root, 'check').status, 0)
+      assert.equal(run(root, 'generate').status, 0)
+      assert.equal(run(root, 'check').status, 0)
       const source = path.join(root, manifest)
       writeFileSync(
         source,

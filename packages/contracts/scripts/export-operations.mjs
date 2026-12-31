@@ -26,5 +26,5 @@ try {
   }
 } catch (error) {
   console.error(error.message)
-  process.exitCode = error.code === 'ENOENT' ? 11 : 1
+  process.exitCode = error.code === 'ENOENT' ? 11 : check && error.status === 10 ? 10 : 1
 }

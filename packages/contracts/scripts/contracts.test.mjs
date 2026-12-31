@@ -792,3 +792,57 @@ test('default public signature report and explicit baseline comparison retain th
     assert.deepEqual(JSON.parse(actual.stdout), JSON.parse(original.stdout))
   }
 })
+
+test('missing Phoenix bootstrap is blocked before generation and never suggests regeneration', () => {
+  const f = fixture()
+  try {
+    const file = 'backend/api/priv/monitor_operations.generated.json'
+    rmSync(path.join(f.root, file))
+    const before = snapshot(f.root)
+    const { status, document } = jsonRun(f.root, 'check', '--only', 'public-operations')
+    assert.equal(status, 1)
+    const task = document.contracts[0].checks[0]
+    assert.equal(task.status, 'blocked')
+    assert.equal(task.reason.code, 'missing_bootstrap_snapshot')
+    assert.deepEqual(task.reason.files, [file])
+    assert.equal(task.reason.repair.command, undefined)
+    const generate = run(f.root, 'generate')
+    assert.equal(generate.status, 1)
+    assert.match(generate.stderr, /Restore the reviewed monitor snapshot/)
+    assert.doesNotMatch(generate.stderr, /contracts:generate/)
+    assert.deepEqual(snapshot(f.root), before)
+  } finally {
+    f.clean()
+  }
+})
+
+test('Mix comparison exit 10 signals drift while compile errors remain check failures', () => {
+  const f = fixture()
+  try {
+    const bin = path.join(f.root, 'bin')
+    mkdirSync(bin)
+    for (const status of [10, 1]) {
+      writeFileSync(path.join(bin, 'mix'), `#!/bin/sh\nexit ${status}\n`, { mode: 0o755 })
+      const result = spawnSync(
+        'bun',
+        [
+          'packages/contracts/scripts/contracts.mjs',
+          'check',
+          '--only',
+          'public-operations',
+          '--json',
+        ],
+        {
+          cwd: f.root,
+          encoding: 'utf8',
+          env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH },
+        },
+      )
+      const task = JSON.parse(result.stdout).contracts[0].checks[0]
+      assert.equal(task.reason.code, status === 10 ? 'output_drift' : 'check_failed')
+      assert.equal(task.reason.repair.command.includes('contracts:generate'), status === 10)
+    }
+  } finally {
+    f.clean()
+  }
+})

@@ -1,7 +1,8 @@
 defmodule GroupherServer.PublicCacheTagsTest do
   use ExUnit.Case, async: true
 
-  alias GroupherServer.PublicCache.Tags
+  alias GroupherServer.PublicCache
+  alias PublicCache.Tags
 
   @tag_fixture_path Path.expand(
                       "../../../../packages/contracts/fixtures/public-cache-tags-v1.json",

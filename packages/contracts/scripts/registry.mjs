@@ -22,6 +22,7 @@ const generated = (
     },
   ],
 })
+export const monitorSnapshot = 'backend/api/priv/monitor_operations.generated.json'
 export const publicSnapshots = [
   'packages/contracts/operations/public.graphql',
   'packages/contracts/operations/operations.generated.json',
@@ -82,7 +83,7 @@ export const registry = [
     ],
     outputs: [
       ...publicSnapshots,
-      'backend/api/priv/monitor_operations.generated.json',
+      monitorSnapshot,
       'frontend/core/schemas/pages/ticket-operation.generated.ts',
     ],
     generator: 'packages/contracts/scripts/export-operations.mjs',

@@ -53,7 +53,7 @@
 | `pnpm contracts:generate --only notice` | 仅恢复或更新 Notice 产物                                                          |
 | `pnpm contracts:check --only mcp-tools` | 使用当前公开快照核对目录，不证明快照与 Phoenix 一致                               |
 
-工具目录仅允许消费 `public-operations` 写入的两份公开快照。全量生成先导出再派生，生成失败停止后续写入。只读检查按项报告阻塞并继续检查其他项目。单项生成 MCP 前若缺少快照，先运行 `pnpm contracts:generate --only public-operations`。合同检查允许在内存格式化预期内容，不覆盖源码。MCP 以 JSON 深比较核对内容，生成时才格式化。签名变化需按[公开合同审查](../migrations/public-contract-simplification.md)核实范围与权限。
+工具目录仅允许消费 `public-operations` 写入的两份公开快照。全量生成先导出再派生，生成失败停止后续写入。只读检查按项报告阻塞并继续检查其他项目。Phoenix 编译依赖 `backend/api/priv/monitor_operations.generated.json`，若缺失，先从版本库恢复已审查的快照。单项生成 MCP 前若缺少公开快照，先运行 `pnpm contracts:generate --only public-operations`。合同检查允许在内存格式化预期内容，不覆盖源码。MCP 以 JSON 深比较核对内容，生成时才格式化。签名变化需按[公开合同审查](../migrations/public-contract-simplification.md)核实范围与权限。
 
 ## 机器可读报告
 

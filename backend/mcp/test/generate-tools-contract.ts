@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 
@@ -45,7 +45,9 @@ for (const [path, data] of contracts) {
       stale.push(path.pathname)
     }
   } else {
-    writeFileSync(path, formatContract(path, data))
+    const formatted = formatContract(path, data)
+    mkdirSync(new URL('.', path), { recursive: true })
+    writeFileSync(path, formatted)
   }
 }
 
