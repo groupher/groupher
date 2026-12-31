@@ -38,7 +38,7 @@
     "generate:review-ai": "bun scripts/generate-review-ai-contract.mjs",
     "generate:review-ai:check": "bun scripts/generate-review-ai-contract.mjs --check",
     "lint": "bun x --bun --no-install oxlint src --threads=1",
-    "test": "bun scripts/generate-auth-contract.mjs --check && bun scripts/generate-content-publish-contract.mjs --check && bun scripts/generate-gate-contract.mjs --check && bun scripts/generate-view-counting-contract.mjs --check && bun scripts/generate-review-ai-contract.mjs --check && bun x --bun --no-install vitest --config vitest.config.mts run",
+    "test": "bun scripts/contracts.mjs check --kind generated && bun test scripts/*.test.mjs && bun x --bun --no-install vitest --config vitest.config.mts run",
     "format": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json src *.json *.md *.mts",
     "format:check": "bun x --bun --no-install oxfmt -c ../../frontend/core/config/oxfmt.json --check src *.json *.md *.mts",
     "build": "echo 'skip build'"
