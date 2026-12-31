@@ -12,7 +12,14 @@ export default defineConfig({
   testDir: './scenarios',
   globalSetup: './ci/prepare.ts',
   testMatch: '**/*.live.spec.ts',
-  projects: [{ name: 'fullstack' }],
+  // 仅 CI 双 worker 提前调度 Monitor；本地和单 worker 保留完整 fullstack 入口。
+  projects:
+    process.env.CI === 'true' && workers === '2'
+      ? [
+          { name: 'monitor', testMatch: '**/workspace/monitor.live.spec.ts' },
+          { name: 'fullstack', testIgnore: '**/workspace/monitor.live.spec.ts' },
+        ]
+      : [{ name: 'fullstack' }],
   workers: Number(workers),
   fullyParallel: false,
   webServer:
