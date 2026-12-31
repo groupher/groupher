@@ -1,0 +1,53 @@
+{
+  "exunit": {
+    "file": "backend/api/test/groupher_server_web/query/cms/comments/post_comment_test.exs",
+    "module": "GroupherServer.Test.Query.Comments.PostComment",
+    "name": "test [basic article post comment] guest user can get paged comment for post"
+  },
+  "sql": [
+    "comment.page/author-scaling",
+    "comment.page/offset-next-page",
+    "comment.page/cursor-next-page",
+    "comment.page/nested",
+    "comment.page/selection-scaling"
+  ],
+  "system": {
+    "key": "community.post.comment-page",
+    "steps": ["offset-guest", "offset-member", "cursor-guest", "cursor-member"],
+    "environment": "local"
+  },
+  "observations": [
+    {
+      "mode": "offset",
+      "identity": "guest",
+      "pageSql": {
+        "status": "collected",
+        "count": 36
+      }
+    },
+    {
+      "mode": "offset",
+      "identity": "member",
+      "pageSql": {
+        "status": "collected",
+        "count": 64
+      }
+    },
+    {
+      "mode": "cursor",
+      "identity": "guest",
+      "pageSql": {
+        "status": "collected",
+        "count": 35
+      }
+    },
+    {
+      "mode": "cursor",
+      "identity": "member",
+      "pageSql": {
+        "status": "collected",
+        "count": 63
+      }
+    }
+  ]
+}

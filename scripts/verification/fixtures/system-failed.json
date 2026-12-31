@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "plan": "fixture-plan",
+  "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "check": "system",
+  "side": "candidate",
+  "shard": "community.post.comment-page",
+  "workflow": "local",
+  "run": "local",
+  "job": "system",
+  "attempt": "1",
+  "status": 1,
+  "durationMs": 12,
+  "samples": [
+    {
+      "key": "community.post.comment-page",
+      "status": "failed",
+      "steps": [
+        {
+          "step": "offset-guest",
+          "status": "passed"
+        },
+        {
+          "step": "offset-member",
+          "status": "failed"
+        }
+      ]
+    }
+  ],
+  "artifact": "4a2e0186af9f0b35d6ff94bdd541fd831d0a8734ded5b841dc7673ef879c6419",
+  "cleanup": "failed",
+  "environment": "local",
+  "instanceId": "fixture-instance",
+  "seedRun": "sys-aaaaaaaaaaaaaaaaaaaaaaaa"
+}
