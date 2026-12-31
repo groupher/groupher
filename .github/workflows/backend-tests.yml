@@ -64,8 +64,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - name: Setup Elixir
         uses: erlef/setup-beam@v1
@@ -159,6 +157,14 @@ jobs:
             backend/api/_build/test/lib/*
             !backend/api/_build/*/lib/groupher_server
           key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-deps-v2-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
+
+      - name: Restore compiled dev dependencies
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            backend/api/_build/dev/lib/*
+            !backend/api/_build/dev/lib/groupher_server
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-dev-deps-v1-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
 
       - name: Ensure dependencies are synced
         run: mix deps.get
