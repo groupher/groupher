@@ -123,6 +123,33 @@ defmodule GroupherServer.EventHubWakeupTest do
     )
   end
 
+  defp wake_until_dispatched(ctx, event) do
+    now = DateTime.utc_now()
+
+    due =
+      from(e in Model.Event,
+        where: e.dispatch_status == :pending and e.available_at <= ^now
+      )
+
+    pending = Repo.aggregate(due, :count)
+    assert pending > 0
+
+    # 全库补扫每轮最多处理 100 条；坏来源也可能单独占一轮。
+    Enum.reduce_while(1..pending, pending, fn _, previous ->
+      assert {:ok, _} = Jobs.EventHubWake.wake(ctx.registry)
+
+      if Repo.get!(Model.Event, event.id).dispatch_status == :dispatched do
+        {:halt, :dispatched}
+      else
+        remaining = Repo.aggregate(due, :count)
+        assert remaining < previous
+        {:cont, remaining}
+      end
+    end)
+
+    assert Repo.get!(Model.Event, event.id).dispatch_status == :dispatched
+  end
+
   defp without_wakeup(run) do
     {result, sample} = SqlCapture.capture(Ecto.UUID.generate(), "event-hub.no-wakeup", run)
     refute Enum.any?(sample.queries, &(&1.source == "oban_jobs"))
@@ -353,9 +380,15 @@ defmodule GroupherServer.EventHubWakeupTest do
       )
 
     assert {:ok, _} = Jobs.EventHubWake.perform(wake)
-    Repo.update!(Ecto.Changeset.change(wake, state: "completed", completed_at: DateTime.utc_now()))
+
+    Repo.update!(
+      Ecto.Changeset.change(wake, state: "completed", completed_at: DateTime.utc_now())
+    )
+
     source = Repo.get_by!(Model.Event, type: "subs_ticket_scan", operation_ref: operation)
-    item = Repo.get_by!(Model.WorkItem, event_id: source.id, listener_key: "isolated_subs_resource")
+
+    item =
+      Repo.get_by!(Model.WorkItem, event_id: source.id, listener_key: "isolated_subs_resource")
 
     assert {:ok, [_ | _]} =
              EventHub.consume(EventHub.registry!(), :isolated_subs_resource, item.partition, 100)
@@ -389,7 +422,9 @@ defmodule GroupherServer.EventHubWakeupTest do
                internal
              )
 
-    internal_operation = Repo.get_by!(CMS.Model.CommandReceipt, command_id: internal).operation_ref
+    internal_operation =
+      Repo.get_by!(CMS.Model.CommandReceipt, command_id: internal).operation_ref
+
     assert wakes(%{operation: internal_operation}) == []
   end
 
@@ -410,11 +445,26 @@ defmodule GroupherServer.EventHubWakeupTest do
     assert Repo.get!(Model.Event, event.id).dispatch_status == :pending
     Application.put_env(:groupher_server, :event_hub_live_scopes, scopes)
     EventHub.install_registry!()
-    assert {:ok, _} = Jobs.EventHubWake.wake(ctx.registry)
-    assert Repo.get!(Model.Event, event.id).dispatch_status == :dispatched
+    wake_until_dispatched(ctx, event)
   end
 
   test "关停队列提示仍保留持久来源供分钟补扫", ctx do
+    assert {:ok, earlier_ids} =
+             Repo.transact_result(fn ->
+               ids =
+                 Enum.map(1..101, fn _ ->
+                   assert {:ok, prior} = persist(ctx, :wake_root, Ecto.UUID.generate())
+                   prior.id
+                 end)
+
+               {:ok, ids}
+             end)
+
+    Repo.update_all(
+      from(e in Model.Event, where: e.id in ^earlier_ids),
+      set: [available_at: DateTime.add(ctx.occurred_at, -3600, :second)]
+    )
+
     Application.put_env(:groupher_server, :env, :seed_prod)
 
     assert {:ok, event} =
@@ -422,8 +472,7 @@ defmodule GroupherServer.EventHubWakeupTest do
 
     assert wakes(ctx) == []
     Application.put_env(:groupher_server, :env, :dev)
-    assert {:ok, _} = Jobs.EventHubWake.wake(ctx.registry)
-    assert Repo.get!(Model.Event, event.id).dispatch_status == :dispatched
+    wake_until_dispatched(ctx, event)
 
     configured =
       Jobs.event_hub_options(ctx.registry, Application.fetch_env!(:groupher_server, Oban))
