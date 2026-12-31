@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import test from 'node:test'
+
+const script = resolve('scripts/ci/prepare-fullstack.sh')
+function prepare({ fail = '', loadOnly = false } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'fullstack-preparation-'))
+  try {
+    mkdirSync(join(root, 'backend/api'), { recursive: true })
+    mkdirSync(join(root, 'bin'))
+    const stub = `#!/usr/bin/env bash
+name="$(basename "$0")"
+printf '%s %s\\n' "$name" "$*" >> "$MOCK_ROOT/calls"
+case "$name $*" in
+  'docker build'*|'pnpm install'*|'mix deps.get')
+    touch "$MOCK_ROOT/$name.started"
+    if [ "$LOAD_ONLY" != true ]; then
+      for task in docker pnpm mix; do
+        until [ -f "$MOCK_ROOT/$task.started" ]; do sleep 0.01; done
+      done
+    fi
+    ;;
+esac
+# 完成标记用于核对任一路失败后其余后台任务仍已被收取。
+sleep 0.02
+printf '%s %s\\n' "$name" "$*" >> "$MOCK_ROOT/done"
+if [ "$name $*" = "$MOCK_FAIL" ]; then exit 17; fi
+`
+    for (const command of ['docker', 'pnpm', 'mix', 'git']) {
+      writeFileSync(join(root, 'bin', command), stub, { mode: 0o755 })
+    }
+    const result = spawnSync('bash', [script], {
+      cwd: root,
+      timeout: 5000,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${join(root, 'bin')}:${process.env.PATH}`, MOCK_ROOT: root, MOCK_FAIL: fail, LOAD_ONLY: String(loadOnly) },
+    })
+    assert.equal(result.error, undefined)
+    return { status: result.status, calls: readFileSync(join(root, 'calls'), 'utf8'), done: readFileSync(join(root, 'done'), 'utf8'), output: result.stdout }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+test('三路准备同时开始，deps 和锁文件核对成功后才编译，不启动数据库或应用', () => {
+  const result = prepare()
+  assert.equal(result.status, 0)
+  assert.match(result.done, /mix compile/)
+  assert.ok(result.calls.indexOf('mix deps.get') < result.calls.indexOf('git diff --exit-code -- mix.lock'))
+  assert.ok(result.calls.indexOf('git diff --exit-code -- mix.lock') < result.calls.indexOf('mix compile'))
+  assert.doesNotMatch(result.calls, /docker run|ecto|mix run|phx.server/)
+  for (const task of ['postgres', 'frontend', 'backend']) assert.match(result.output, new RegExp(`${task}: .*exit=0`))
+})
+for (const fail of ['docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres', 'pnpm install --frozen-lockfile', 'mix deps.get', 'git diff --exit-code -- mix.lock', 'mix compile']) {
+  test(`${fail} 失败传播并等待其他准备结束`, () => {
+    const result = prepare({ fail })
+    assert.equal(result.status, 17)
+    assert.match(result.done, /docker build/)
+    assert.match(result.done, /pnpm install/)
+    assert.match(result.done, /mix deps.get/)
+    if (fail === 'mix deps.get' || fail.startsWith('git diff')) assert.doesNotMatch(result.calls, /mix compile/)
+  })
+}
+test('load-only 保留原准备范围', () => {
+  const result = prepare({ loadOnly: true })
+  assert.equal(result.status, 0)
+  assert.match(result.done, /docker build/)
+  assert.match(result.done, /pnpm install/)
+  assert.doesNotMatch(result.calls, /mix |git |playwright/)
+})
