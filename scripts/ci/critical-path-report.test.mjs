@@ -52,7 +52,7 @@ test('统计失败重跑、并行分片、取消整次成本，不相加作为�
   assert.deepEqual(result.attempts[0].firstFailure, {
     job: 'partition 1/8',
     step: 'Run tests',
-    startedAt: at(2),
+    completedAt: at(4),
   })
 })
 
@@ -147,4 +147,39 @@ test('SQL 分段只统计真实测量，排除恢复和保存 baseline 缓存步
       ['Measure candidate', 180],
     ],
   )
+})
+
+test('首个失败取最早结束而非最早开始的失败步骤', () => {
+  const data = attempt(1, 'failure', 1, 15, [
+    job('parallel', 1, 15, 'failure', [
+      { name: 'Long failure', conclusion: 'failure', started_at: at(1), completed_at: at(15) },
+      { name: 'First failure', conclusion: 'failure', started_at: at(5), completed_at: at(7) },
+    ]),
+  ])
+  const result = report({ sha: 'abc', attempts: [data] }).attempts[0]
+  assert.deepEqual(result.firstFailure, {
+    job: 'parallel',
+    step: 'First failure',
+    completedAt: at(7),
+  })
+  assert.equal(result.failureTimingUnknown, false)
+  data.jobs[0].steps[0].completed_at = null
+  const unknown = report({ sha: 'abc', attempts: [data] }).attempts[0]
+  assert.equal(unknown.firstFailure, null)
+  assert.equal(unknown.failureTimingUnknown, true)
+  assert.equal(unknown.failedSteps.length, 2)
+})
+
+test('校验后的大写 SHA 规范为小写后再请求与匹配', () => {
+  const sha = 'abcdef1234'.repeat(4)
+  const paths = []
+  const read = (path) => {
+    paths.push(path)
+    if (path.includes('head_sha='))
+      return [{ workflow_runs: [{ id: 42, head_sha: sha, run_attempt: 1 }] }]
+    if (path.includes('/jobs?')) return [{ jobs: [] }]
+    return [{ head_sha: sha }]
+  }
+  assert.equal(collect('groupher/groupher', sha.toUpperCase(), undefined, read).sha, sha)
+  assert.ok(paths[0].includes(`head_sha=${sha}`))
 })

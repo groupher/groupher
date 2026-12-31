@@ -41,6 +41,7 @@ export function report(input) {
       steps: (job.steps ?? []).map((step) => ({
         name: step.name,
         startedAt: step.started_at ?? null,
+        completedAt: step.completed_at ?? null,
         conclusion: step.conclusion,
         elapsedSeconds: seconds(step.started_at, step.completed_at),
       })),
@@ -87,27 +88,33 @@ export function report(input) {
       'runnerSeconds 仅累加已知 Job 时长；缺失项单独列出。',
     ],
     workflows,
-    attempts: attempts.map((attempt) => ({
-      ...attempt,
-      partitions: attempt.jobs.filter((job) => /partition|shard/i.test(job.name)),
-      sqlComparisons: attempt.jobs
-        .filter((job) => /sql/i.test(job.name))
-        .flatMap((job) =>
-          job.steps
-            .filter((step) =>
-              ['Measure baseline when supported', 'Measure candidate'].includes(step.name),
-            )
-            .map((step) => ({ job: job.name, ...step })),
-        ),
-      firstFailure:
-        attempt.jobs
+    attempts: attempts.map((attempt) => {
+      const failedSteps = attempt.jobs.flatMap((job) =>
+        job.steps
+          .filter((step) => step.conclusion === 'failure')
+          .map((step) => ({ job: job.name, step: step.name, completedAt: step.completedAt })),
+      )
+      const failureTimingUnknown = failedSteps.some(
+        ({ completedAt }) => !Number.isFinite(Date.parse(completedAt)),
+      )
+      failedSteps.sort((a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt))
+      return {
+        ...attempt,
+        partitions: attempt.jobs.filter((job) => /partition|shard/i.test(job.name)),
+        sqlComparisons: attempt.jobs
+          .filter((job) => /sql/i.test(job.name))
           .flatMap((job) =>
             job.steps
-              .filter((step) => step.conclusion === 'failure')
-              .map((step) => ({ job: job.name, step: step.name, startedAt: step.startedAt })),
-          )
-          .sort((a, b) => (a.startedAt ?? 'z').localeCompare(b.startedAt ?? 'z'))[0] ?? null,
-    })),
+              .filter((step) =>
+                ['Measure baseline when supported', 'Measure candidate'].includes(step.name),
+              )
+              .map((step) => ({ job: job.name, ...step })),
+          ),
+        firstFailure: failureTimingUnknown ? null : (failedSteps[0] ?? null),
+        failureTimingUnknown,
+        failedSteps,
+      }
+    }),
   }
 }
 
@@ -131,6 +138,7 @@ function api(endpoint) {
 export function collect(repo, sha, runId, readApi = api) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[a-f0-9]{40}$/i.test(sha))
     throw new Error('需要 owner/repo 和完整 40 位 SHA')
+  sha = sha.toLowerCase()
   if (runId && !/^[0-9]+$/.test(String(runId))) throw new Error('--run 需要数字运行 ID')
   const runs = runId
     ? readApi(`repos/${repo}/actions/runs/${runId}`)
