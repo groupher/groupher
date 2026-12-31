@@ -50,6 +50,10 @@ on:
       - 'pnpm-workspace.yaml'
       - '.github/workflows/backend-tests.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   setup:
     name: Setup environment
@@ -70,23 +74,44 @@ jobs:
           elixir-version: '1.20.5'
 
       - name: Cache deps
+        id: deps_cache
         uses: actions/cache@v6
         with:
           path: backend/api/deps
-          key: ${{ runner.OS }}-${{ hashFiles('backend/api/.tool-versions') }}-mix-${{ hashFiles('**/mix.lock', '**/mix.exs') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-${{ hashFiles('backend/api/mix.lock', 'backend/api/mix.exs') }}
           restore-keys: |
-            ${{ runner.OS }}-${{ hashFiles('backend/api/.tool-versions') }}-mix-
+            ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-
 
-      - name: Cache build
+      - name: Cache compiled dependencies
+        id: beam_cache
         uses: actions/cache@v6
         with:
-          path: backend/api/_build
-          key: ${{ runner.OS }}-${{ hashFiles('backend/api/.tool-versions') }}-build-${{ hashFiles('**/mix.lock', '**/mix.exs') }}
-          restore-keys: |
-            ${{ runner.OS }}-${{ hashFiles('backend/api/.tool-versions') }}-build-
+          path: |
+            backend/api/_build/test/lib/*
+            !backend/api/_build/*/lib/groupher_server
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-deps-v2-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
 
       - name: Install dependencies
         run: mix deps.get
+
+      - name: Compile shared test dependencies
+        if: steps.beam_cache.outputs.cache-hit != 'true'
+        run: MIX_ENV=test mix deps.compile
+
+      - name: Record setup cache evidence
+        env:
+          DEPS_HIT: ${{ steps.deps_cache.outputs.cache-hit }}
+          BEAM_HIT: ${{ steps.beam_cache.outputs.cache-hit }}
+          BEAM_KEY: ${{ runner.os }}-${{ runner.arch }}-backend-beam-deps-v2-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
+        run: |
+          {
+            echo '### Backend dependency cache'
+            echo "- Dependency exact hit: ${DEPS_HIT:-false}"
+            echo "- Compiled dependency exact hit: ${BEAM_HIT:-false}"
+            echo "- Compiled dependency key: $BEAM_KEY"
+            echo '- Application code is compiled independently in each consumer.'
+            du -sh deps _build/test
+          } >> "$GITHUB_STEP_SUMMARY"
 
   validate:
     name: Validate backend
@@ -119,20 +144,21 @@ jobs:
           elixir-version: '1.20.5'
 
       - name: Restore cached deps
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: backend/api/deps
-          key: ${{ runner.OS }}-${{ hashFiles('backend/api/.tool-versions') }}-mix-${{ hashFiles('**/mix.lock', '**/mix.exs') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-${{ hashFiles('backend/api/mix.lock', 'backend/api/mix.exs') }}
           restore-keys: |
-            ${{ runner.OS }}-${{ hashFiles('backend/api/.tool-versions') }}-mix-
+            ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-
 
-      - name: Restore cached build
-        uses: actions/cache@v6
+      - name: Restore compiled dependencies
+        id: beam_cache
+        uses: actions/cache/restore@v6
         with:
-          path: backend/api/_build
-          key: ${{ runner.OS }}-${{ hashFiles('backend/api/.tool-versions') }}-build-${{ hashFiles('**/mix.lock', '**/mix.exs') }}
-          restore-keys: |
-            ${{ runner.OS }}-${{ hashFiles('backend/api/.tool-versions') }}-build-
+          path: |
+            backend/api/_build/test/lib/*
+            !backend/api/_build/*/lib/groupher_server
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-deps-v2-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
 
       - name: Ensure dependencies are synced
         run: mix deps.get
@@ -226,20 +252,21 @@ jobs:
           elixir-version: '1.20.5'
 
       - name: Restore cached deps
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: backend/api/deps
-          key: ${{ runner.OS }}-${{ hashFiles('backend/api/.tool-versions') }}-mix-${{ hashFiles('**/mix.lock', '**/mix.exs') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-${{ hashFiles('backend/api/mix.lock', 'backend/api/mix.exs') }}
           restore-keys: |
-            ${{ runner.OS }}-${{ hashFiles('backend/api/.tool-versions') }}-mix-
+            ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-
 
-      - name: Restore cached build
-        uses: actions/cache@v6
+      - name: Restore compiled dependencies
+        id: beam_cache
+        uses: actions/cache/restore@v6
         with:
-          path: backend/api/_build
-          key: ${{ runner.OS }}-${{ hashFiles('backend/api/.tool-versions') }}-build-${{ hashFiles('**/mix.lock', '**/mix.exs') }}
-          restore-keys: |
-            ${{ runner.OS }}-${{ hashFiles('backend/api/.tool-versions') }}-build-
+          path: |
+            backend/api/_build/test/lib/*
+            !backend/api/_build/*/lib/groupher_server
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-deps-v2-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
 
       - name: Ensure dependencies are synced
         run: mix deps.get
@@ -281,6 +308,13 @@ jobs:
         run: |
           pnpm --dir ../.. contracts:check
           bun test ../../packages/contracts/scripts/report-public-contract.test.mjs
+
+      - name: Record partition cache evidence
+        env:
+          BEAM_HIT: ${{ steps.beam_cache.outputs.cache-hit }}
+          PARTITION: ${{ matrix.partition }}
+        run: |
+          printf '### Backend partition %s/8\n- Compiled dependency exact hit: %s\n' "$PARTITION" "${BEAM_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run tests
         id: native_tests
