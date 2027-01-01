@@ -546,11 +546,11 @@ defmodule GroupherServer.EventHubQueueTest do
              :count
            ) == 101
 
-    assert {:ok, {_, false}} = EventHub.sweep_batch(context.registry)
+    assert {:ok, {_, false}} = EventHub.batch_sweep(context.registry)
     assert Repo.get!(Oban.Job, successor.id).state == "available"
 
     assert {:ok, {[], false}} =
-             EventHub.sweep_batch(
+             EventHub.batch_sweep(
                Registry.assemble!([], [], [], [], %{instance: "test", build: "empty"})
              )
   end

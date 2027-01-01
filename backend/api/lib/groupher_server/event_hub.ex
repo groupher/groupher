@@ -47,7 +47,7 @@ defmodule GroupherServer.EventHub do
   defdelegate settle_source_only(registry, event_id), to: EventHub.Handoff
 
   @doc "在同一事务内批量确认已交给原传输的无监听原事实。"
-  defdelegate settle_source_only_batch(registry, ids), to: EventHub.Handoff
+  defdelegate batch_settle_source_only(registry, ids), to: EventHub.Handoff
 
   @doc "读取评论 Outbox 原事实的启动期装配。"
   defdelegate comment_outbox!(), to: Registry
@@ -126,5 +126,5 @@ defmodule GroupherServer.EventHub do
   defdelegate sweep(registry), to: GroupherServer.EventHub.Schedule
 
   @doc "返回本批到期角色及需要继续补扫的标记。"
-  defdelegate sweep_batch(registry), to: GroupherServer.EventHub.Schedule
+  defdelegate batch_sweep(registry), to: GroupherServer.EventHub.Schedule
 end
