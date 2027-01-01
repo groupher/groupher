@@ -441,6 +441,10 @@ export const runLocalTestCommand = async (
   if (ciSeed) ciSeedDatabase()
   else assertLocalTestTarget(origin)
   const { command, options } = parseLocalTestCommand(args)
+  if (!sdk && options.roles !== undefined)
+    throw new Error(
+      '--roles requires pnpm seed case theme-edit-permission; the legacy Hub entrypoint does not support role selection.',
+    )
   const status = (await checkHub()) as Array<{
     id: string
     status: string

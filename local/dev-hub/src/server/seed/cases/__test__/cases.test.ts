@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { parseLocalTestCommand } from '../../../local-test-command.ts'
+import { parseLocalTestCommand, runLocalTestCommand } from '../../../local-test-command.ts'
 import { mapSeedCommand } from '../../cli.ts'
 import { prepareCase } from '../prepare.ts'
 import { assertPreparedRole, themeSeedRoles } from '../roles.ts'
@@ -116,5 +116,46 @@ test('minimal cases skip unused users, logins and invitations without returning 
     }
   } finally {
     globalThis.fetch = originalFetch
+  }
+})
+
+test('legacy runner rejects role selection before Hub work while default and SDK routes remain available', async () => {
+  const keys = ['CI', 'NODE_ENV', 'MIX_ENV', 'ENVIRONMENT', 'CLOUDFLARE_ENV']
+  const saved = keys.map((key) => process.env[key])
+  for (const key of keys) delete process.env[key]
+  try {
+    const args = mapSeedCommand([
+      'case',
+      'theme-edit-permission',
+      '--run',
+      'demo',
+      '--community',
+      'demo',
+    ])
+    let hubCalls = 0
+    const reachedHub = new Error('test_hub_boundary')
+    const hub = async () => {
+      hubCalls++
+      throw reachedHub
+    }
+    await assert.rejects(
+      runLocalTestCommand([...args, '--roles', 'owner'], hub, 'http://127.0.0.1:4001'),
+      /--roles requires pnpm seed/,
+    )
+    assert.equal(hubCalls, 0)
+    await assert.rejects(
+      runLocalTestCommand(args, hub, 'http://127.0.0.1:4001'),
+      (error) => error === reachedHub,
+    )
+    await assert.rejects(
+      runLocalTestCommand([...args, '--roles', 'owner'], hub, 'http://127.0.0.1:4001', true),
+      (error) => error === reachedHub,
+    )
+    assert.equal(hubCalls, 2)
+  } finally {
+    keys.forEach((key, index) => {
+      if (saved[index] === undefined) delete process.env[key]
+      else process.env[key] = saved[index]
+    })
   }
 })
