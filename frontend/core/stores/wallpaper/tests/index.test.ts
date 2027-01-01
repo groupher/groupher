@@ -124,7 +124,7 @@ describe('stores/wallpaper', () => {
     expect(store.original.dark.source).toBe('remote-dark')
   })
 
-  it('accepts the submitted patch without retaining a dirty state', () => {
+  it('accepts the submitted baseline and preserves a newer edit on replay', () => {
     const store = setupStore({ light: { source: 'saved-light' } })
     store.commit({ light: { source: 'submitted-light' } })
 
@@ -133,13 +133,7 @@ describe('stores/wallpaper', () => {
     expect(store.light.source).toBe('submitted-light')
     expect(store.original.light.source).toBe('submitted-light')
     expect(store.light.source).toBe(store.original.light.source)
-  })
 
-  it('preserves a newer edit while accepting the in-flight submitted baseline', () => {
-    const store = setupStore({ light: { source: 'saved-light' } })
-    store.commit({ light: { source: 'submitted-light' } })
-
-    store.acceptSubmitted({ light: { source: 'submitted-light' } })
     store.commit({ light: { source: 'newer-light' } })
     store.acceptSubmitted({ light: { source: 'submitted-light' } })
 
