@@ -360,7 +360,7 @@ jobs:
         run: elixir -r ../../scripts/testgraph/formatter.exs -S mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1 --formatter ExUnit.CLIFormatter --formatter TestGraph.Formatter
 
       - name: Verify Search cutover on a disposable database
-        if: matrix.partition == 2
+        if: matrix.partition == 7
         env:
           MIX_ENV: test
           TEST_DB_NAME: groupher_server_search_cutover_test

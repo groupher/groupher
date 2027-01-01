@@ -51,7 +51,11 @@ test('Search 切换失败仍保留成功的原生耗时，取消或采集失败�
   const [, cutover, summary, upload] = yaml.split(
     /- name: (?:Verify Search cutover on a disposable database|Summarize file timings|Upload file timings|TestGraph shadow discovery)/,
   )
-  assert.doesNotMatch(cutover, /continue-on-error:/)
+  assert.match(cutover, /^        if: matrix.partition == 7$/m)
+  assert.match(cutover, /^          TEST_DB_NAME: groupher_server_search_cutover_test$/m)
+  assert.match(cutover, /"groupher_server_search_cutover_test" = cfg\[:database\]/)
+  assert.match(cutover, /--only search_cutover --exclude skip_ci --max-cases 1 --max-failures 1/)
+  assert.doesNotMatch(cutover, /continue-on-error:|--partitions/)
   assert.match(cutover, /set -o pipefail/)
   assert.match(
     summary,
