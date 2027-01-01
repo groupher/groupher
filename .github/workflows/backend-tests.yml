@@ -326,7 +326,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ github.event.pull_request.number == 789 && matrix.partition == 7 && '0' || '2' }}
       - *setup_beam
       - *restore_deps
       - *restore_test_deps
@@ -372,6 +372,10 @@ jobs:
         run: |
           printf '### Backend partition %s/8\n- Compiled dependency exact hit: %s\n' "$PARTITION" "${BEAM_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Record TestGraph native start
+        if: github.event.pull_request.number == 789
+        run: echo "TESTGRAPH_STARTED_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
+
       - name: Run tests
         id: native_tests
         env: &timing_context
@@ -379,6 +383,11 @@ jobs:
           TESTGRAPH_API: ${{ github.workspace }}/backend/api
           TESTGRAPH_EVENTS: ${{ runner.temp }}/backend-events.jsonl
         run: elixir -r ../../scripts/testgraph/formatter.exs -S mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1 --formatter ExUnit.CLIFormatter --formatter TestGraph.Formatter
+
+      - name: Record native completion time
+        if: ${{ !cancelled() && github.event.pull_request.number == 789 }}
+        continue-on-error: true
+        run: echo "NATIVE_MS=$(($(date +%s%3N) - TESTGRAPH_STARTED_MS))" >> "$GITHUB_ENV"
 
       - name: Verify Search cutover on a disposable database
         if: matrix.partition == 7
@@ -391,6 +400,15 @@ jobs:
           result_log="$(mktemp)"
           mix test test/groupher_server/search/switch_proof_test.exs test/groupher_server/search/comment_index_test.exs --only search_cutover --exclude skip_ci --max-cases 1 --max-failures 1 --no-color | tee "$result_log"
           grep -Eq '^Result: 2 passed(, [0-9]+ excluded)?$' "$result_log"
+
+      - name: Record native comparison evidence
+        if: ${{ !cancelled() && github.event.pull_request.number == 789 && (steps.native_tests.outcome == 'success' || steps.native_tests.outcome == 'failure') }}
+        env:
+          MIX_ENV: test
+          TESTGRAPH_API: ${{ github.workspace }}/backend/api
+          TESTGRAPH_EVENTS: ${{ runner.temp }}/backend-events.jsonl
+          NATIVE_OUTCOME: ${{ steps.native_tests.outcome }}
+        run: node ../../scripts/testgraph/backend-probe.mjs native
 
       - name: Summarize file timings
         id: timing
@@ -407,6 +425,34 @@ jobs:
         with:
           name: backend-timing-${{ github.run_attempt }}-${{ matrix.partition }}
           path: ${{ runner.temp }}/backend-timing.json
+          retention-days: 7
+
+      - name: Upload native comparison evidence
+        if: ${{ !cancelled() && github.event.pull_request.number == 789 }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: testgraph-native-${{ github.run_attempt }}-${{ matrix.partition }}
+          path: ${{ runner.temp }}/testgraph-native.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Execute independent EventHub transaction probe
+        if: ${{ !cancelled() && github.event.pull_request.number == 789 && matrix.partition == 7 && steps.native_tests.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          MIX_ENV: test
+          TEST_DB_NAME: groupher_server_testgraph_probe
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node ../../scripts/testgraph/backend-probe.mjs run
+
+      - name: Upload EventHub transaction evidence
+        if: ${{ !cancelled() && github.event.pull_request.number == 789 && matrix.partition == 7 }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: testgraph-probe-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/testgraph-probe.json
+          if-no-files-found: error
           retention-days: 7
 
       - name: TestGraph shadow discovery
@@ -426,4 +472,32 @@ jobs:
         with:
           name: testgraph-${{ github.run_attempt }}-${{ matrix.partition }}
           path: ${{ runner.temp }}/testgraph-shadow.json
+          retention-days: 7
+
+  compare:
+    name: Compare EventHub TestGraph selection with native ExUnit
+    needs: test
+    if: ${{ !cancelled() && github.event.pull_request.number == 789 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: testgraph-native-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/testgraph
+      - uses: actions/download-artifact@v8
+        with:
+          name: testgraph-probe-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/testgraph
+      - name: Reconcile same-run case identities and statuses
+        run: node scripts/testgraph/backend-probe.mjs verify "$RUNNER_TEMP/testgraph"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: testgraph-comparison-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/testgraph-comparison.json
+          if-no-files-found: error
           retention-days: 7
