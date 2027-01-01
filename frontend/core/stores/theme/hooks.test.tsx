@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react'
+import { act } from '@testing-library/react'
 import { Suspense } from 'react'
 import { hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
@@ -19,19 +19,6 @@ describe('useTheme server snapshot', () => {
 
     expect(html).toContain('dark')
     expect(html).not.toContain('light')
-  })
-
-  it('uses the pre-paint DOM theme when the browser hydrates a light seed', () => {
-    document.documentElement.dataset.theme = THEME.DARK
-
-    const Probe = () => <span>{useTheme().theme}</span>
-    const { getByText } = render(
-      <ThemeStoreProvider initData={{ theme: THEME.LIGHT, themeMode: THEME_MODE.SYSTEM }}>
-        <Probe />
-      </ThemeStoreProvider>,
-    )
-
-    expect(getByText(THEME.DARK)).toBeTruthy()
   })
 
   it('hydrates from the server seed before synchronizing the pre-paint theme', async () => {

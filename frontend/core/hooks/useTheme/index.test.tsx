@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import THEME, { THEME_MODE } from '~/const/theme'
 import { makeStoreWrapper } from '~/hooks/__test__/makeStoreWrapper'
 import useTheme from '~/hooks/useTheme'
+import ThemeStoreProvider from '~/stores/theme/provider'
 
 let mockMatchMediaDark = false
 
@@ -87,8 +88,13 @@ describe('useTheme', () => {
   it('uses the pre-paint DOM theme as the current theme', () => {
     document.documentElement.setAttribute('data-theme', THEME.DARK)
 
-    const wrapper = makeStoreWrapper()
-    const { result } = renderHook(() => useTheme(), { wrapper })
+    const { result } = renderHook(() => useTheme(), {
+      wrapper: ({ children }) => (
+        <ThemeStoreProvider initData={{ theme: THEME.LIGHT, themeMode: THEME_MODE.SYSTEM }}>
+          {children}
+        </ThemeStoreProvider>
+      ),
+    })
 
     expect(result.current.themeMode).toBe(THEME_MODE.SYSTEM)
     expect(result.current.theme).toBe(THEME.DARK)
