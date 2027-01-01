@@ -38,6 +38,7 @@ it('renders cursor loading and retry without community providers and blocks dupl
   expect(load).not.toHaveBeenCalled()
   expect(screen.getByRole('button')).toHaveAttribute('aria-busy', 'true')
   rerender(<CursorPagination {...props} isLoading={false} error={new Error('failed')} />)
+  expect(screen.getByRole('alert')).toHaveTextContent('下一页加载失败，请重试')
   fireEvent.click(screen.getByRole('button', { name: '重试下一页加载' }))
   expect(retry).toHaveBeenCalledTimes(1)
   rerender(<PaginationError isRetrying={false} onRetry={retry} />)
