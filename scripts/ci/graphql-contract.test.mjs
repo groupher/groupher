@@ -18,6 +18,14 @@ test('PR 和推送都覆盖工作流及测试变更，CI 在生成 SDL 前执行
   assert.ok(graphql.indexOf(command) < graphql.indexOf('make be.gen.schema'))
 })
 
+test('只取消同一工作流同一 PR 的旧运行，推送和手动触发按 attempt 隔离', () => {
+  for (const name of ['build-community', 'graphql-contract', 'api-release-image', 'icons']) {
+    const header = workflow(name).split('jobs:')[0]
+    assert.ok(header.includes("group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}-{1}', github.workflow, github.event.pull_request.number) || format('ci-run-{0}-{1}', github.run_id, github.run_attempt) }}"))
+    assert.ok(header.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' }}"))
+  }
+})
+
 test('两个 PR 队列按编号和 head SHA 隔离，保留独立检查及工作流取消策略', () => {
   const jobs = [
     ['graphql-contract', 'contract', 'schema-docs', 'SDL freshness and frontend operations'],
