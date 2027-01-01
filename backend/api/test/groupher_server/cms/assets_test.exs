@@ -816,21 +816,20 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
         )
 
       for index <- 1..101 do
-        {_, article, _, _} =
-          mock_article_in_next_publish_window(:post, community, user, index)
+        %{article: article, working_copy: work} =
+          publish_post_in_next_window(community, user, index)
 
-        assert {:ok, _draft} = open_draft(article, user)
+        assert work.article_id == article.id
+        assert work.scope_type == :default
+        assert work.scope_id == article.id
+        assert work.updated_by_id == user.id
+
+        attrs = %{
+          asset_refs: [%{usage: :attachment, asset_id: asset.id, block_id: "many-#{index}"}]
+        }
 
         assert {:ok, %{body: [_]}} =
-                 test_link_refs(
-                   article,
-                   %{
-                     asset_refs: [
-                       %{usage: :attachment, asset_id: asset.id, block_id: "many-#{index}"}
-                     ]
-                   },
-                   community: community
-                 )
+                 save_test_refs(article, community, work, attrs, user, work.revision)
       end
 
       {result, queries} = capture_queries(fn -> CMS.Assets.usages(community, asset.id, user) end)
@@ -3165,13 +3164,18 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
       Map.get(attrs, :cur_user) ||
         Repo.get!(GroupherServer.Accounts.Model.User, work.updated_by_id)
 
+    revision = Keyword.get(opts, :revision, work.revision)
+    save_test_refs(canonical, community, work, attrs, actor, revision)
+  end
+
+  defp save_test_refs(article, community, work, attrs, actor, revision) do
     with {:ok, saved} <-
            CMS.Articles.save_working_copy(
-             canonical,
+             article,
              community,
              work.id,
              attrs,
-             Keyword.get(opts, :revision, work.revision),
+             revision,
              actor,
              Ecto.UUID.generate()
            ) do
@@ -3313,16 +3317,19 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
   end
 
   defp mock_article_after_throttle(thread, community, user) do
+    reset_publish_time(user)
+    mock_article(thread, community, user)
+  end
+
+  defp reset_publish_time(user) do
     CMS.Gate.RateLimit.Publish.mock_publish_throttle_attr(
       :last_publish_time,
       %User{id: user.id},
       minutes: -@throttle_interval
     )
-
-    mock_article(thread, community, user)
   end
 
-  defp mock_article_in_next_publish_window(thread, community, user, index) do
+  defp publish_post_in_next_window(community, user, index) do
     if rem(index, @throttle_hour_limit) == 0 do
       CMS.Gate.RateLimit.Publish.mock_publish_throttle_attr(
         :publish_hour,
@@ -3339,7 +3346,15 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
       )
     end
 
-    mock_article_after_throttle(thread, community, user)
+    reset_publish_time(user)
+    attrs = mock_attrs(:post, %{community_id: community.id, author: %{user: user}})
+
+    {:ok, published} =
+      CMS.Articles.create_and_publish_article(community, :post, attrs, user,
+        command_id: Ecto.UUID.generate()
+      )
+
+    published
   end
 
   defp start_provider_delete_endpoint(status) do
