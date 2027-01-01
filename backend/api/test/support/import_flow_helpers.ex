@@ -3,10 +3,10 @@ defmodule GroupherServer.CMS.Import.FlowHelpers do
 
   import Ecto.Query
   import ExUnit.Assertions
-  alias GroupherServer.{CMS, Repo, Support}
+  alias GroupherServer.{CMS, EventHub, Repo, Support}
   alias CMS.Import.Datasets
   alias CMS.Import.Model.{CollectionMapping, ContentMapping, Job}
-  alias GroupherServer.EventHub.Model.{Event, WorkItem}
+  alias EventHub.Model.{Event, WorkItem}
 
   def secret do
     previous = System.get_env("IMPORT_COMPLETION_SECRET")
