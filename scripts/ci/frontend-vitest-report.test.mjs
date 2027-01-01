@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
 
 import { affectedFiles, balance, compare, verifyFullPlan } from './frontend-vitest-report.mjs'
 
@@ -81,4 +82,29 @@ test('requires each of the four assigned shards to succeed and only reports sele
   assert.ok(failed.errors.some((error) => error.includes('exited with status')))
   records[1].results = []
   assert.ok(verifyFullPlan(plan, records).errors.some((error) => error.includes('omitted')))
+})
+
+test('PR 首片和分类保留足够历史及缺失回退，汇总仅检出核对脚本与 Bun 入口', () => {
+  const workflow = readFileSync('.github/workflows/frontend-vitest.yml', 'utf8')
+  const [history, rest] = workflow.split('\n  shards:')
+  const [shards, verify] = rest.split('\n  verify:')
+  const prDepth = "github.event_name == 'pull_request' && '128' || '20'"
+  assert.ok(history.includes(prDepth))
+  assert.ok(history.includes('git cat-file -e "$BASE^{commit}"'))
+  assert.ok(history.includes('git fetch --no-tags --depth=20 origin "$BASE"'))
+  assert.ok(history.includes('gh run download "$run_id"'))
+  assert.ok(shards.includes(`matrix.index == 1 && (${prDepth}) || '1'`))
+  assert.ok(shards.includes('git fetch --no-tags --unshallow origin'))
+  assert.ok(shards.includes('git merge-base "$BASE" HEAD'))
+  assert.ok(shards.includes('index: [1, 2, 3, 4]'))
+  assert.ok(shards.includes('bun scripts/ci/frontend-vitest-report.mjs ci-shard'))
+  assert.doesNotMatch(shards, /sparse-checkout:/)
+  const checkout = verify.split('      - uses: ./.github/actions/setup-bun-runtime')[0]
+  for (const path of ['.github/actions/setup-bun-runtime', 'scenarios', 'scripts/ci']) {
+    assert.ok(checkout.includes(`            ${path}\n`))
+  }
+  assert.ok(checkout.includes('sparse-checkout: |'))
+  assert.ok(verify.includes('bun scripts/ci/frontend-vitest-report.mjs verify'))
+  assert.ok(verify.includes('name: frontend-vitest-history'))
+  assert.ok(verify.includes('test "$SHARD_RESULT" = success'))
 })
