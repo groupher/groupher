@@ -26,7 +26,7 @@ test('CI 只发布分片发现计划，不把失败、未测或原始文本变�
   assert.throws(() => shadow(rows, [], { ...env, MIX_TEST_PARTITION: '9' }))
   assert.throws(() => shadow([...rows, ...rows], [], env))
 })
-test('分片原生命令保持不变，影子步骤后置、默认关闭、错误隔离', () => {
+test('分片原生参数保持不变，影子步骤后置、默认关闭、错误隔离', () => {
   const yaml = readFileSync(
     new URL('../../.github/workflows/backend-tests.yml', import.meta.url),
     'utf8',
@@ -34,7 +34,7 @@ test('分片原生命令保持不变，影子步骤后置、默认关闭、错�
   const [native, shadow] = yaml.split('- name: TestGraph shadow discovery')
   assert.match(
     native,
-    /run: mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1\n/,
+    /run: elixir -r ..\/..\/scripts\/testgraph\/formatter.exs -S mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1 --formatter ExUnit.CLIFormatter --formatter TestGraph.Formatter\n/,
   )
   assert.match(native, /Verify Search cutover/)
   assert.match(shadow, /vars.TESTGRAPH_SHADOW == 'true'/)
