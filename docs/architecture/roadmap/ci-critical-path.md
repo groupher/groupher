@@ -201,11 +201,16 @@ python3 .github/actions/classify-roadmap-pr/shadow.py < /path/to/shadow-input.js
 ```bash
 node scripts/ci/critical-path-report.mjs groupher/groupher <完整40位SHA>
 node scripts/ci/critical-path-report.mjs groupher/groupher <完整40位SHA> --run <RUN_ID>
+node scripts/ci/critical-path-report.mjs groupher/groupher <完整40位SHA> --run <RUN_ID> --context <其他RUN_ID> <旧SHA的RUN_ID>
 node scripts/ci/critical-path-report.mjs --fixture /path/to/attempts.json
 node --test scripts/ci/critical-path-report.test.mjs
 ```
 
 离线输入为 `{ "sha": "...", "attempts": [{ "run": { ... }, "jobs": [...] }] }`，`run` 和 `jobs` 使用 GitHub Actions API 的原字段。单次运行模式校验 `head_sha`，并保留该运行全部重试。
+
+使用 `--context` 在命令末尾列出一个或多个同期运行 ID，读取这些运行的全部 attempt。离线输入可增加与 `attempts` 同结构的 `context` 数组。两组不能重复同一运行的同一 attempt。省略 `--run` 时，目标 SHA 的工作流都在 `attempts` 中。限定单次运行时，汇总只覆盖该运行。同一 PR 同一 SHA 的其他工作流不计入外部竞争。
+
+`overlap` 仅统计显式提供的样本。首次 attempt 从运行创建时起算，重跑从该次启动时起算，均截至最后一个已知完成时间的 Job。其他 PR 记入 `otherPR`，同一 PR 更早创建的不同 SHA 按旧版本推断，记入 `olderSHA`。无法判定归属的 attempt 单列为 `unknownAttempts`。只累计窗口内已分配 Runner 且时长已知的区间。若已有时间能确认 Job 在窗口外，缺失时长或无分配记录也不计入窗口。未提供 `context`、目标运行无法确定唯一 PR 或缺少有效窗口时，`overlap` 为 `null`。
 
 输出包含各 workflow 的首次触发到首次成功完成时间（后续成功重跑只累计成本，不延长该时间）、各 attempt 墙钟近似值、失败步骤、分片启动延迟、已知 runner-seconds、取消运行成本，以及 SQL Job 内 `Measure baseline when supported` / `Measure candidate` 的真实测量步骤耗时（排除缓存恢复与 Post 保存步骤）。API 的 `updated_at` 只是终态近似时间；Job 启动延迟混合依赖、并发组与 Runner 等待，不能冒充纯排队。缺失时长单独计数；运行中的完成时间保持未知。首个失败按步骤结束时间判断；存在缺失或无效结束时间时，`firstFailure` 为 null、`failureTimingUnknown` 为 true，并保留 `failedSteps`，不推测失败先后。SHA 校验后统一为小写再读取与匹配。脚本不读取分支保护，因此不能直接宣称输出是 required checks 签收时间；旧 SHA 的取消成本需要另行采样。
 

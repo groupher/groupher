@@ -70,11 +70,15 @@ function sampledOverlap(target, context) {
     const destination = sample.pr === target.pr ? olderSHA : otherPR
     for (const job of sample.jobs) {
       if (job.carriedOver) continue
-      const from = Math.max(start, Date.parse(job.startedAt))
+      const started = Date.parse(job.startedAt)
+      const earliest = Number.isFinite(started) ? started : Date.parse(job.createdAt)
+      const from = Math.max(start, earliest)
       const to = Math.min(end, Date.parse(job.completedAt))
+      // 单侧时间也足以排除窗口外的 Job。边界未知时保留缺失记录。
+      if (from >= end || to <= start || from >= to) continue
       if (!job.runnerId || job.elapsedSeconds === null) {
         destination.push(job)
-      } else if (to > from) {
+      } else {
         destination.push({
           runnerId: job.runnerId,
           startedAt: new Date(from).toISOString(),

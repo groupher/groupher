@@ -20,8 +20,8 @@ const attempt = (number, conclusion, start, end, jobs) => ({
 const job = (name, start, end, conclusion = 'success', steps = []) => ({
   name,
   runner_id: 42,
-  started_at: at(start),
-  completed_at: at(end),
+  started_at: start === null ? null : at(start),
+  completed_at: end === null ? null : at(end),
   conclusion,
   steps,
 })
@@ -227,6 +227,7 @@ test('按 attempt 区分等待与执行，同秒交接不重复占槽，缺失�
   const [run] = result.attempts
   assert.equal(run.jobs[0].waitSeconds, 60)
   assert.equal(run.jobs[1].waitSeconds, null)
+  assert.equal(run.jobs[3].completedAt, null)
   assert.deepEqual(run.usage, { runnerSeconds: 420, peak: 2, missing: 1, unassigned: 0 })
   assert.deepEqual(result.usage, run.usage)
   assert.deepEqual(
@@ -254,13 +255,24 @@ test('仅按实际交叠区间统计其他 PR 和同 PR 旧 SHA，缺失身份�
     attempts: [target],
     context: [
       sample(2, 789, 'old', 1, [job('old', 2, 5)]),
-      sample(3, 792, 'other', 3, [job('other', 7, 12), job('missing', 9, null)]),
+      sample(3, 792, 'other', 3, [
+        job('other', 7, 12),
+        job('missing end', 8, null),
+        job('missing start', null, 6),
+        job('ends at start', null, 4),
+        job('starts at end', 9, null),
+        { ...job('created after end', null, null), created_at: at(10) },
+        { ...job('unassigned before', 1, 4), runner_id: null },
+        { ...job('unassigned after', 9, 12), runner_id: 0 },
+        { ...job('unassigned inside', 5, 7), runner_id: null },
+      ]),
       sample(4, 789, 'new', 6, [job('new', 7, 9)]),
       sample(5, null, 'unknown', 3, []),
+      sample(6, 789, 'abc', 4, [job('sibling workflow', 5, 8)]),
     ],
   }
   assert.deepEqual(report(input).attempts[0].overlap, {
-    otherPR: { runnerSeconds: 120, peak: 1, missing: 1, unassigned: 0 },
+    otherPR: { runnerSeconds: 120, peak: 1, missing: 2, unassigned: 1 },
     olderSHA: { runnerSeconds: 60, peak: 1, missing: 0, unassigned: 0 },
     unknownAttempts: 1,
   })
