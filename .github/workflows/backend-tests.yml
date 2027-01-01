@@ -326,7 +326,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: ${{ github.event.pull_request.number == 789 && matrix.partition == 7 && '0' || '2' }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 789 && contains(github.event.pull_request.labels.*.name, 'testgraph-eventhub') && matrix.partition == 7 && '0' || '2' }}
       - *setup_beam
       - *restore_deps
       - *restore_test_deps
@@ -373,7 +373,7 @@ jobs:
           printf '### Backend partition %s/8\n- Compiled dependency exact hit: %s\n' "$PARTITION" "${BEAM_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record TestGraph native start
-        if: github.event.pull_request.number == 789
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 789 && contains(github.event.pull_request.labels.*.name, 'testgraph-eventhub')
         run: echo "TESTGRAPH_STARTED_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
 
       - name: Run tests
@@ -385,7 +385,7 @@ jobs:
         run: elixir -r ../../scripts/testgraph/formatter.exs -S mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1 --formatter ExUnit.CLIFormatter --formatter TestGraph.Formatter
 
       - name: Record native completion time
-        if: ${{ !cancelled() && github.event.pull_request.number == 789 }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.number == 789 && contains(github.event.pull_request.labels.*.name, 'testgraph-eventhub') }}
         continue-on-error: true
         run: echo "NATIVE_MS=$(($(date +%s%3N) - TESTGRAPH_STARTED_MS))" >> "$GITHUB_ENV"
 
@@ -402,7 +402,7 @@ jobs:
           grep -Eq '^Result: 2 passed(, [0-9]+ excluded)?$' "$result_log"
 
       - name: Record native comparison evidence
-        if: ${{ !cancelled() && github.event.pull_request.number == 789 && (steps.native_tests.outcome == 'success' || steps.native_tests.outcome == 'failure') }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.number == 789 && contains(github.event.pull_request.labels.*.name, 'testgraph-eventhub') && (steps.native_tests.outcome == 'success' || steps.native_tests.outcome == 'failure') }}
         env:
           MIX_ENV: test
           TESTGRAPH_API: ${{ github.workspace }}/backend/api
@@ -428,7 +428,7 @@ jobs:
           retention-days: 7
 
       - name: Upload native comparison evidence
-        if: ${{ !cancelled() && github.event.pull_request.number == 789 }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.number == 789 && contains(github.event.pull_request.labels.*.name, 'testgraph-eventhub') }}
         uses: actions/upload-artifact@v7
         with:
           name: testgraph-native-${{ github.run_attempt }}-${{ matrix.partition }}
@@ -437,7 +437,7 @@ jobs:
           retention-days: 7
 
       - name: Execute independent EventHub transaction probe
-        if: ${{ !cancelled() && github.event.pull_request.number == 789 && matrix.partition == 7 && steps.native_tests.outcome == 'success' }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.number == 789 && contains(github.event.pull_request.labels.*.name, 'testgraph-eventhub') && matrix.partition == 7 && steps.native_tests.outcome == 'success' }}
         timeout-minutes: 5
         env:
           MIX_ENV: test
@@ -447,7 +447,7 @@ jobs:
         run: node ../../scripts/testgraph/backend-probe.mjs run
 
       - name: Upload EventHub transaction evidence
-        if: ${{ !cancelled() && github.event.pull_request.number == 789 && matrix.partition == 7 }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.number == 789 && contains(github.event.pull_request.labels.*.name, 'testgraph-eventhub') && matrix.partition == 7 }}
         uses: actions/upload-artifact@v7
         with:
           name: testgraph-probe-${{ github.run_attempt }}
@@ -477,7 +477,7 @@ jobs:
   compare:
     name: Compare EventHub TestGraph selection with native ExUnit
     needs: test
-    if: ${{ !cancelled() && github.event.pull_request.number == 789 }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.number == 789 && contains(github.event.pull_request.labels.*.name, 'testgraph-eventhub') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

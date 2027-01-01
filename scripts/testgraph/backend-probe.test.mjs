@@ -64,7 +64,14 @@ test('仅指定 PR 在原生和 Search 后独立执行，按 attempt 隔离上�
     yaml.indexOf('Upload file timings') <
       yaml.indexOf('Execute independent EventHub transaction probe'),
   )
-  assert.match(yaml, /github.event.pull_request.number == 789 && matrix.partition == 7/)
+  const guard = "github.event_name == 'pull_request' && github.event.pull_request.number == 789 && contains(github.event.pull_request.labels.*.name, 'testgraph-eventhub')"
+  const checks = yaml.split('\n').filter(line => line.includes('github.event.pull_request.number == 789'))
+  assert.equal(checks.length, 8)
+  assert.ok(checks.every(line => line.includes(guard)))
+  assert.ok(checks[0].includes("matrix.partition == 7 && '0' || '2'"))
+  assert.ok(checks.at(-1).includes('!cancelled()'))
+  assert.ok(yaml.includes("if: ${{ !cancelled() && steps.native_tests.outcome == 'success' }}"))
+  assert.ok(yaml.includes("if: ${{ !cancelled() && steps.timing.outcome == 'success' }}"))
   assert.match(yaml, /TEST_DB_NAME: groupher_server_testgraph_probe/)
   assert.match(yaml, /pattern: testgraph-native-\$\{\{ github.run_attempt \}\}-\*/)
   assert.match(yaml, /name: testgraph-probe-\$\{\{ github.run_attempt \}\}/)
