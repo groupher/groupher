@@ -143,7 +143,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
 
   @tag :controlled
   test "首发跨页以条件身份续领，原范围与两个收件人各自去重", f do
-    {root, pending, registry} = topic_publication_fixture(f)
+    {root, pending, registry} = topic_publication_fixture(f, conditions_per_recipient: 17)
     selection = selection_event(root)
     consume(registry, root, :controlled_topic_scan)
     consume(registry, selection, :controlled_topic_scan)
@@ -211,7 +211,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
                revision: 0
              })
 
-    {root, pending, registry} = topic_publication_fixture(f)
+    {root, pending, registry} = topic_publication_fixture(f, conditions_per_recipient: 17)
     post = Repo.get!(CMS.Model.Article, root.payload["target_ref"])
     assert {:ok, item} = CMS.Articles.trash(post, f.author, community: f.site)
 
@@ -434,7 +434,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
   @tag :controlled
   test "原 P1 未登记话题路由，恢复后启用也不补排话题", f do
     set_recovery_wait(120)
-    {root, _pending, _registry} = topic_publication_fixture(f, false)
+    {root, _pending, _registry} = topic_publication_fixture(f, original_topics: false)
     refute Map.has_key?(root.expected_routes["listeners"], "controlled_topic_scan")
     post = Repo.get!(CMS.Model.Article, root.payload["target_ref"])
 
@@ -490,7 +490,11 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     assert {:ok, [%{status: ^status}]} = EventHub.Runner.run(registry, key, [claim])
   end
 
-  defp topic_publication_fixture(f, original_topics? \\ true) do
+  defp topic_publication_fixture(f, opts \\ []) do
+    # 普通场景保留挂起条件和每人两条命中，跨页场景显式扩大到每人 17 条。
+    count = Keyword.get(opts, :conditions_per_recipient, 2)
+    original_topics? = Keyword.get(opts, :original_topics, true)
+
     tag = %{"field" => "tag", "op" => "eq", "value" => "untracked-tag"}
     title = %{"field" => "title", "op" => "prefix", "value" => "x"}
 
@@ -513,7 +517,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
           %{subscription_id: 0, revision: 0}
         end
 
-      Enum.reduce(1..17, initial, fn number, parent ->
+      Enum.reduce(1..count, initial, fn number, parent ->
         filter = %{"field" => "title", "op" => "prefix", "value" => String.duplicate("x", number)}
 
         query = %{
@@ -538,7 +542,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
 
     command = Ecto.UUID.generate()
     attrs = mock_attrs(:post, %{community_id: f.site.id, author: %{user: f.author}})
-    attrs = Map.put(attrs, :title, String.duplicate("x", 17) <> " topic")
+    attrs = Map.put(attrs, :title, String.duplicate("x", count) <> " topic")
 
     assert {:ok, _} =
              create_published_article(f.site, :post, attrs, f.author, command_id: command)
