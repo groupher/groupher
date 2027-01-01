@@ -34,7 +34,7 @@
 
 [业务范围规划器](backend-scope.mjs) 接受真实业务 `base/head`、待执行提交、源码路径和明确 MFA。分别扫描历史基线与执行树，将两侧消费者及历史业务补丁修改的测试并集交给现有 [执行与核销器](backend-probe.mjs)。源码必须在业务范围内变化，且执行树与历史业务 head 的对应 blob 一致，否则拒绝实验。历史补丁不是当前 PR 全部范围；产物分别记录历史 `business`、累计 PR 的 `mergeBase/prChanged` 与实际合成 `head`。
 
-`consumers.exs` 可直接接收 `GroupherServer.Auth.CredentialManagement.page_size/1` 等明确 MFA。函数根保留同模块的间接调用，不再先以全部公开函数的最短路径覆盖。新增函数在旧树缺失时标为 `signature-absent`；执行树缺失签名则拒绝规划。`targetsWithoutConsumerPaths` 标出尚无静态消费者路径的目标，不能把变更测试并集称作图命中。模块名形式仍用于原有只读调查。
+`consumers.exs` 可直接接收 `GroupherServer.Auth.CredentialManagement.page_size/1` 等明确 MFA。函数根保留同模块的间接调用，不再先以全部公开函数的最短路径覆盖。新增函数在旧树缺失时标为 `signature-absent`；执行树缺失签名则拒绝规划。`targetsWithoutConsumerPaths` 标出尚无静态消费者路径的目标，不能把变更测试并集称作图命中。模块名形式仍用于原有只读调查。 声明式默认参数头只在完整元数已有实现时建立低元数包装根，并补包装函数到实现与默认值依赖的边；无实现声明和没有默认值的其他重载不会被当成实际根。默认值依赖只用于保守扩大调查，不提供排除证明。
 
 仅 PR #789 最新 head 的提交标题含 `[testgraph-credentials-v1]` 才开启 Credentials 实验，先验证合成提交第二父。八片原生全量保持不变，上传逐用例收据。第 7 片在原生、Search 与计时上传后，获取完整 PR 和样本历史并确认 merge-base，使用独立数据库执行选中测试；正常执行不做故障注入。汇总核对同次运行、尝试、合成提交、八片完整清单以及选中身份和状态。后续普通提交自动关闭；同 head 的 Actions rerun 可复现。Credentials 优先于原有 EventHub 标签，两种实验互斥。
 

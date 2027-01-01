@@ -61,6 +61,27 @@ defmodule TestGraph.Consumers do
     end)
   end
 
+  defp default_calls({:when, _, [head | _]}, env), do: default_calls(head, env)
+
+  defp default_calls({_name, _, args}, env) when is_list(args) do
+    Enum.flat_map(args, fn
+      {:\\, _, [_pattern, value]} -> ModuleIdentity.calls(value, env)
+      _ -> []
+    end)
+  end
+
+  defp default_calls(_, _), do: []
+
+  defp default_head(kind, head, env) do
+    keys = ModuleIdentity.heads(head, env)
+
+    if length(keys) > 1 do
+      [{:defaults, keys, kind, default_calls(head, env)}]
+    else
+      []
+    end
+  end
+
   defp source({form, env}) do
     mod = env.module
     module_node = {mod, :__module__, 0}
@@ -71,6 +92,9 @@ defmodule TestGraph.Consumers do
         when tag in [:spec, :callback, :macrocallback, :opaque, :type, :typep] ->
           []
 
+        {kind, _, [_head]} when kind in [:def, :defp] ->
+          []
+
         _ ->
           for {from, to, kind} <- DependencyEdges.edges(form, env), do: {:edge, from, to, kind}
       end
@@ -78,10 +102,16 @@ defmodule TestGraph.Consumers do
     nodes =
       case form do
         {kind, _, [head, _body]} when kind in [:def, :defp, :defdelegate] ->
-          for key <- ModuleIdentity.heads(head, env), reduce: [] do
-            all ->
-              [{:function, key, kind}, {:edge, key, module_node, :context} | all]
-          end
+          functions =
+            for key <- ModuleIdentity.heads(head, env), reduce: [] do
+              all ->
+                [{:function, key, kind}, {:edge, key, module_node, :context} | all]
+            end
+
+          functions ++ default_head(kind, head, env)
+
+        {kind, _, [head]} when kind in [:def, :defp] ->
+          default_head(kind, head, env)
 
         {:@, _, [{:behaviour, _, [b]}]} ->
           [{:behaviour, mod, ModuleIdentity.resolve(b, env)}]
@@ -117,6 +147,21 @@ defmodule TestGraph.Consumers do
 
   # 对动态接收者仅建立可能的回调边，不伪造唯一实现。
   defp graph(nodes) do
+    implemented = for {:function, key, _kind} <- nodes, into: MapSet.new(), do: key
+
+    # 只有完整元数已有实现，声明头才产生默认参数包装函数和调用实现的边。
+    # 多个默认值的依赖取保守并集，低元数可能多选，不能用于排除测试。
+    defaults =
+      for {:defaults, keys, kind, calls} <- nodes,
+          full = List.last(keys),
+          MapSet.member?(implemented, full),
+          key <- Enum.drop(keys, -1),
+          node <-
+            [{:function, key, kind}, {:edge, key, full, :default_argument}] ++
+              Enum.map(calls, &{:edge, key, &1, :default_value}),
+          do: node
+
+    nodes = Enum.uniq(nodes ++ defaults)
     contracts = for {:callback, key} <- nodes, into: MapSet.new(), do: key
     behaviours = for {:behaviour, mod, b} <- nodes, do: {mod, b}
     grouped = Enum.group_by(behaviours, &elem(&1, 0), &elem(&1, 1))
@@ -135,7 +180,7 @@ defmodule TestGraph.Consumers do
         {from, kind}
       end)
 
-    {index, callbacks}
+    {nodes, index, callbacks}
   end
 
   defp visit(queue, paths, index) do
@@ -228,7 +273,7 @@ defmodule TestGraph.Consumers do
   def analyze_many(files, targets) do
     started = System.monotonic_time()
     nodes = Enum.flat_map(Enum.sort(files), &parse/1)
-    {index, callbacks} = graph(nodes)
+    {nodes, index, callbacks} = graph(nodes)
 
     results =
       Map.new(targets, fn target -> {target, explain(nodes, index, callbacks, target)} end)
