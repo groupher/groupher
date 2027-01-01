@@ -24,6 +24,8 @@ export default function prepare() {
       const scenario = (script: string, args: string[]) =>
         execFileSync('bun', [`scripts/scenarios/${script}.mjs`, ...args], {
           cwd: repoRoot,
+          // BS3 的系统计划必须从完整浏览器注册表生成。
+          env: { ...process.env, SCENARIO_E2E_SHARD: '' },
           stdio: 'inherit',
         })
       const key = 'post.upvote.roundtrip'

@@ -203,7 +203,7 @@ jobs:
         if: steps.docs.outputs.docs-only != 'true' && (!inputs.load_only)
         env:
           SSR_ONLY: ${{ inputs.ssr_only }}
-        SCENARIO_E2E_SHARD: ${{ matrix.shard != 'single' && matrix.shard || '' }}
+          SCENARIO_E2E_SHARD: ${{ matrix.shard != 'single' && matrix.shard || '' }}
           BROWSER_COMPARISON: ${{ github.event_name == 'workflow_dispatch' && !inputs.ssr_only && !inputs.load_only }}
           SCENARIO_BS2: ${{ !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '2') && '1' || '0' }}
           SCENARIO_INBOX: ${{ !inputs.ssr_only && '1' || '0' }}
@@ -220,9 +220,12 @@ jobs:
           if [ -n "$SCENARIO_E2E_SHARD" ]; then
             # 用原生未分片列表验证完整覆盖，包括计划未选中的场景。
             cli=$(node -p "require.resolve('@playwright/test/cli')")
-            SCENARIO_E2E_SHARD='' SCENARIO_E2E_REPORT=inventory.json SCENARIO_E2E_INVENTORY=inventory.json \
+            mkdir -p .playwright/scenarios
+            inventory=.playwright/scenarios/inventory.json
+            trap 'if [ -f "$inventory" ]; then mv "$inventory" inventory.json; fi' EXIT
+            SCENARIO_E2E_SHARD='' SCENARIO_E2E_REPORT="$inventory" SCENARIO_E2E_INVENTORY="$inventory" \
               bun "$cli" test -c frontend/e2e/playwright.scenarios.config.ts --list
-            test -s inventory.json
+            test -s "$inventory"
           fi
           browser_status=0
           bun scripts/scenarios/browser-comparison.mjs run -- bun scripts/scenarios/run.mjs --plan scenario-plan.json "${mode[@]}" --e2e-workers "$SCENARIO_E2E_WORKERS" --output full-e2e || browser_status=$?
