@@ -322,6 +322,7 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
           event
           | data:
               Map.merge(event.data, %{
+                "release_community_id" => site,
                 "community" => peer.community,
                 "community_id" => peer.community_id,
                 "inner_id" => peer.inner_id
@@ -666,14 +667,21 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
   def payload_projection(event, data) do
     case event do
       "article.cdn_purge" ->
-        project_with_release(data, [
-          "source_event",
-          "community",
-          "community_id",
-          "thread",
-          "inner_id",
-          "snapshot_id"
-        ])
+        source =
+          if Map.has_key?(data, "release_community_id"), do: ["release_community_id"], else: []
+
+        project_with_release(
+          data,
+          source ++
+            [
+              "source_event",
+              "community",
+              "community_id",
+              "thread",
+              "inner_id",
+              "snapshot_id"
+            ]
+        )
 
       "article.inbox_delivery" ->
         CMS.Comments.NoticeOutbox.payload_projection(data)

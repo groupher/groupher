@@ -264,6 +264,34 @@ defmodule GroupherServer.Test.CMS.DocTree.SharedCacheInvalidationTest do
     assert Repo.all(from(j in Oban.Job, select: j.id)) |> Enum.sort() == before_jobs
   end
 
+  test "镜像 CDN 恢复沿发布社区的后续 Release 查找同一目标", f do
+    {:ok, peer} = mock_community(f.actor)
+    {:ok, peer} = Collections.ensure_default(peer)
+    mirror(f, peer, true)
+
+    publish = fn title ->
+      result = publish_title(f, title)
+      operation = Repo.get_by!(CommandReceipt, command_id: result.command_id).operation_ref
+      Enum.find(cache_events(operation), &(&1.event == "article.cdn_purge"))
+    end
+
+    old = publish.("First published version")
+    failed = old |> Ecto.Changeset.change(status: :failed) |> Repo.update!()
+    assert {:ok, %{outcome: :pending}} = CMS.Articles.Effects.recovery_status(failed)
+
+    replacement = publish.("Next published version")
+    assert replacement.data["community_id"] == peer.id
+
+    assert {:ok, %{outcome: :superseded, superseded_by: id}} =
+             CMS.Articles.Effects.recovery_status(failed)
+
+    assert id == replacement.id
+    assert replacement.data["release_community_id"] == f.community.id
+
+    Repo.delete!(replacement)
+    assert {:ok, %{outcome: :pending}} = CMS.Articles.Effects.recovery_status(failed)
+  end
+
   test "CDN 失败不阻止 Press，重试复用同一事件", f do
     {:ok, peer} = mock_community(f.actor)
     {:ok, peer} = Collections.ensure_default(peer)
@@ -349,7 +377,7 @@ defmodule GroupherServer.Test.CMS.DocTree.SharedCacheInvalidationTest do
     node
   end
 
-  defp publish_title(f) do
+  defp publish_title(f, title \\ "Shared cache update") do
     public = Repo.get!(ArticlePublic, f.article.id)
 
     assert {:ok, opened} =
@@ -368,7 +396,7 @@ defmodule GroupherServer.Test.CMS.DocTree.SharedCacheInvalidationTest do
                f.article,
                f.community,
                work.id,
-               %{title: "Shared cache update"},
+               %{title: title},
                work.revision,
                f.actor,
                Ecto.UUID.generate()
