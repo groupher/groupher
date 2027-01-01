@@ -12,6 +12,7 @@ import {
 } from 'node:fs'
 import { resolve, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { testPath } from './archive.mjs'
 import { digest } from '../verification/plan.mjs'
 import { inspectWorkspace } from '../verification/workspace.mjs'
 
@@ -61,7 +62,7 @@ export function continuousInput(root, base) {
 
 const safeTest = (file) =>
   typeof file === 'string' &&
-  /^(test|dev\/seed\/(cases\/)?__test__)\/.+_test\.exs$/.test(file) &&
+  testPath(file) &&
   !file.split('/').includes('..') &&
   !file.includes('\\')
 
@@ -248,26 +249,24 @@ export async function runContinuous({
       // 未找到可信反馈文件时扩大到完整原生范围，不能把空候选当成通过。
       const full = finalize || forceFull || !files.length
       step.execution = full ? 'full' : 'feedback'
+      const onProgress = (partial) => {
+        if (!Array.isArray(partial.failures) || partial.failures.some((file) => !safeTest(file))) {
+          throw new Error('invalid-continuous-failure-path')
+        }
+        step.partialFailures = [...new Set(partial.failures)]
+        state.pendingFailures = [...new Set([...state.pendingFailures, ...partial.failures])]
+        step.receipt = partial.receipt ?? null
+        save()
+      }
       const result = full
-        ? await runFull({ args, changed: before.files, base: state.base })
+        ? await runFull({ args, changed: before.files, base: state.base, onProgress })
         : await runFeedback({
             args,
             files,
             priorityFiles: state.pendingFailures.filter((file) => files.includes(file)),
             attempt: step.attempt,
             session,
-            onProgress: (partial) => {
-              if (
-                !Array.isArray(partial.failures) ||
-                partial.failures.some((file) => !safeTest(file))
-              ) {
-                throw new Error('invalid-continuous-failure-path')
-              }
-              step.partialFailures = [...new Set(partial.failures)]
-              state.pendingFailures = [...new Set([...state.pendingFailures, ...partial.failures])]
-              step.receipt = partial.receipt ?? null
-              save()
-            },
+            onProgress,
           })
       if (!Number.isInteger(result.exit) || !Array.isArray(result.failures)) {
         throw new Error('invalid-continuous-result')

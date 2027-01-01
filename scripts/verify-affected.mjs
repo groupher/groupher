@@ -149,8 +149,8 @@ async function main() {
             finalize: Boolean(values.finalize),
             forceFull: Boolean(values.full),
             runFeedback: runContinuousFeedback,
-            runFull: ({ args, changed, base }) =>
-              runDaily(args, true, changed, base, { details: true }),
+            runFull: ({ args, changed, base, onProgress }) =>
+              runDaily(args, true, changed, base, { details: true, onProgress }),
           })
         ).exit
       } else result = await runDaily(args, Boolean(fullBackend), files, base)

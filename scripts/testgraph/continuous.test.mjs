@@ -275,3 +275,33 @@ test('默认周期完成后保留旧收据，新一轮从当前基线重新验�
   assert.equal(next.state.requiresFull, true)
   assert.ok(existsSync(first.state.final.receipt))
 })
+
+test('归档实验不能占用反馈候选，保留全量回退', async (t) => {
+  const options = fixture(t)
+  const dir = 'backend/api/test/performance/interaction_a0'
+  const path = dir + '/archived_test.exs'
+  mkdirSync(join(options.root, dir), { recursive: true })
+  writeFileSync(join(options.root, path), '')
+  const { state } = await runContinuous({
+    ...options,
+    input: () => ({ digest: 'archived', files: [path] }),
+  })
+  assert.equal(state.steps[0].execution, 'full')
+})
+
+test('全量中断前持久化失败，后续反馈先回放', async (t) => {
+  const options = fixture(t)
+  const file = 'test/b_test.exs'
+  const result = await runContinuous({
+    ...options,
+    finalize: true,
+    runFull: async ({ onProgress }) => {
+      onProgress({ failures: [file], receipt: 'partial' })
+      throw new Error('interrupted')
+    },
+  })
+  assert.equal(result.exit, 1)
+  assert.deepEqual(readContinuous(options.root, options.session).pendingFailures, [file])
+  const next = await runContinuous(options)
+  assert.equal(next.state.steps.at(-1).files[0], file)
+})

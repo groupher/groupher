@@ -215,6 +215,7 @@ export async function daily({
   root,
   workspace,
   checkpoint,
+  onProgress,
   args,
   changed,
   full,
@@ -535,6 +536,7 @@ export async function daily({
       summary.failureFiles = [
         ...new Set([...(summary.failureFiles ?? []), ...failures.map((row) => row.file)]),
       ]
+      if (failures.length) onProgress?.({ failures: summary.failureFiles, receipt: path })
       console.log('[TestGraph]', label, rows.length, '项，失败', failures.length)
     } catch (error) {
       summary.issues.push(label + ': ' + error.message)
@@ -699,7 +701,7 @@ export async function daily({
 }
 
 /** 为本地日常验证绑定工作树输入、监听漂移并管理本轮独占资源。 */
-export async function runDaily(args, full, changed, base, { details = false } = {}) {
+export async function runDaily(args, full, changed, base, { details = false, onProgress } = {}) {
   const root = resolve('.')
   const dir = join(root, '.playwright/testgraph')
   let watcher,
@@ -722,7 +724,17 @@ export async function runDaily(args, full, changed, base, { details = false } = 
       if (!request.dry) launched = true
       return runMix(request)
     }
-    const result = await daily({ root, dir, args, changed, full, workspace, checkpoint, run })
+    const result = await daily({
+      root,
+      dir,
+      args,
+      changed,
+      full,
+      workspace,
+      checkpoint,
+      run,
+      onProgress,
+    })
     return details
       ? {
           exit: result.exit,

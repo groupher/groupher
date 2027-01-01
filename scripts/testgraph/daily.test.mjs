@@ -652,3 +652,25 @@ test('三域随同一原生批次核对，冻结预测之外的真实身份触�
   assert.equal(review.complete, false)
   assert.equal(review.requiresFull, true)
 })
+
+test('全量后批中断时已经通知前批失败', async (t) => {
+  const context = fixture(t)
+  await daily({ ...context, run: runner([], true) })
+  const progress = []
+  await assert.rejects(
+    daily({
+      ...context,
+      changed: [],
+      onProgress: (partial) => progress.push(partial),
+      run: (request) => {
+        if (request.files.includes(b)) throw new Error('interrupted')
+        return runner([], true)(request)
+      },
+    }),
+    /interrupted/,
+  )
+  assert.deepEqual(
+    progress.map((step) => step.failures),
+    [[a]],
+  )
+})
