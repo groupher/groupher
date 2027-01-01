@@ -6,14 +6,34 @@ import { spawnSync } from 'node:child_process'
 import test from 'node:test'
 
 const script = resolve('scripts/ci/prepare-fullstack.sh')
-function prepare({ fail = '', loadOnly = false, database = false, marker = 'groupher-scenarios:groupher_e2e_123' } = {}) {
+function prepare({ fail = '', loadOnly = false, database = false, early = false, contracts = false, marker = 'groupher-scenarios:groupher_e2e_123' } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'fullstack-preparation-'))
   try {
     mkdirSync(join(root, 'backend/api'), { recursive: true })
     mkdirSync(join(root, 'bin'))
     const stub = `#!/usr/bin/env bash
 name="$(basename "$0")"
-if [ "$name" = timeout ]; then shift; exec "$@"; fi
+if [ "$name" = setsid ]; then exec "$@"; fi
+if [ "$name" = timeout ]; then
+  if [ "$1" = -k ]; then shift 2; fi
+  shift
+  exec "$@"
+fi
+if [ "$name" = python3 ]; then
+  if [[ "$1" = */postgres-cache.py ]]; then
+    test -z "\${GITHUB_OUTPUT:-}" && test "$PG_CACHE_WRITE" = false || exit 18
+    touch "$MOCK_ROOT/docker.started"
+    set -- "image restore"
+  else
+    test -z "\${PG_CACHE_KEY:-}\${PG_CACHE_HIT:-}\${PG_CACHE_WRITE:-}\${CONTRACT_NODE:-}\${EARLY_POSTGRES:-}\${PREPARE_E2E_DATABASE:-}\${PLAYWRIGHT_APT_CACHE:-}\${GITHUB_OUTPUT:-}" || exit 18
+    set -- "contract cache"
+  fi
+fi
+if [ "$name" = contract-node ]; then
+  test -z "\${PG_CACHE_KEY:-}\${PG_CACHE_HIT:-}\${PG_CACHE_WRITE:-}\${CONTRACT_NODE:-}\${EARLY_POSTGRES:-}\${PREPARE_E2E_DATABASE:-}\${PLAYWRIGHT_APT_CACHE:-}\${GITHUB_OUTPUT:-}" || exit 18
+  test "$1" = --test || exit 18
+  set -- contracts
+fi
 if [ "$name" = node ]; then set -- "scripts/ci/$(basename "$1")" "$2"; fi
 command="$name $*"
 case "$command" in
@@ -49,17 +69,24 @@ sleep 0.02
 printf 'done %s\\n' "$command" >> "$MOCK_ROOT/events"
 if [ "$command" = "$MOCK_FAIL" ]; then exit 17; fi
 `
-    for (const command of ['docker', 'pnpm', 'mix', 'git', 'node', 'timeout']) {
+    for (const command of ['docker', 'pnpm', 'mix', 'git', 'node', 'timeout', 'setsid', 'python3', 'contract-node']) {
       writeFileSync(join(root, 'bin', command), stub, { mode: 0o755 })
     }
-    const result = spawnSync('bash', [script], {
+    const run = (...args) => spawnSync('bash', [script, ...args], {
       cwd: root,
       timeout: 5000,
       encoding: 'utf8',
       env: { ...process.env, PATH: `${join(root, 'bin')}:${process.env.PATH}`, MOCK_ROOT: root, MOCK_FAIL: fail, LOAD_ONLY: String(loadOnly), PREPARE_E2E_DATABASE: String(database), MOCK_MARKER: marker,
         GITHUB_ACTIONS: 'true', GITHUB_JOB: 'scenarios', GITHUB_RUN_ID: '123', RUNNER_ENVIRONMENT: 'github-hosted',
-        DB_HOST: '127.0.0.1', DB_NAME: 'groupher_e2e_123', MIX_ENV: 'dev' },
+        DB_HOST: '127.0.0.1', DB_NAME: 'groupher_e2e_123', MIX_ENV: 'dev',
+        RUNNER_TEMP: root, GITHUB_OUTPUT: join(root, 'output'), PG_CACHE_KEY: early ? 'test' : '',
+        PG_CACHE_HIT: String(early), PG_CACHE_WRITE: 'true', EARLY_POSTGRES: String(early),
+        CONTRACT_NODE: contracts ? join(root, 'bin', 'contract-node') : '',
+        PLAYWRIGHT_APT_CACHE: '' },
     })
+    if (early) assert.equal(run('start').status, 0)
+    const result = run()
+    if (early) assert.equal(run('cleanup').status, 0)
     assert.equal(result.error, undefined)
     const events = readFileSync(join(root, 'events'), 'utf8').trim().split('\n')
     const trace = (phase) => events.filter((event) => event.startsWith(phase)).join('\n')
@@ -147,5 +174,24 @@ test('隔离库准备失败原样传播，阻断后续步骤并等待前端收�
     assertOrder(result.events, 'start pnpm exec playwright install --with-deps chromium',
       'done pnpm exec playwright install --with-deps chromium')
     if (fail !== 'mix ecto.migrate') assert.doesNotMatch(result.calls, /mix ecto.migrate/)
+  }
+})
+
+test('热镜像提前启动，合约检查使用独立 Node 与环境，编译后才迁移', () => {
+  const result = prepare({ early: true, database: true, contracts: true })
+  assert.equal(result.status, 0)
+  assertOrder(result.events, 'start python3 image restore', 'done python3 image restore',
+    'start docker run', 'done read marker', 'start mix run --no-start', 'start mix ecto.migrate')
+  assertOrder(result.events, 'done mix compile', 'start mix run --no-start')
+  assertOrder(result.events, 'start contract-node contracts', 'done contract-node contracts', 'start python3 contract cache')
+  assert.doesNotMatch(result.calls, /docker build/)
+})
+
+test('提前启动失败保留错误码，禁止迁移并等待其他准备结束', () => {
+  for (const fail of ['python3 image restore', 'docker run', 'mark database']) {
+    const result = prepare({ early: true, database: true, fail })
+    assert.equal(result.status, 17, fail)
+    assert.doesNotMatch(result.calls, /mix ecto.migrate/)
+    assert.match(result.done, /pnpm exec playwright install/)
   }
 })
