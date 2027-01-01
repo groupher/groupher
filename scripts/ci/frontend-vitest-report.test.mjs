@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 
-import { reconcile } from '../testgraph/vitest-probe.mjs'
+import { probe, reconcile } from '../testgraph/vitest-probe.mjs'
 import {
   affectedFiles,
   balance,
@@ -191,4 +194,35 @@ test('同 SHA 独立选测核销用例身份、漏选失败、缺失证据和执
   const fallback = reconcile(plan, records, { ...evidence, selection: null }, null)
   assert.equal(fallback.missedFailures, null)
   assert.equal(fallback.selectedTests, null)
+})
+
+test('近全量选择不重复执行，窄范围执行失败保留原始状态', (t) => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'vitest-probe-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+  const inventory = [...files, 'frontend/widget/d.test.ts']
+  const run = (affected) => {
+    const plan = {
+      base: head,
+      versions: { commit: head },
+      changed: [],
+      files: inventory,
+      affected: { files: affected },
+    }
+    writeFileSync(path.join(directory, 'plan.json'), JSON.stringify(plan))
+    return probe(
+      directory,
+      assert.fail,
+      (selected) => {
+        assert.deepEqual(selected, [files[0]])
+        return { status: 1 }
+      },
+      affectedFiles,
+    )
+  }
+  assert.equal(run(files), 0)
+  const evidence = JSON.parse(readFileSync(path.join(directory, 'probe.json')))
+  assert.equal(evidence.selection, null)
+  assert.equal(evidence.reason, 'wide-selection-no-verified-narrow-sample')
+  assert.equal(run([files[0]]), 1)
 })

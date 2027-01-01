@@ -61,10 +61,11 @@ export function probe(directory, vitest, execute, affectedFiles) {
   const start = performance.now()
   const plan = read(path.join(directory, 'plan.json'))
   if (git('rev-parse', 'HEAD') !== plan.versions.commit) throw new Error('TestGraph HEAD 漂移')
+  // 额外验证只接受窄范围。正式分片与原生 affected 报告不受试验上限影响。
+  const count = plan.affected.files.length
+  const tooWide = count > 8 || count > plan.files.length / 4
   const selection =
-    sha.test(plan.base) &&
-    plan.affected.files.length > 0 &&
-    plan.affected.files.length < plan.files.length
+    sha.test(plan.base) && count > 0 && !tooWide
       ? { scope: 'pr', base: plan.base, commit: plan.versions.commit, files: plan.affected.files }
       : narrow(plan, vitest, directory, affectedFiles)
   const evidence = {
@@ -78,7 +79,9 @@ export function probe(directory, vitest, execute, affectedFiles) {
     reason: selection
       ? null
       : sha.test(plan.base)
-        ? 'no-verified-narrow-sample'
+        ? tooWide
+          ? 'wide-selection-no-verified-narrow-sample'
+          : 'no-verified-narrow-sample'
         : 'missing-pr-base',
   }
   writeFileSync(path.join(directory, 'probe.json'), JSON.stringify(evidence))

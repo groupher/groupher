@@ -5,8 +5,6 @@ import { cpus, arch, platform } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import { probe, reconcile } from '../testgraph/vitest-probe.mjs'
-
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const config = 'frontend/core/vitest.config.mts'
 const workspacePrefixes = [
@@ -336,7 +334,7 @@ export function verifyFullPlan(plan, records) {
   }
 }
 
-function verify(directory) {
+async function verify(directory) {
   const plan = read(path.join(directory, 'plan.json'))
   const records = Array.from({ length: 4 }, (_, index) =>
     read(path.join(directory, `shard-4-${index + 1}/result.json`)),
@@ -356,6 +354,7 @@ function verify(directory) {
   }
   const probePath = path.join(directory, 'shard-4-1/probe.json')
   if (existsSync(probePath)) {
+    const { reconcile } = await import('../testgraph/vitest-probe.mjs')
     const result = path.join(directory, 'shard-4-1/probe/result.json')
     const evidence = reconcile(
       plan,
@@ -548,9 +547,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!shard.files.length) throw new Error('Empty Vitest shard')
     const result = execute(shard.files, path.resolve(directory))
     if (command === 'ci-shard') process.exitCode = result.status
-  } else if (command === 'ci-probe')
+  } else if (command === 'ci-probe') {
+    const { probe } = await import('../testgraph/vitest-probe.mjs')
     process.exitCode = probe(path.resolve(args[0]), vitest, execute, affectedFiles)
-  else if (command === 'summary') summarize(path.resolve(args[0]))
-  else if (command === 'verify') verify(path.resolve(args[0]))
+  } else if (command === 'summary') summarize(path.resolve(args[0]))
+  else if (command === 'verify') await verify(path.resolve(args[0]))
   else throw new Error('Expected baseline, plan, shard, ci-shard, verify or summary')
 }
