@@ -224,7 +224,6 @@ test.describe('inbox account switching', () => {
       expect(await settledEntries(limited, 'notifications', 0)).toEqual([])
       await expectUnread(limited, 0, 0)
 
-      await visitSignedIn(recipient, home)
       const original = await session(recipient)
       expect(original.isValid).toBe(true)
       const login = original.user?.login
