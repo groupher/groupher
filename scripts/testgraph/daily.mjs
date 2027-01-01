@@ -1,3 +1,4 @@
+import { localVerification } from './environment.mjs'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
@@ -221,9 +222,9 @@ export async function daily({
   full,
   dir,
   run = runMix,
-  measureCost = !process.env.CI && process.env.TESTGRAPH_DEV_COST !== '0',
-  auditDomains = measureCost && process.env.TESTGRAPH_DOMAIN_AUDIT !== '0' && !process.env.CI,
-  auditMonitor = process.env.TESTGRAPH_MONITOR_AUDIT === '1' && !process.env.CI,
+  measureCost = localVerification() && process.env.TESTGRAPH_DEV_COST !== '0',
+  auditDomains = measureCost && process.env.TESTGRAPH_DOMAIN_AUDIT !== '0' && localVerification(),
+  auditMonitor = process.env.TESTGRAPH_MONITOR_AUDIT === '1' && localVerification(),
   predict,
 }) {
   if (process.env.MIX_TEST_PARTITION || process.env.MIX_TEST_PARTITIONS || process.env.MIX_EXS) {
@@ -738,6 +739,7 @@ export async function runDaily(args, full, changed, base, { details = false, onP
     return details
       ? {
           exit: result.exit,
+          inputDigest: digest(workspace),
           failures: result.failureFiles ?? [],
           complete: result.exit === 0 && result.reconciled > 0 && !result.issues.length,
           receipt: join(dir, result.id, 'result.json'),

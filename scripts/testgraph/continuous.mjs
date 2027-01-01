@@ -1,3 +1,4 @@
+import { localVerification } from './environment.mjs'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
@@ -157,7 +158,7 @@ export async function runContinuous({
   now = () => Date.now(),
 }) {
   root = resolve(root)
-  if (process.env.CI || process.env.GITHUB_ACTIONS) throw new Error('continuous-local-only')
+  if (!localVerification()) throw new Error('continuous-local-only')
   const file = continuousPath(root, session)
   mkdirSync(join(root, '.playwright/testgraph/continuous'), { recursive: true })
   const lock = file + '.lock'
@@ -277,7 +278,11 @@ export async function runContinuous({
       step.failures = result.failures
       step.receipt = result.receipt ?? null
       const after = input(root, state.base)
-      step.stable = before.digest === after.digest
+      // 首尾相同也不能证明全量执行器观察到的中间输入相同。
+      if (full) step.monitoredDigest = result.inputDigest ?? null
+      step.stable =
+        before.digest === after.digest &&
+        (!full || !result.complete || result.inputDigest === before.digest)
       if (!step.stable) step.exit ||= 1
       const executed = full ? null : new Set(files)
       state.pendingFailures = [
@@ -320,7 +325,9 @@ export async function runContinuous({
       step.error = error.message
       console.error('[TestGraph continuous]', error.message)
       state.status = 'pending'
-      state.pendingFailures = [...new Set([...priorFailures, ...state.pendingFailures])]
+      state.pendingFailures = [
+        ...new Set([...priorFailures, ...state.pendingFailures, ...(step.failures ?? [])]),
+      ]
     }
     step.finishedAt = now()
     step.wallMs = step.finishedAt - step.startedAt

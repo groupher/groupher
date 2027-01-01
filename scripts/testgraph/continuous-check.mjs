@@ -1,4 +1,5 @@
 // 手动验收：隔离的真实 Mix 小项目，不读写业务数据库，也不代表业务套件的加速比。
+import { localVerification } from './environment.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
@@ -141,7 +142,7 @@ end
   }
 }
 
-if (process.env.CI || process.env.GITHUB_ACTIONS) throw new Error('仅供本地对照')
+if (!localVerification()) throw new Error('仅供本地对照')
 for (const warm of [false, true]) {
   for (const continuous of [false, true]) scenario(warm, continuous)
 }

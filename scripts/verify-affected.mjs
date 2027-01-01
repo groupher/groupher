@@ -1,3 +1,4 @@
+import { localVerification } from './testgraph/environment.mjs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -74,12 +75,7 @@ async function main() {
   })
   const args = ['--exclude', 'skip_ci', '--seed', '42', '--max-cases', '8']
   if (values.continuous === '') throw new Error('invalid-continuous-session')
-  const localBackend =
-    values.backend &&
-    !values.frontend &&
-    values.testgraph &&
-    !process.env.CI &&
-    !process.env.GITHUB_ACTIONS
+  const localBackend = values.backend && !values.frontend && values.testgraph && localVerification()
   const standalone = values['no-continuous']
   if (standalone && (values.continuous || values.finalize)) {
     throw new Error('--no-continuous conflicts with --continuous or --finalize')
@@ -134,7 +130,7 @@ async function main() {
   }
   if (be) {
     const start = performance.now()
-    if (values.testgraph && !process.env.CI && !process.env.GITHUB_ACTIONS) {
+    if (values.testgraph && localVerification()) {
       const { runDaily, runContinuousFeedback } = await import('./testgraph/daily.mjs')
       let result
       if (values.continuous) {

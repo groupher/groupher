@@ -31,6 +31,7 @@ function setup(t, { archive, change = 'edit', ci } = {}) {
     cpSync(new URL(file, import.meta.url), path.join(root, 'scripts', file), { recursive: true })
   mkdirSync(path.join(root, 'scripts'))
   copy('verify-affected.mjs')
+  copy('testgraph/environment.mjs')
   copy('ci/frontend-vitest-report.mjs')
 
   mkdirSync(path.join(root, 'bin'))
@@ -151,4 +152,11 @@ test('连续模式拒绝空会话、隐式前端、孤立终态和 CI，不能�
     assert.ok(result.stderr.includes(message), result.stderr)
     assert.equal(result.stdout, '')
   }
+})
+
+test('本地 CI=false 可用连续验证，CI=1 和 GitHub Actions 保留原生门禁', async (t) => {
+  const { localVerification } = await import('./testgraph/environment.mjs')
+  assert.equal(localVerification({ CI: 'false' }), true)
+  assert.equal(localVerification({ CI: 'false', GITHUB_ACTIONS: 'true' }), false)
+  setup(t, { ci: '1' })(['--backend', '--testgraph', '--full'], [mixCall(full)])
 })

@@ -674,3 +674,24 @@ test('全量后批中断时已经通知前批失败', async (t) => {
     [[a]],
   )
 })
+
+test('嵌套分支的直接引用目录缺失时不声称完整监测', async (t) => {
+  const { root, dir } = fixture(t)
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: root,
+      env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+    })
+  git('init', '-q', '-b', 'topic/nested')
+  git('config', 'core.logAllRefUpdates', 'false')
+  git('add', '.')
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'sample')
+  git('pack-refs', '--all')
+  mkdirSync(dir, { recursive: true })
+  const watcher = await monitor(root, dir)
+  try {
+    assert.equal((await watcher.checkpoint()).coverage, 'sampled')
+  } finally {
+    await watcher.close()
+  }
+})

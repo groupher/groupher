@@ -67,18 +67,12 @@ export async function monitor(root, dir, base = 'HEAD') {
       if (!controller.signal.aborted) gap = true
     }
   }
-  const watches = [
-    start(root, true),
-    ...[
-      ...new Set(
-        [...refPaths].map((p) => {
-          let parent = dirname(p)
-          while (!lstatSync(parent, { throwIfNoEntry: false })) parent = dirname(parent)
-          return parent
-        }),
-      ),
-    ].map((p) => start(p, false)),
-  ]
+  const watches = [start(root, true)]
+  for (const parent of new Set([...refPaths].map((file) => dirname(file)))) {
+    // 非递归祖先不能覆盖以后创建的嵌套引用。缺少直接父目录时本轮不得签收。
+    if (!lstatSync(parent, { throwIfNoEntry: false })?.isDirectory()) gap = true
+    else watches.push(start(parent, false))
+  }
   async function flush() {
     marker = join(dir, randomUUID())
     flushed = false

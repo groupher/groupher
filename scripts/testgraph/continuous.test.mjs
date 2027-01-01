@@ -37,7 +37,13 @@ function fixture(t) {
     args: ['--seed', '42'],
     input: () => ({ digest: 'version', files: ['backend/api/test/a_test.exs'] }),
     runFeedback: async () => ({ exit: 0, failures: [] }),
-    runFull: async () => ({ exit: 0, failures: [], complete: true, receipt }),
+    runFull: async () => ({
+      exit: 0,
+      failures: [],
+      complete: true,
+      inputDigest: 'version',
+      receipt,
+    }),
   }
 }
 
@@ -236,7 +242,7 @@ test('空反馈回退全量，显式 full 也执行全量但不提前签收', as
   options.runFeedback = async () => {
     throw new Error('must not narrow')
   }
-  for (const extra of [{ forceFull: true }, { input: () => ({ digest: 'same', files: [] }) }]) {
+  for (const extra of [{ forceFull: true }, { input: () => ({ digest: 'version', files: [] }) }]) {
     const result = await runContinuous({ ...options, ...extra })
     assert.equal(result.exit, 0)
     assert.equal(result.state.status, 'pending')
@@ -304,4 +310,33 @@ test('全量中断前持久化失败，后续反馈先回放', async (t) => {
   assert.deepEqual(readContinuous(options.root, options.session).pendingFailures, [file])
   const next = await runContinuous(options)
   assert.equal(next.state.steps.at(-1).files[0], file)
+})
+
+test('首尾输入相同但全量监测了不同工作区时拒绝签收', async (t) => {
+  for (const inputDigest of ['other', undefined]) {
+    const options = fixture(t)
+    const result = await runContinuous({
+      ...options,
+      finalize: true,
+      runFull: async () => ({ ...(await options.runFull()), inputDigest }),
+    })
+    assert.equal(result.exit, 1)
+    assert.equal(result.state.status, 'pending')
+    assert.equal(result.state.final, null)
+  }
+})
+
+test('运行后读取输入失败仍保留刚返回的失败', async (t) => {
+  const options = fixture(t)
+  let reads = 0
+  const result = await runContinuous({
+    ...options,
+    finalize: true,
+    input: () => {
+      if (reads++) throw new Error('input-drift')
+      return options.input()
+    },
+    runFull: async () => ({ exit: 2, failures: ['test/b_test.exs'] }),
+  })
+  assert.deepEqual(result.state.pendingFailures, ['test/b_test.exs'])
 })
