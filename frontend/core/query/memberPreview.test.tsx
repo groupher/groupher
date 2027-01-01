@@ -29,6 +29,13 @@ const resultOf = (login: string, revision: number, pending: boolean) => ({
 
 describe('confirmed member previews', () => {
   beforeEach(() => fetchPreview.mockReset())
+  afterEach(() => vi.useRealTimers())
+
+  async function advancePolling(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms)
+    })
+  }
 
   function mount() {
     const client = new QueryClient({
@@ -60,21 +67,22 @@ describe('confirmed member previews', () => {
   ] as const)(
     'rechecks the hot page until pending clears for %s members',
     async (login, revision) => {
+      vi.useFakeTimers()
       const { result, confirm, unmount } = mount()
       expect(fetchPreview).not.toHaveBeenCalled()
       fetchPreview
         .mockResolvedValueOnce(resultOf('old', 2, true))
         .mockResolvedValueOnce(resultOf(login, revision, false))
       confirm('one')
-      await waitFor(() => expect(result.current?.upvotePreviewPending).toBe(true))
-      await waitFor(() =>
-        expect(result.current).toMatchObject({
-          latestUpvotedUsers: [{ login }],
-          upvotePreviewRevision: revision,
-          upvotePreviewPending: false,
-        }),
-      )
-      await new Promise((resolve) => setTimeout(resolve, 550))
+      await advancePolling(100)
+      expect(result.current?.upvotePreviewPending).toBe(true)
+      await advancePolling(300)
+      expect(result.current).toMatchObject({
+        latestUpvotedUsers: [{ login }],
+        upvotePreviewRevision: revision,
+        upvotePreviewPending: false,
+      })
+      await advancePolling(550)
       expect(fetchPreview).toHaveBeenCalledTimes(2)
       unmount()
     },
@@ -157,12 +165,14 @@ describe('confirmed member previews', () => {
   })
 
   it('stops polling as soon as the active view unmounts', async () => {
+    vi.useFakeTimers()
     const { result, confirm, unmount } = mount()
     fetchPreview.mockResolvedValue(resultOf('old', 2, true))
     confirm('leaving')
-    await waitFor(() => expect(result.current?.upvotePreviewPending).toBe(true))
+    await advancePolling(100)
+    expect(result.current?.upvotePreviewPending).toBe(true)
     unmount()
-    await new Promise((resolve) => setTimeout(resolve, 450))
+    await advancePolling(450)
     expect(fetchPreview).toHaveBeenCalledOnce()
   })
 })
