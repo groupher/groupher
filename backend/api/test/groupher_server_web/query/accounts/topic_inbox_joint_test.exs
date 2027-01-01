@@ -9,6 +9,8 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
   alias CMS.Model.CommandReceipt
   alias Subs.TopicInbox
 
+  @diagnostic_key {__MODULE__, :ci_case_counters}
+
   @list """
   query PagedNotifications($pagi: PagiInput!) {
     pagedNotifications(pagi: $pagi) { entries { id read readRef } }
@@ -24,6 +26,8 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
   """
 
   setup tags do
+    start_case_diagnostic(tags)
+
     if tags[:controlled] do
       previous = Application.fetch_env!(:groupher_server, :event_hub_live_scopes)
       option = Application.fetch_env(:groupher_server, :event_hub_live_topics)
@@ -71,6 +75,86 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     {:ok, other} = db_insert(:user)
     {:ok, site} = mock_community(author)
     %{author: author, recipient: recipient, other: other, site: site}
+  end
+
+  defp start_case_diagnostic(tags) do
+    if System.get_env("CI") == "true" do
+      owner = self()
+      counters = :atomics.new(5, signed: false)
+      id = {__MODULE__, :ci_case, make_ref()}
+      started = System.monotonic_time()
+      Process.put(@diagnostic_key, counters)
+
+      on_exit(id, fn ->
+        :telemetry.detach(id)
+
+        # 从本文件 setup 开始，包含测试体及此回调前已执行的 teardown；
+        # 不等同 ExUnit 原生用例时间，剩余时间也不直接视为等待。
+        summary = case_diagnostic(counters, System.monotonic_time() - started, tags.line)
+        IO.puts("TOPIC_CASE_DIAG " <> JSON.encode!(summary))
+      end)
+
+      :ok =
+        :telemetry.attach(
+          id,
+          Repo.config()[:telemetry_prefix] ++ [:query],
+          &__MODULE__.record_case_sql/4,
+          {owner, counters}
+        )
+    end
+  end
+
+  @doc false
+  def record_case_sql(_event, times, _metadata, {owner, counters}) do
+    if self() == owner do
+      :atomics.add(counters, 1, 1)
+      add_case_time(counters, 2, Map.get(times, :query_time))
+      add_case_time(counters, 3, Map.get(times, :queue_time))
+      add_case_time(counters, 4, Map.get(times, :decode_time))
+    end
+  end
+
+  defp add_case_time(counters, index, value) when is_integer(value) and value >= 0 do
+    :atomics.add(counters, index, value)
+  end
+
+  defp add_case_time(_, _, _), do: :ok
+
+  defp case_diagnostic(counters, elapsed, line) do
+    micros = fn value -> System.convert_time_unit(value, :native, :microsecond) end
+    wall = micros.(elapsed)
+    query = micros.(:atomics.get(counters, 2))
+    queue = micros.(:atomics.get(counters, 3))
+    decode = micros.(:atomics.get(counters, 4))
+    sleep = micros.(:atomics.get(counters, 5))
+
+    %{
+      case_line: line,
+      wall_scope: "topic_setup_to_diagnostic_teardown",
+      wall_us: wall,
+      foreground_sql_count: :atomics.get(counters, 1),
+      query_us: query,
+      queue_us: queue,
+      decode_us: decode,
+      deadline_sleep_us: sleep,
+      unattributed_wall_us: max(wall - query - queue - decode - sleep, 0)
+    }
+  end
+
+  defp deadline_sleep(milliseconds) do
+    case Process.get(@diagnostic_key) do
+      nil ->
+        Process.sleep(milliseconds)
+
+      counters ->
+        started = System.monotonic_time()
+
+        try do
+          Process.sleep(milliseconds)
+        after
+          :atomics.add(counters, 5, System.monotonic_time() - started)
+        end
+    end
   end
 
   defp enable_fixture do
@@ -419,7 +503,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
       root.payload["recovery_deadline"] * 1000 -
         DateTime.to_unix(DateTime.utc_now(), :millisecond)
 
-    if remaining > 0, do: Process.sleep(remaining)
+    if remaining > 0, do: deadline_sleep(remaining)
 
     receipt = restore_topic_post(f, item)
 
