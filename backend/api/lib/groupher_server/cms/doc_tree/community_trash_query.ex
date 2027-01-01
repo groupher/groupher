@@ -51,7 +51,7 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
                  cursor_fields: [:deleted_at, :id]
                }
              ),
-           {:ok, entries} <- project_many(community, page.entries, actor) do
+           {:ok, entries} <- batch_project(community, page.entries, actor) do
         {:ok, %{page | entries: entries}}
       end
     end)
@@ -65,7 +65,7 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
            {:ok, uuid} <- Ecto.UUID.cast(hash_id),
            %TrashAction{} = action <-
              Repo.one(from(a in actions(community), where: a.hash_id == ^uuid, limit: 1)),
-           {:ok, [item]} <- project_many(community, [action], actor) do
+           {:ok, [item]} <- batch_project(community, [action], actor) do
         {:ok, item}
       else
         nil -> {:error, Gate.ErrorCat.resource_not_found()}
@@ -314,9 +314,9 @@ defmodule GroupherServer.CMS.DocTree.CommunityTrashQuery do
     end
   end
 
-  defp project_many(_community, [], _actor), do: {:ok, []}
+  defp batch_project(_community, [], _actor), do: {:ok, []}
 
-  defp project_many(community, actions, actor) do
+  defp batch_project(community, actions, actor) do
     action_ids = Enum.map(actions, & &1.id)
     root_ids = Map.new(actions, &{&1.id, &1.root_ref})
 

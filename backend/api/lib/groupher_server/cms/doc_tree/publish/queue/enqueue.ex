@@ -44,7 +44,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Enqueue do
          %User{} <- Repo.get(User, actor_id),
          {:ok, locked} <- lock_batch(community, queue, entries),
          {:ok, forks} <- fork_batch(locked, queue, actor, command_id),
-         {:ok, result} <- Queue.add_many(community, queue, revision, forks, actor, operation_ref) do
+         {:ok, result} <- Queue.batch_add(community, queue, revision, forks, actor, operation_ref) do
       {:ok, result}
     else
       :error -> {:error, :invalid_queue_members}

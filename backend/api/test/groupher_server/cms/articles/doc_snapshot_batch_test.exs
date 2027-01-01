@@ -82,12 +82,12 @@ defmodule GroupherServer.CMS.Articles.DocSnapshotBatchTest do
                command_id = Ecto.UUID.generate()
 
                assert {:ok, [reused, fresh]} =
-                        Snapshotter.freeze_locked_many(rows, documents, ctx.actor, command_id)
+                        Snapshotter.batch_freeze_locked(rows, documents, ctx.actor, command_id)
 
                assert reused.id == existing.id
 
                assert {:ok, [^fresh, ^reused]} =
-                        Snapshotter.freeze_locked_many(
+                        Snapshotter.batch_freeze_locked(
                           Enum.reverse(rows),
                           Enum.reverse(documents),
                           ctx.actor,
@@ -136,22 +136,22 @@ defmodule GroupherServer.CMS.Articles.DocSnapshotBatchTest do
 
   test "拒绝缺少事务、错配文章和重复成员", ctx do
     assert {:error, :transaction_required} =
-             Snapshotter.freeze_locked_many([], [], ctx.actor, Ecto.UUID.generate())
+             Snapshotter.batch_freeze_locked([], [], ctx.actor, Ecto.UUID.generate())
 
     assert {:ok, []} =
              locked(ctx, fn _, _ ->
-               Snapshotter.freeze_locked_many([], [], ctx.actor, Ecto.UUID.generate())
+               Snapshotter.batch_freeze_locked([], [], ctx.actor, Ecto.UUID.generate())
              end)
 
     assert {:error, :snapshot_owner_mismatch} =
              locked(ctx, fn [first, second], documents ->
                rows = [%{first | copy: second.copy}, second]
-               Snapshotter.freeze_locked_many(rows, documents, ctx.actor, Ecto.UUID.generate())
+               Snapshotter.batch_freeze_locked(rows, documents, ctx.actor, Ecto.UUID.generate())
              end)
 
     assert {:error, :snapshot_owner_mismatch} =
              locked(ctx, fn rows, documents ->
-               Snapshotter.freeze_locked_many(
+               Snapshotter.batch_freeze_locked(
                  rows,
                  Enum.reverse(documents),
                  ctx.actor,
@@ -161,7 +161,7 @@ defmodule GroupherServer.CMS.Articles.DocSnapshotBatchTest do
 
     assert {:error, :invalid_queue_member_owner} =
              locked(ctx, fn [first, _], documents ->
-               Snapshotter.freeze_locked_many(
+               Snapshotter.batch_freeze_locked(
                  [first, first],
                  documents,
                  ctx.actor,
@@ -182,7 +182,7 @@ defmodule GroupherServer.CMS.Articles.DocSnapshotBatchTest do
                    )
                  )
 
-               Snapshotter.freeze_locked_many(rows, documents, ctx.actor, Ecto.UUID.generate())
+               Snapshotter.batch_freeze_locked(rows, documents, ctx.actor, Ecto.UUID.generate())
              end)
 
     for id <- copies do

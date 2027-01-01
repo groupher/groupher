@@ -19,7 +19,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.AlignDefault do
   @fields ~w(title digest slug subtitle link_addr template_key cover_url cover_url_dark cover_edit)a
 
   @doc "按已选公开头的顺序对齐 D，任一失败由发布事务整体回滚。"
-  def align_many(community, pairs, actor) when is_list(pairs) do
+  def batch_align(community, pairs, actor) when is_list(pairs) do
     retained = retained_ids(pairs)
 
     Enum.reduce_while(pairs, {:ok, []}, fn {resource, public}, {:ok, results} ->
@@ -38,7 +38,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.AlignDefault do
 
   @doc "复用本次选版和锁定的来源与默认副本，合并未发布编辑或登记冲突。"
   def align(community, %ReleaseResources{} = resource, public, actor) do
-    case align_many(community, [{resource, public}], actor) do
+    case batch_align(community, [{resource, public}], actor) do
       {:ok, [result]} -> {:ok, result}
       {:error, _} = error -> error
     end

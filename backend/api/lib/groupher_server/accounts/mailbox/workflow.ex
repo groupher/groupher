@@ -5,7 +5,7 @@ defmodule GroupherServer.Accounts.Mailbox.Workflow do
   The workflow opens the transaction, delegates database primitives to
   `Projection`, then invalidates FrontDesk caches only after commit.
 
-      Mailbox.Workflow.sync_many/1
+      Mailbox.Workflow.batch_sync/1
           |
           +--> transaction -> Projection
           |
@@ -35,10 +35,10 @@ defmodule GroupherServer.Accounts.Mailbox.Workflow do
 
   ## Examples
 
-      Accounts.Mailbox.Workflow.sync_many([user.id, another_user.id])
+      Accounts.Mailbox.Workflow.batch_sync([user.id, another_user.id])
   """
-  @spec sync_many([term()]) :: {:ok, :pass} | {:error, term()}
-  def sync_many(user_ids) when is_list(user_ids) do
+  @spec batch_sync([term()]) :: {:ok, :pass} | {:error, term()}
+  def batch_sync(user_ids) when is_list(user_ids) do
     case normalize_user_ids(user_ids) do
       [] ->
         {:ok, :pass}
@@ -57,7 +57,7 @@ defmodule GroupherServer.Accounts.Mailbox.Workflow do
 
   defp sync_users(user_ids) do
     case Repo.transaction(fn ->
-           case Projection.sync_many_in_transaction(user_ids) do
+           case Projection.batch_sync_in_transaction(user_ids) do
              {:ok, users} -> users
              {:error, reason} -> Repo.rollback(reason)
            end

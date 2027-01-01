@@ -92,7 +92,7 @@ GraphQL 从 [Search resolver](../../../backend/api/lib/groupher_server_web/resol
 
 ## M1 Post 直接匹配
 
-[`Search.match/3` 和 `Search.match_many/3`](../../../backend/api/lib/groupher_server/search/match.ex)对一个明确的公开 Post 匹配。资源引用包含 `type: :article`、`thread: :post`、`article_id`、`community_ref`、逻辑 `scope_ref` 和期望的 `snapshot_id`。调用方使用可信 `%Search.Ctx{entry: :match, purpose: :subscription_match, communities: [community_ref]}`，绑定真实收件人 `actor` 和业务触发的 UTC `anchor`。批量最多 32 条，每项为 `%{key: key, query: query}`，也可提供各自可信的 `actor`、`anchor`。结果按唯一候选键返回；非法条件不连带其他条目。
+[`Search.match/3` 和 `Search.batch_match/3`](../../../backend/api/lib/groupher_server/search/match.ex)对一个明确的公开 Post 匹配。资源引用包含 `type: :article`、`thread: :post`、`article_id`、`community_ref`、逻辑 `scope_ref` 和期望的 `snapshot_id`。调用方使用可信 `%Search.Ctx{entry: :match, purpose: :subscription_match, communities: [community_ref]}`，绑定真实收件人 `actor` 和业务触发的 UTC `anchor`。批量最多 32 条，每项为 `%{key: key, query: query}`，也可提供各自可信的 `actor`、`anchor`。结果按唯一候选键返回；非法条件不连带其他条目。
 
 | 当前直接字段     | 权威输入与复核凭据                                                      |
 | ---------------- | ----------------------------------------------------------------------- |

@@ -138,7 +138,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
   end
 
   test "背压回收只结算失效工作，保留当前引用和已提交标读计数", %{event: event, owner: owner} do
-    operation = prepare_many(event, owner)
+    operation = batch_prepare(event, owner)
     assert {:ok, :invalidated} = NotificationScan.invalidate(owner, DateTime.utc_now())
 
     for _ <- 1..2 do
@@ -468,7 +468,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
   end
 
   test "全分类分批标读保留首次边界，续读和完成重放不吞掉新增", %{event: event, owner: owner} do
-    operation = prepare_many(event, owner)
+    operation = batch_prepare(event, owner)
     assert {:ok, %{notification: 1}} = NotificationRead.summary(owner)
     assert {:ok, %{notification: 1}} = NotificationRead.checked_summary(owner, 1, &access/1)
     assert {:ok, :empty} = NotificationScan.cleanup(owner, "notification", 500)
@@ -492,7 +492,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
   end
 
   test "分批间撤权后不能扩大原操作，过期工作可回收", %{event: event, owner: owner} do
-    operation = prepare_many(event, owner)
+    operation = batch_prepare(event, owner)
     assert {:ok, :hidden} = NotificationStore.visibility(%{event | proof: :hidden})
 
     partial = {:ok, %{state: :partial, affected_count: 500}}
@@ -511,7 +511,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
   end
 
   test "处理中断过期后保留已完成部分及原操作防重", %{event: event, owner: owner} do
-    operation = prepare_many(event, owner)
+    operation = batch_prepare(event, owner)
 
     assert {1, _} =
              Repo.update_all(
@@ -556,7 +556,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
   end
 
   test "授权暂缺可重试，明确禁止剩余展示时只返回已提交计数", %{event: event, owner: owner} do
-    operation = prepare_many(event, owner)
+    operation = batch_prepare(event, owner)
 
     temporary = fn
       [] -> access([])
@@ -581,7 +581,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
   end
 
   test "授权修订在批次间变化时不读取剩余展示", %{event: event, owner: owner} do
-    operation = prepare_many(event, owner)
+    operation = batch_prepare(event, owner)
 
     changed = fn
       [] ->
@@ -626,7 +626,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
     reasons = %{{:reply, "r1"} => proof}
     fact = %{event | source: {:comment, 1, :reply, 9, reasons}}
     assert {:ok, :notification} = NotificationStore.reconcile(fact)
-    operation = prepare_many(event, owner, 500)
+    operation = batch_prepare(event, owner, 500)
     assert {:ok, :notification} = NotificationStore.reconcile(fact)
     assert {:ok, 501} = NotificationRead.all(owner, "notification", operation, &access/1)
     assert {:ok, 501} = NotificationRead.all(owner, "notification", operation, &access/1)
@@ -638,7 +638,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
     reasons = %{{:reply, "r1"} => proof}
     fact = %{event | source: {:comment, 1, :reply, 9, reasons}}
     assert {:ok, :notification} = NotificationStore.reconcile(fact)
-    operation = prepare_many(event, owner, 500)
+    operation = batch_prepare(event, owner, 500)
     updated = Map.put(reasons, {:subscription, "s1"}, proof)
 
     assert {:ok, :notification} =
@@ -695,7 +695,7 @@ defmodule GroupherServer.Test.Messaging.NotificationScanTest do
              NotificationRead.checked_summary(owner, 10, &access/1)
   end
 
-  defp prepare_many(event, owner, total \\ 501) do
+  defp batch_prepare(event, owner, total \\ 501) do
     for range <- Enum.chunk_every(1..total, 100) do
       batch =
         for id <- range,

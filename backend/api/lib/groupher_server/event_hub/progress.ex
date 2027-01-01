@@ -14,15 +14,15 @@ defmodule GroupherServer.EventHub.Progress do
   def request(listener_key, target_key, now) do
     key = {listener_key, target_key}
 
-    with {:ok, requested} <- request_many(%{key => 1}, now) do
+    with {:ok, requested} <- batch_request(%{key => 1}, now) do
       {:ok, %{"target" => target_key, "requested" => Map.fetch!(requested, key)}}
     end
   end
 
   @doc false
-  def request_many(counts, _) when map_size(counts) == 0, do: {:ok, %{}}
+  def batch_request(counts, _) when map_size(counts) == 0, do: {:ok, %{}}
 
-  def request_many(counts, now) do
+  def batch_request(counts, now) do
     rows =
       for {{listener, target}, count} <- Enum.sort(counts) do
         %{

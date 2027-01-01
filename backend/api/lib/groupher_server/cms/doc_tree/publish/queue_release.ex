@@ -97,9 +97,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
          {:ok, resources} <- ReleaseResources.lock(locked, snapshots),
          now = DateTime.utc_now(:second),
          {:ok, resources} <- prepare_bindings(resources, affected.bindings),
-         {:ok, pairs} <- SelectPublic.select_many(resources, actor, now),
-         {:ok, _} <- AlignDefault.align_many(community, pairs, actor),
-         {:ok, updated} <- Lifecycle.publish_many(lifecycles, ids, now),
+         {:ok, pairs} <- SelectPublic.batch_select(resources, actor, now),
+         {:ok, _} <- AlignDefault.batch_align(community, pairs, actor),
+         {:ok, updated} <- Lifecycle.batch_publish(lifecycles, ids, now),
          {:ok, :pass} <- update_article_states(pairs, now),
          {:ok, configs} <- review_configs(resources),
          inputs = publication_inputs(pairs, lifecycles, updated),
@@ -217,7 +217,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.QueueRelease do
 
   defp select_snapshots(%DocsPublishQueue{approval_required: false}, locked, actor, command_id) do
     with {:ok, snapshots} <-
-           Snapshotter.freeze_locked_many(locked.rows, locked.documents, actor, command_id) do
+           Snapshotter.batch_freeze_locked(locked.rows, locked.documents, actor, command_id) do
       {:ok, Map.new(snapshots, &{&1.article_id, &1.id}), nil}
     end
   end

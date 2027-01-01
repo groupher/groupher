@@ -5,7 +5,7 @@ defmodule GroupherServer.Messaging.Commands.SendMention do
       SendMention
           -> Gate public-read eligibility
           -> Mentions.Persist
-          -> Accounts.mailbox_update_status_many_in_transaction/1
+          -> Accounts.batch_mailbox_update_status_in_transaction/1
           -> commit -> Accounts.mailbox_invalidate_users/1
   """
 
@@ -75,7 +75,7 @@ defmodule GroupherServer.Messaging.Commands.SendMention do
          {:ok, users} <-
            persisted
            |> Enum.map(& &1.to_user_id)
-           |> Accounts.mailbox_update_status_many_in_transaction() do
+           |> Accounts.batch_mailbox_update_status_in_transaction() do
       {:ok, users}
     else
       false -> {:error, :mention_delivery_requires_transaction}

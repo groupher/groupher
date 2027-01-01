@@ -27,9 +27,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Dequeue do
   }
 
   @doc "Removes the complete affected batch after validating the bound confirmation."
-  def remove_many(community, queue, revision, ids, operation, confirmation, operation_ref)
+  def batch_remove(community, queue, revision, ids, operation, confirmation, operation_ref)
 
-  def remove_many(
+  def batch_remove(
         %Community{} = community,
         %DocsPublishQueue{} = queue,
         revision,
@@ -56,7 +56,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Dequeue do
     end
   end
 
-  def remove_many(_, _, _, _, _, _, _), do: {:error, :invalid_queue_members}
+  def batch_remove(_, _, _, _, _, _, _), do: {:error, :invalid_queue_members}
 
   @doc "Casts Queue member IDs to UUIDs, rejects duplicates, and returns them in stable order."
   def normalize_ids([]), do: {:error, :invalid_queue_members}

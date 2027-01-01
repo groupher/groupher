@@ -52,6 +52,12 @@ Passport 全模块（含 Store、私有函数与宏）执行同一禁令。Scope
 
 `pnpm check:cms-facade-boundary` 检查此规则，`pnpm docs:check` 和 API 的 `mix lint.context` 均会执行。
 
+## 后端批量函数命名
+
+`backend/api` 自有批量函数统一使用 `batch_<动作>`，例如 `SelectPublic.batch_select/3`、`Queue.batch_add` 和 `Search.batch_match`。动作含多个单词时保留完整语义，例如 `batch_update_status_in_transaction`。不使用 `<动作>_many` 或 `<动作>_many_in_transaction`。
+
+公开函数、内部函数、委托、类型规格、调用方、测试和当前文档同步改名，不保留旧名别名。外部 API 和框架宏沿用原名，例如 `Task.await_many`、`:telemetry.attach_many` 和 Ecto 的 `has_many`。
+
 ## 后端分页门面命名
 
 Elixir Context 根门面的单一资源分页入口统一使用 `page_<资源>` 或 `page_<限定词>_<资源>`，

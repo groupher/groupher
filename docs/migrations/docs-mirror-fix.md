@@ -237,7 +237,7 @@ D1 从单 Doc Queue member reader、Article draft-read / update 准入、现有 
 4. 正反例覆盖 Queue member 可读 / 保存、另一个 Doc 与移除后失权、co-author 不能经 default WorkingCopy read / save / create / fork / restore 绕开 Queue，也不能 Enqueue、改树、Approval 或 Release。
 5. D1 不增加 DDL，不改变 Queue owner、正文副本、revision / merge / approval / release 语义；D2 / D3 另按各自验收和批准执行。
 
-WorkspaceDelete 维持原有队列生命周期：先检查 Q-only 编辑及其 confirmation，再通过 `Queue.remove_many` 清理该操作拥有的队列成员，随后写入 Trash 与树变更。WorkspaceTrashPurge 与 HistoryPurge 分别保留对尚存 Queue 引用的保护；D0 / D3 仍负责判定历史数据最终处置，不能将合法活动成员一概视为删除 blocker，也不能级联清理历史正文。
+WorkspaceDelete 维持原有队列生命周期：先检查 Q-only 编辑及其 confirmation，再通过 `Queue.batch_remove` 清理该操作拥有的队列成员，随后写入 Trash 与树变更。WorkspaceTrashPurge 与 HistoryPurge 分别保留对尚存 Queue 引用的保护；D0 / D3 仍负责判定历史数据最终处置，不能将合法活动成员一概视为删除 blocker，也不能级联清理历史正文。
 
 外键顺序按真实引用确认：旧 docs_queue_articles(article_id, source_snapshot_id) 引用 article_snapshots(article_id, id)，不引用 ReleaseArticle.snapshot_id。Release 列 rename 本身不要求先删除 Queue FK，PostgreSQL 会保留列身份及关联约束；真正删除旧 Queue 副本 / Snapshot / Body 前，必须先清理或迁移所有引用，并先证明历史保留引用仍完整。D0 输出依赖清单，D3 在克隆数据库验证该顺序，禁止为消除 FK 报错 CASCADE 删除历史。
 

@@ -43,7 +43,7 @@ defmodule GroupherServer.CMS.Mentions.Workflow do
          {:ok, selections} <- project_docs(entries, instances, operation_ref),
          {:ok, sources, prior} <- Query.lock_docs(selections),
          {:ok, changes} <- prepare_docs(selections, sources, prior, actor_id),
-         {:ok, results} <- Persist.sync_many(changes) do
+         {:ok, results} <- Persist.batch_sync(changes) do
       Enum.reduce_while(results, {:ok, :captured}, fn {selection, source, current, result, mode},
                                                       acc ->
         case effects(selection, source, current, result, mode) do

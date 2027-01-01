@@ -104,7 +104,7 @@ CMS 正式内容 + CMS.Mentions 当前关系 + EventHub.emit（同事务）
                 ┌──────────────┴──────────────┐
                 ↓                             ↓
          直接提及或回复等               Subs 资源匹配或话题匹配
-                │                       话题调用 Search.match_many
+                │                       话题调用 Search.batch_match
                 │                             ↓
                 │                       Match + EventHub.emit
                 ↓                             ↓

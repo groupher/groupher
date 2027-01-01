@@ -9,7 +9,7 @@
 ```text
 正式发布、编辑、标签或范围变化 → EventHub
   ├─ Subs 按发生边界发现新候选
-  │   ├─ 资源按独立变化匹配，话题调用 Search.match_many
+  │   ├─ 资源按独立变化匹配，话题调用 Search.batch_match
   │   ├─ 未就绪保留工作，确认不匹配则结束新候选判断
   │   └─ 核对范围、权限、条件、渠道及当前版本
   │       ├─ 已有 Match → 保留首次身份，按需更新核验凭据
@@ -50,7 +50,7 @@ EventHub 监听按事件类型静态登记，用户订阅动态保存在 Subs。
 社区和具体资源按独立业务变化去重，S1～S3 不依赖全文索引。S4 在 Search M1 验证后按[字段能力](../../search/roadmap/query-contract.md#单资源匹配)启用话题，索引专属条件另等对应索引正式接管。当前 [Search 入口](../../search/README.md)仅用来定位现状。
 
 - 创建时由服务端将用途、订阅用户、唯一社区和资源范围绑定到上下文。拒绝跨社区、空范围扩张、不可用字段及超预算条件。执行时重新确认身份、权限、模块开关和绑定；后台身份不得替代订阅用户扩大读权限。
-- 使用 [Search.match 与 match_many](../../search/roadmap/query-contract.md#单资源匹配) 批量评估当前规范资源，禁止逐规则加载正文、自己分词或直查索引。按社区、类型和事件筛选候选，只有授权、范围、版本、变量及时间上下文等价时才共享对应计算。
+- 使用 [Search.match 与 batch_match](../../search/roadmap/query-contract.md#单资源匹配) 批量评估当前规范资源，禁止逐规则加载正文、自己分词或直查索引。按社区、类型和事件筛选候选，只有授权、范围、版本、变量及时间上下文等价时才共享对应计算。
 
 ### 首次命中顺序
 
@@ -63,7 +63,7 @@ EventHub 监听按事件类型静态登记，用户订阅动态保存在 Subs。
 - V1 已命中、V2 失配、V3 再命中时，沿用原 Match。仅在[连续资格](#渠道与授权)成立时恢复未完成投递。既有站内结果保留，已受理不重发，未知结果继续冻结。
 - 索引依赖条件未就绪时保留按目标和版本可恢复的工作，就绪或有界退避后复查，耗尽隔离。权威替代证据才能跳过旧版本。重建自身不产生提醒。异常规则不阻断其他项。
 
-**MEH-09 隔离前置验证（Search M1 `6c0766bd6`）。** [直接字段夹具](../../../../backend/api/test/groupher_server/search/match_direct_test.exs)使用真实 `Search.match_many` 验证当前 Post：V2 短暂命中、V3 先执行时，V3 返回 `not_matched`，迟到 V2 返回 `superseded`，未知版本返回 `not_ready`。只有当前 `not_matched` 是已证实失配；旧请求被替代和输入未核实各自保留原语义。
+**MEH-09 隔离前置验证（Search M1 `6c0766bd6`）。** [直接字段夹具](../../../../backend/api/test/groupher_server/search/match_direct_test.exs)使用真实 `Search.batch_match` 验证当前 Post：V2 短暂命中、V3 先执行时，V3 返回 `not_matched`，迟到 V2 返回 `superseded`，未知版本返回 `not_ready`。只有当前 `not_matched` 是已证实失配；旧请求被替代和输入未核实各自保留原语义。
 
 相邻两批复用候选键并交换收件人，按本批身份重新核验。审核拦截后作者和审核员均返回 `inaccessible`，撤销或重新授予审核读取权限均不改变公开可见性。草稿快照保持未就绪，关闭的镜像绑定在重新绑定后仍不可访问。未开放字段返回 `invalid_filter`，不能据此推断已开放字段永久下线。永久下线和暂时不可用的处置仍待字段能力来源与 Subs 联验。
 
@@ -83,7 +83,7 @@ EventHub 监听按事件类型静态登记，用户订阅动态保存在 Subs。
 
 区间校验要求同一实例从修订 1 的唯一基线连续到固定上界。即使后缀连续，缺首项也保持待核实。创建即发布的批量标签只进入首次观测的基线。维护命令在隔离锁内按真实 operation_ref 对照 Outbox，绕行时即使首尾凭据相同也不能证明连续。当前导入入口走 DocTree，来源映射限定 Doc，不能借用为 Post 标签历史。
 
-**S4 前置隔离联验。** [话题夹具](../../../../backend/api/test/groupher_server/cms/communities/subscribe/topic_matching_test.exs)按社区和开放 Post 绑定实例 ID 分页，固定上界后新增的目标留待下次扫描。每页最多两条，每个目标独立调用 Search.match_many，按候选键回收标签、状态和失配条件。跨页复用候选键时仍核验原资源、版本和收件人。
+**S4 前置隔离联验。** [话题夹具](../../../../backend/api/test/groupher_server/cms/communities/subscribe/topic_matching_test.exs)按社区和开放 Post 绑定实例 ID 分页，固定上界后新增的目标留待下次扫描。每页最多两条，每个目标独立调用 Search.batch_match，按候选键回收标签、状态和失配条件。跨页复用候选键时仍核验原资源、版本和收件人。
 
 夹具用真实设撤标签命令，在同一事务中登记隔离事实与原成员发生边界。边界冲突回滚标签和事实。退出再加入后，原实例终止，新实例不能承接旧发生。撤订重选产生新的社区条件，话题条件仍由夹具提供。当前公开匹配可以恢复，权威来源未完整覆盖的区间保持 pending。
 

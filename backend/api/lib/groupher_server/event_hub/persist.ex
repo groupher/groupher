@@ -141,22 +141,22 @@ defmodule GroupherServer.EventHub.Persist do
   defp valid_dimension?(_), do: false
 
   @doc "同一合同内按输入顺序返回首次事实，调用方必须传播失败并回滚。"
-  def persist_many(registry, type, version, rows) when is_list(rows) do
+  def batch_persist(registry, type, version, rows) when is_list(rows) do
     with true <- Repo.in_transaction?(),
          {:ok, contract} <- Registry.event(registry, type, version),
          {:ok, routes} <- Registry.routes(registry, contract),
          {:ok, policy} <- policy(contract),
-         {:ok, inputs} <- prepare_many(rows, contract, routes, policy) do
-      insert_many(contract, inputs)
+         {:ok, inputs} <- batch_prepare(rows, contract, routes, policy) do
+      batch_insert(contract, inputs)
     else
       false -> {:error, :transaction_required}
       {:error, reason} -> {:error, reason}
     end
   end
 
-  def persist_many(_, _, _, _), do: {:error, :invalid_payload}
+  def batch_persist(_, _, _, _), do: {:error, :invalid_payload}
 
-  defp prepare_many(rows, contract, routes, policy) do
+  defp batch_prepare(rows, contract, routes, policy) do
     now = DateTime.utc_now(:second)
 
     result =
@@ -181,9 +181,9 @@ defmodule GroupherServer.EventHub.Persist do
     end
   end
 
-  defp insert_many(_, []), do: {:ok, []}
+  defp batch_insert(_, []), do: {:ok, []}
 
-  defp insert_many(contract, inputs) do
+  defp batch_insert(contract, inputs) do
     unique = inputs |> Enum.uniq_by(& &1.business_key) |> Enum.sort_by(& &1.business_key)
     type = Atom.to_string(contract.type)
     keys = Enum.map(unique, & &1.business_key)

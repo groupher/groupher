@@ -114,21 +114,21 @@ end
 {:ok, foreign} = make_doc.(other_site)
 
 assert {:error, :invalid_queue_members} =
-         Repo.transact(fn -> Queue.add_many(site, queue, 0, [first, first], actor) end)
+         Repo.transact(fn -> Queue.batch_add(site, queue, 0, [first, first], actor) end)
 
 assert {:error, :invalid_doc_binding} =
-         Repo.transact(fn -> Queue.add_many(site, queue, 0, [first, foreign], actor) end)
+         Repo.transact(fn -> Queue.batch_add(site, queue, 0, [first, foreign], actor) end)
 
 assert {:error, {:default_revision_conflict, first_article_id, 1}} =
          Repo.transact(fn ->
-           Queue.add_many(site, queue, 0, [%{first | default_revision: 2}], actor)
+           Queue.batch_add(site, queue, 0, [%{first | default_revision: 2}], actor)
          end)
 
 assert first_article_id == first.article_id
 
 assert {:error, :invalid_queue_member_owner} =
          Repo.transact(fn ->
-           Queue.add_many(
+           Queue.batch_add(
              site,
              queue,
              0,
@@ -149,7 +149,7 @@ assert {:ok, queue_snapshot} =
 
 assert {:error, :invalid_queue_member_owner} =
          Repo.transact(fn ->
-           Queue.add_many(
+           Queue.batch_add(
              site,
              queue,
              0,
@@ -158,11 +158,11 @@ assert {:error, :invalid_queue_member_owner} =
            )
          end)
 
-assert {:error, :transaction_required} = Queue.add_many(site, queue, 0, [first], actor)
+assert {:error, :transaction_required} = Queue.batch_add(site, queue, 0, [first], actor)
 
 assert {:error, :invalid_queue_actor} =
          Repo.transact(fn ->
-           Queue.add_many(site, queue, 0, [first], %{actor | id: 9_000_000_000})
+           Queue.batch_add(site, queue, 0, [first], %{actor | id: 9_000_000_000})
          end)
 
 assert Repo.aggregate(from(m in DocsQueueArticle, where: m.queue_id == ^queue.id), :count) == 0
@@ -173,7 +173,7 @@ copy = Repo.get!(ArticleWorkingCopy, first.working_copy_id)
 {:ok, _} = copy |> Ecto.Changeset.change(%{scope_id: Ecto.UUID.generate()}) |> Repo.update()
 
 assert {:error, :invalid_queue_member_owner} =
-         Repo.transact(fn -> Queue.add_many(site, queue, 0, [first], actor) end)
+         Repo.transact(fn -> Queue.batch_add(site, queue, 0, [first], actor) end)
 
 {:ok, _} =
   Repo.get!(ArticleWorkingCopy, copy.id)
@@ -184,7 +184,7 @@ copy = Repo.get!(ArticleWorkingCopy, copy.id)
 {:ok, _} = copy |> Ecto.Changeset.change(%{title: "Not the source"}) |> Repo.update()
 
 assert {:error, :queue_copy_not_fork_of_source} =
-         Repo.transact(fn -> Queue.add_many(site, queue, 0, [first], actor) end)
+         Repo.transact(fn -> Queue.batch_add(site, queue, 0, [first], actor) end)
 
 {:ok, _} =
   Repo.get!(ArticleWorkingCopy, copy.id)
@@ -193,7 +193,7 @@ assert {:error, :queue_copy_not_fork_of_source} =
 
 assert {:error, :injected_failure} =
          Repo.transaction(fn ->
-           assert {:ok, _} = Queue.add_many(site, queue, 0, [first, second], actor)
+           assert {:ok, _} = Queue.batch_add(site, queue, 0, [first, second], actor)
            Repo.rollback(:injected_failure)
          end)
 
@@ -207,7 +207,7 @@ assert Repo.aggregate(
 assert {:ok, %{queue_revision: 0}} = Queue.read(site)
 
 assert {:ok, %{queue: updated, members: members}} =
-         Repo.transact(fn -> Queue.add_many(site, queue, 0, [second, first], actor) end)
+         Repo.transact(fn -> Queue.batch_add(site, queue, 0, [second, first], actor) end)
 
 assert updated.queue_revision == 1
 assert Enum.map(members, & &1.article_id) == Enum.sort([first.article_id, second.article_id])
@@ -221,10 +221,10 @@ assert Repo.aggregate(
        ) == 2
 
 assert {:error, {:queue_version_conflict, :queue_revision, 1}} =
-         Repo.transact(fn -> Queue.add_many(site, queue, 0, [first], actor) end)
+         Repo.transact(fn -> Queue.batch_add(site, queue, 0, [first], actor) end)
 
 assert {:error, :already_enqueued} =
-         Repo.transact(fn -> Queue.add_many(site, queue, 1, [first], actor) end)
+         Repo.transact(fn -> Queue.batch_add(site, queue, 1, [first], actor) end)
 
 assert {:ok, %{queue_revision: 1}} = Queue.read(site)
 
@@ -263,7 +263,7 @@ enqueue =
     Sandbox.unboxed_run(Repo, fn ->
       Repo.transact(fn ->
         send(parent, :enqueue_attempting)
-        Queue.add_many(site, queue, 1, [third], actor)
+        Queue.batch_add(site, queue, 1, [third], actor)
       end)
     end)
   end)
@@ -336,14 +336,14 @@ ids = [first.article_id, second.article_id]
 operation = %{"type" => "dequeue", "article_ids" => Enum.sort(ids)}
 
 assert {:error, {:discard_confirmation_required, %{documents: [dirty], confirmation: proof}}} =
-         Repo.transact(fn -> Queue.remove_many(site, queue, 2, ids, operation) end)
+         Repo.transact(fn -> Queue.batch_remove(site, queue, 2, ids, operation) end)
 
 assert dirty["article_id"] == first.article_id
 assert dirty["exclusive_fields"] == ["title"]
 
 assert {:error, :stale_discard_confirmation} =
          Repo.transact(fn ->
-           Queue.remove_many(site, queue, 2, ids, %{operation | "type" => "delete_node"}, proof)
+           Queue.batch_remove(site, queue, 2, ids, %{operation | "type" => "delete_node"}, proof)
          end)
 
 first_d = Repo.get_by!(ArticleWorkingCopy, article_id: first.article_id, scope_kind: :default)
@@ -360,10 +360,10 @@ assert {:ok, _} =
          end)
 
 assert {:error, :stale_discard_confirmation} =
-         Repo.transact(fn -> Queue.remove_many(site, queue, 2, ids, operation, proof) end)
+         Repo.transact(fn -> Queue.batch_remove(site, queue, 2, ids, operation, proof) end)
 
 assert {:error, {:discard_confirmation_required, %{documents: [new_dirty], confirmation: proof}}} =
-         Repo.transact(fn -> Queue.remove_many(site, queue, 2, ids, operation) end)
+         Repo.transact(fn -> Queue.batch_remove(site, queue, 2, ids, operation) end)
 
 assert new_dirty["default_revision"] == first_d.revision + 1
 
@@ -378,7 +378,7 @@ Repo.query!("INSERT INTO cms.docs_b0_dequeue_guard(work_id) VALUES ($1)", [
 ])
 
 assert {:error, :work_in_use} =
-         Repo.transact(fn -> Queue.remove_many(site, queue, 2, ids, operation, proof) end)
+         Repo.transact(fn -> Queue.batch_remove(site, queue, 2, ids, operation, proof) end)
 
 assert Repo.aggregate(from(m in DocsQueueArticle, where: m.queue_id == ^queue.id), :count) == 2
 assert Repo.get!(ArticleWorkingCopy, first.working_copy_id)
@@ -386,7 +386,7 @@ assert {:ok, %{queue_revision: 2}} = Queue.read(site)
 Repo.query!("DROP TABLE cms.docs_b0_dequeue_guard")
 
 assert {:ok, %{queue: %{queue_revision: 3}}} =
-         Repo.transact(fn -> Queue.remove_many(site, queue, 2, ids, operation, proof) end)
+         Repo.transact(fn -> Queue.batch_remove(site, queue, 2, ids, operation, proof) end)
 
 refute Repo.get(ArticleWorkingCopy, first.working_copy_id)
 refute Repo.get(ArticleWorkingCopy, second.working_copy_id)
@@ -403,7 +403,7 @@ assert Repo.aggregate(
        ) == 0
 
 {:ok, fourth} = make_doc.(site)
-assert {:ok, _} = Repo.transact(fn -> Queue.add_many(site, queue, 3, [fourth], actor) end)
+assert {:ok, _} = Repo.transact(fn -> Queue.batch_add(site, queue, 3, [fourth], actor) end)
 fourth_q = Repo.get!(ArticleWorkingCopy, fourth.working_copy_id)
 fourth_d = Repo.get_by!(ArticleWorkingCopy, article_id: fourth.article_id, scope_kind: :default)
 
@@ -432,7 +432,7 @@ assert {:ok, :saved} =
 
 assert {:ok, %{queue: %{queue_revision: 7}}} =
          Repo.transact(fn ->
-           Queue.remove_many(site, queue, 6, [fourth.article_id], %{
+           Queue.batch_remove(site, queue, 6, [fourth.article_id], %{
              "type" => "dequeue",
              "article_ids" => [fourth.article_id]
            })
@@ -442,7 +442,7 @@ assert Repo.get!(ArticleWorkingCopy, fourth_d.id).title == "Same"
 refute Repo.get(ArticleWorkingCopy, fourth_q.id)
 
 {:ok, fifth} = make_doc.(site)
-assert {:ok, _} = Repo.transact(fn -> Queue.add_many(site, queue, 7, [fifth], actor) end)
+assert {:ok, _} = Repo.transact(fn -> Queue.batch_add(site, queue, 7, [fifth], actor) end)
 
 first_save =
   Task.async(fn ->
@@ -493,7 +493,7 @@ asset =
   |> Repo.insert!()
 
 {:ok, sixth} = make_doc.(site)
-assert {:ok, _} = Repo.transact(fn -> Queue.add_many(site, queue, 9, [sixth], actor) end)
+assert {:ok, _} = Repo.transact(fn -> Queue.batch_add(site, queue, 9, [sixth], actor) end)
 
 cover = %{
   canvas_width: 1200,

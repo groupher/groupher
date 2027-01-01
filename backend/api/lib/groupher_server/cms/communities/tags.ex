@@ -12,7 +12,7 @@ defmodule GroupherServer.CMS.Communities.Tags do
   @doc "Decrements a tag's usage statistic for an Article."
   defdelegate dec(article, tag), to: Stats
   @doc "Applies multiple tag-statistic deltas for one Article."
-  defdelegate update_many(article, deltas), to: Stats
+  defdelegate batch_update(article, deltas), to: Stats
   @doc "Rebuilds the stored statistic for a tag from its Articles."
   defdelegate rebuild(tag), to: Stats
   @doc "Loads tag statistics by tag reference."

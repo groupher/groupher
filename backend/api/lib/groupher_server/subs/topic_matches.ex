@@ -859,7 +859,7 @@ defmodule GroupherServer.Subs.TopicMatches do
         }
       end)
 
-    Search.match_many(resource, candidates, ctx)
+    Search.batch_match(resource, candidates, ctx)
   end
 
   defp save(registry, _, %{topic_history: _}, rows, versions) do

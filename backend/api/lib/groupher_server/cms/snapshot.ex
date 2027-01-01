@@ -25,7 +25,7 @@ defmodule GroupherServer.CMS.Snapshot do
   def users([], _opts), do: []
 
   def users(simple_users, opts) when is_list(simple_users) do
-    Projection.resolve_many(:user, nil, simple_users, opts)
+    Projection.batch_resolve(:user, nil, simple_users, opts)
   end
 
   @doc "Refreshes nested simple user snapshot fields inside a list of items."
@@ -46,7 +46,7 @@ defmodule GroupherServer.CMS.Snapshot do
 
   def articles(thread, article_snapshots, opts)
       when is_atom(thread) and is_list(article_snapshots) do
-    Projection.resolve_many(:article, thread, article_snapshots, opts)
+    Projection.batch_resolve(:article, thread, article_snapshots, opts)
   end
 
   @doc "Refreshes nested article snapshot fields inside a list of items."
@@ -68,7 +68,7 @@ defmodule GroupherServer.CMS.Snapshot do
 
   def comments(thread, comment_snapshots, opts)
       when is_atom(thread) and is_list(comment_snapshots) do
-    Projection.resolve_many(:comment, thread, comment_snapshots, opts)
+    Projection.batch_resolve(:comment, thread, comment_snapshots, opts)
   end
 
   @doc "Refreshes nested comment snapshot fields inside a list of items."

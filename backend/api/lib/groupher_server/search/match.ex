@@ -66,13 +66,13 @@ defmodule GroupherServer.Search.Match do
   @doc "单项匹配复用批量执行路径。"
   def match(resource, query, %Ctx{} = ctx) do
     with {:ok, %{"single" => result}} <-
-           match_many(resource, [%{key: "single", query: query}], ctx) do
+           batch_match(resource, [%{key: "single", query: query}], ctx) do
       result
     end
   end
 
   @doc "独立校验条目，按实际收件人及固定 UTC 锚点合并已授权输入。"
-  def match_many(
+  def batch_match(
         %{
           type: :article,
           thread: :post,
@@ -126,7 +126,7 @@ defmodule GroupherServer.Search.Match do
     end
   end
 
-  def match_many(_, _, _), do: {:error, :invalid_match_request}
+  def batch_match(_, _, _), do: {:error, :invalid_match_request}
 
   defp keyed(entries) do
     Enum.reduce_while(entries, {:ok, %{}}, fn

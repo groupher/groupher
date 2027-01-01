@@ -17,7 +17,7 @@ defmodule GroupherServer.CMS.Tickets.NoticeAccess do
          %User{} = viewer <- Repo.get(User, recipient),
          {:ok, sources} <- originals(rows, recipient),
          {:ok, scopes, proofs} <- scopes(sources),
-         {:ok, ids} <- NoticeAuthority.current_many(sources, scopes, viewer) do
+         {:ok, ids} <- NoticeAuthority.batch_current(sources, scopes, viewer) do
       {:ok, ids, proofs}
     else
       _ -> {:error, :unavailable}

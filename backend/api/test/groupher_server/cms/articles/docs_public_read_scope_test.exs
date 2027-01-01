@@ -473,8 +473,8 @@ defmodule GroupherServer.CMS.Articles.DocsPublicReadScopeTest do
     refute Enum.any?(records, &(&1.article_id == doc.id and &1.community_ref == fixture.y.slug))
 
     ref = %{key: {:doc, doc.id}, type: :doc, article_id: doc.id}
-    assert {:ok, x_statuses} = CMS.Artiment.Status.read_many(fixture.x, [ref])
-    assert {:ok, y_statuses} = CMS.Artiment.Status.read_many(fixture.y, [ref])
+    assert {:ok, x_statuses} = CMS.Artiment.Status.batch_read(fixture.x, [ref])
+    assert {:ok, y_statuses} = CMS.Artiment.Status.batch_read(fixture.y, [ref])
     assert x_statuses[ref.key].status == :readable
     assert y_statuses[ref.key].status == :unavailable
     summaries = CMS.Snapshot.Query.load_summaries(:article, :doc, [doc.id])
