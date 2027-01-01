@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
 
-import { affectedFiles, balance, compare, verifyFullPlan } from './frontend-vitest-report.mjs'
+import { reconcile } from '../testgraph/vitest-probe.mjs'
+import {
+  affectedFiles,
+  balance,
+  compare,
+  fileResults,
+  verifyFullPlan,
+} from './frontend-vitest-report.mjs'
 
 const files = [
   'frontend/workspace/a.test.ts',
@@ -98,13 +105,90 @@ test('PR 首片和分类保留足够历史及缺失回退，汇总仅检出核�
   assert.ok(shards.includes('git merge-base "$BASE" HEAD'))
   assert.ok(shards.includes('index: [1, 2, 3, 4]'))
   assert.ok(shards.includes('bun scripts/ci/frontend-vitest-report.mjs ci-shard'))
+  assert.ok(
+    shards.includes("!cancelled() && github.event_name == 'pull_request' && matrix.index == 1"),
+  )
+  assert.ok(shards.indexOf('ci-shard') < shards.indexOf('ci-probe'))
+  assert.ok(verify.includes('REQUIRE_PROBE:'))
   assert.doesNotMatch(shards, /sparse-checkout:/)
   const checkout = verify.split('      - uses: ./.github/actions/setup-bun-runtime')[0]
-  for (const path of ['.github/actions/setup-bun-runtime', 'scenarios', 'scripts/ci']) {
+  for (const path of [
+    '.github/actions/setup-bun-runtime',
+    'scenarios',
+    'scripts/ci',
+    'scripts/testgraph',
+  ]) {
     assert.ok(checkout.includes(`            ${path}\n`))
   }
   assert.ok(checkout.includes('sparse-checkout: |'))
   assert.ok(verify.includes('bun scripts/ci/frontend-vitest-report.mjs verify'))
   assert.ok(verify.includes('name: frontend-vitest-history'))
   assert.ok(verify.includes('test "$SHARD_RESULT" = success'))
+})
+
+test('单文件测试实验必须有原生命中，不改变普通共享输入回退', () => {
+  const changed = [files[2]]
+  assert.deepEqual(affectedFiles(files, changed, changed, true).files, files)
+  assert.deepEqual(affectedFiles(files, changed, changed, true, true).files, changed)
+  assert.deepEqual(affectedFiles(files, [], changed, true, true).files, files)
+  assert.deepEqual(affectedFiles(files, changed, changed, false, true).files, files)
+})
+
+test('同 SHA 独立选测核销用例身份、漏选失败、缺失证据和执行错误', () => {
+  const head = 'a'.repeat(40)
+  const base = 'b'.repeat(40)
+  const changed = [files[0]]
+  const plan = {
+    files,
+    changed,
+    base,
+    versions: { commit: head },
+    affected: { files: changed, reason: 'native' },
+  }
+  const evidence = {
+    head,
+    base,
+    changed,
+    affectedReason: 'native',
+    affectedCount: 1,
+    selection: { files: changed, scope: 'pr' },
+  }
+  const row = (file, fullName) =>
+    fileResults({
+      testResults: [
+        {
+          name: file,
+          status: 'passed',
+          assertionResults: [{ fullName, status: 'passed' }],
+        },
+      ],
+    })[0]
+  const results = [row(files[0], 'test 1'), { ...row(files[1], 'test 2'), status: 'failed' }]
+  const records = [{ commit: head, durationMs: 10, results }]
+  const selected = {
+    commit: head,
+    durationMs: 4,
+    status: 0,
+    tests: { total: 1 },
+    results: [results[0]],
+  }
+  const compare = (candidate) => reconcile(plan, records, evidence, candidate)
+  assert.deepEqual(compare(selected).missedFailures, [files[1]])
+  assert.deepEqual(compare(selected).errors, [])
+  assert.equal(compare(selected).selectedExecutionMs, 4)
+  assert.equal(compare(null).selectedExecutionMs, null)
+  for (const bad of [
+    null,
+    { ...selected, status: 1 },
+    { ...selected, commit: base },
+    { ...selected, results: [row(files[0], 'different')] },
+    { ...selected, results: [{ ...results[0], cases: { count: 0 } }] },
+    { ...selected, results: [] },
+    { ...selected, results: [results[0], results[0]] },
+  ]) {
+    assert.ok(compare(bad).errors.length)
+  }
+  const fallback = reconcile(plan, records, { ...evidence, selection: null }, null)
+  assert.equal(fallback.missedFailures, null)
+  assert.equal(fallback.selectedTests, null)
 })

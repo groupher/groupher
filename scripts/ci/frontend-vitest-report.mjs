@@ -1,8 +1,11 @@
 import { spawnSync, execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { cpus, arch, platform } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+
+import { probe, reconcile } from '../testgraph/vitest-probe.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const config = 'frontend/core/vitest.config.mts'
@@ -47,7 +50,16 @@ export function fileResults(report) {
           1,
           test.assertionResults.reduce((sum, assertion) => sum + (assertion.duration || 0), 0),
         )
-    return { file: relativeFile(test.name), status: test.status, durationMs }
+    const cases = test.assertionResults.map((row) => [row.fullName, row.status]).sort()
+    return {
+      file: relativeFile(test.name),
+      status: test.status,
+      durationMs,
+      cases: {
+        count: cases.length,
+        digest: createHash('sha256').update(JSON.stringify(cases)).digest('hex'),
+      },
+    }
   })
 }
 
@@ -76,8 +88,23 @@ export function balance(files, timings, count) {
 }
 
 /** Report-only selection. Unknown or shared inputs select the whole test suite. */
-export function affectedFiles(files, nativeFiles, changed, nativeSucceeded) {
+export function affectedFiles(
+  files,
+  nativeFiles,
+  changed,
+  nativeSucceeded,
+  directTestProbe = false,
+) {
   if (!nativeSucceeded) return { files, reason: 'native-selection-failed' }
+  // 单文件历史实验只观察该测试，不改变普通选择或共享输入的完整验证义务。
+  if (
+    directTestProbe &&
+    changed.length === 1 &&
+    files.includes(changed[0]) &&
+    nativeFiles.includes(changed[0])
+  ) {
+    return { files: changed, reason: 'direct-test-probe-only' }
+  }
   const workspaces = new Set()
   for (const file of changed) {
     if (file.startsWith('docs/') || /^README\.md$/.test(file)) continue
@@ -130,6 +157,7 @@ function execute(files, directory) {
   }))
   const output = {
     status,
+    commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     durationMs: Date.now() - start,
     tests: {
       total: nativeReport.numTotalTests,
@@ -221,7 +249,11 @@ function baseline(base, directory) {
 }
 
 function ciPlan(base, directory, historyFile) {
+  const started = performance.now()
   const plan = selectionPlan(base, directory)
+  plan.prBase = process.env.PR_BASE || null
+  plan.discoveryMs = Math.round(performance.now() - started)
+  plan.installMs = process.env.VITEST_INSTALL_MS ? Number(process.env.VITEST_INSTALL_MS) : null
   const history = read(historyFile)
   const timings = Object.fromEntries(
     Object.entries(history.timings).filter(([, ms]) => Number.isFinite(ms) && ms > 0),
@@ -310,8 +342,10 @@ function verify(directory) {
     read(path.join(directory, `shard-4-${index + 1}/result.json`)),
   )
   const report = verifyFullPlan(plan, records)
+  const preparation = []
   for (let index = 1; index <= 4; index++) {
     const shardPlan = read(path.join(directory, `shard-4-${index}/plan.json`))
+    preparation.push({ installMs: shardPlan.installMs, discoveryMs: shardPlan.discoveryMs })
     if (
       shardPlan.versions.commit !== plan.versions.commit ||
       JSON.stringify(shardPlan.files) !== JSON.stringify(plan.files) ||
@@ -320,6 +354,28 @@ function verify(directory) {
       report.errors.push(`Shard ${index} used a different full-suite plan`)
     }
   }
+  const probePath = path.join(directory, 'shard-4-1/probe.json')
+  if (existsSync(probePath)) {
+    const result = path.join(directory, 'shard-4-1/probe/result.json')
+    const evidence = reconcile(
+      plan,
+      records,
+      read(probePath),
+      existsSync(result) ? read(result) : null,
+    )
+    report.testgraph = {
+      ...evidence,
+      preparation,
+      prBase: plan.prBase,
+      fullTests: report.testCounts,
+      fullFiles: report.executedFiles,
+      fullErrors: [...report.errors],
+      fullFailed: report.fullFailed,
+    }
+    report.errors.push(...evidence.errors)
+  }
+  if (process.env.REQUIRE_PROBE === 'true' && !report.testgraph)
+    report.errors.push('Missing TestGraph evidence')
   const results = records.flatMap((record) => record.results)
   const timingMissing = results
     .filter((result) => result.timingMissing)
@@ -492,7 +548,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!shard.files.length) throw new Error('Empty Vitest shard')
     const result = execute(shard.files, path.resolve(directory))
     if (command === 'ci-shard') process.exitCode = result.status
-  } else if (command === 'summary') summarize(path.resolve(args[0]))
+  } else if (command === 'ci-probe')
+    process.exitCode = probe(path.resolve(args[0]), vitest, execute, affectedFiles)
+  else if (command === 'summary') summarize(path.resolve(args[0]))
   else if (command === 'verify') verify(path.resolve(args[0]))
   else throw new Error('Expected baseline, plan, shard, ci-shard, verify or summary')
 }

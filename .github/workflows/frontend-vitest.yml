@@ -99,7 +99,10 @@ jobs:
           install: false
       - uses: ./.github/actions/setup-bun-runtime
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: |
+          start=$(date +%s%3N)
+          pnpm install --frozen-lockfile
+          echo "VITEST_INSTALL_MS=$(($(date +%s%3N) - start))" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v8
         if: needs.history.outputs.available == 'true'
         with:
@@ -108,6 +111,7 @@ jobs:
       - name: Enumerate and run assigned full-suite files
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || format('{0}^', github.sha) }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
           INDEX: ${{ matrix.index }}
         run: |
           history=scripts/ci/frontend-vitest-history.json
@@ -127,6 +131,9 @@ jobs:
           directory=".playwright/vitest-ci/shard-4-$INDEX"
           bun scripts/ci/frontend-vitest-report.mjs plan "$base" "$directory" "$history"
           bun scripts/ci/frontend-vitest-report.mjs ci-shard "$directory/plan.json" 4 "$INDEX" "$directory"
+      - name: Execute independent TestGraph selection
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && matrix.index == 1 }}
+        run: bun scripts/ci/frontend-vitest-report.mjs ci-probe .playwright/vitest-ci/shard-4-1
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -148,6 +155,7 @@ jobs:
             .github/actions/setup-bun-runtime
             scenarios
             scripts/ci
+            scripts/testgraph
           persist-credentials: false
       - uses: ./.github/actions/setup-bun-runtime
         if: needs.history.outputs.docs-only != 'true'
@@ -158,6 +166,8 @@ jobs:
           path: .playwright/shards
       - name: Verify full coverage and report affected selection
         if: needs.history.outputs.docs-only != 'true'
+        env:
+          REQUIRE_PROBE: ${{ github.event_name == 'pull_request' }}
         run: |
           mkdir -p .playwright/vitest-ci
           for folder in .playwright/shards/frontend-vitest-shard-*; do
@@ -173,6 +183,13 @@ jobs:
             console.log("## Frontend Vitest")
             console.log(`Full files: ${r.executedFiles}/${r.totalFiles}; tests: ${r.testCounts.passed}/${r.testCounts.total} passed; failed files: ${r.fullFailed.length}; errors: ${r.errors.length}`)
             console.log(`Affected report: ${r.affectedCount}/${r.totalFiles} (${r.affectedReason}); missed failures: ${r.missedFailures.length}`)
+            if (r.testgraph) {
+              const t = r.testgraph
+              console.log("## TestGraph")
+              console.log(`Scope: ${t.selection?.scope ?? t.reason}; files: ${t.selectedFiles}/${t.fullFiles}; tests: ${t.selectedTests?.total ?? "unknown"}/${t.fullTests.total}`)
+              console.log(`Execution: ${t.selectedExecutionMs ?? "unknown"} ms; full longest shard: ${t.fullExecutionMs} ms; probe preparation: ${t.preparationMs} ms`)
+              console.log(`Missed failures: ${t.missedFailures?.length ?? "unknown"}`)
+            }
             for (const file of r.missedFailures) console.log(`- Missed failure: ${file}`)
             for (const error of r.errors) console.log(`- ${error}`)
           ' >> "$GITHUB_STEP_SUMMARY"
