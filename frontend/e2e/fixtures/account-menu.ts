@@ -13,8 +13,7 @@ export const openAccountMenu = async (page: Page): Promise<void> => {
 /** Prove the signed-in shell accepts input before editing SSR controls. */
 export async function visitSignedIn(page: Page, url: string) {
   await page.goto(url)
-  // The SSR shell exposes the avatar before Vite has hydrated the account tooltip.
-  await page.waitForLoadState('networkidle')
+  // 菜单成功打开才证明 hydration 完成；后台请求不应阻挡真实交互。
   await openAccountMenu(page)
   await page.getByRole('button', { name: 'Open account menu' }).click()
   await expect(page.getByRole('button', { name: 'Log out' })).toBeHidden()
