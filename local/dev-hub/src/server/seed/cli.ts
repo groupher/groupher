@@ -14,7 +14,7 @@ export const SEED_HELP = `Local development seed commands (run from the intended
   pnpm seed comment create --run <run> --as <alias> --community <slug> --thread <thread> --article <inner-id> --key <key> --markdown <text>
   pnpm seed comment reply --run <run> --as <alias> --community <slug> --thread <thread> --article <inner-id> --parent <inner-id> --key <key> --markdown <text>
   pnpm seed case monitor-v3 --run <run> --as <alias> --community <slug>
-  pnpm seed case theme-edit-permission --run <run> --community <slug>
+  pnpm seed case theme-edit-permission --run <run> --community <slug> [--roles owner,editor,limited]
   pnpm seed case admin-invitation-pending --run <run> --community <slug>
   pnpm seed case admin-invitation-accepted --run <run> --community <slug>
   pnpm seed home prepare

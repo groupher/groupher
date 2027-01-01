@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto'
 
 import { test as base, type BrowserContext, type Page } from '@playwright/test'
 
+import {
+  assertPreparedRole,
+  type ThemeSeedRole,
+} from '../../../local/dev-hub/src/server/seed/cases/roles'
 import { ciSeedDatabase } from '../../../local/dev-hub/src/server/seed/ci'
 import {
   GROUPHER_AUTH_SIGNED_IN_COOKIE,
@@ -22,7 +26,8 @@ type Users = {
   grantGlobal: (role: Role, permission: string) => Promise<void>
 }
 
-export const test = base.extend<{ users: Users }, { sites: Sites }>({
+export const test = base.extend<{ users: Users; seedRoles: ThemeSeedRole[] }, { sites: Sites }>({
+  seedRoles: [[], { option: true }],
   sites: [
     async ({}, use) => {
       const origins = {} as Sites
@@ -39,16 +44,25 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
     { scope: 'worker', timeout: 240_000 },
   ],
 
-  users: async ({ browser, sites }, use, testInfo) => {
+  users: async ({ browser, sites, seedRoles }, use, testInfo) => {
     const run = `e2e-${randomUUID().slice(0, 12)}`
     testInfo.annotations.push({ type: 'seed run', description: run })
     const contexts: BrowserContext[] = []
     let member: MemberIdentity | undefined
     try {
       await observe('fixture.seed', () =>
-        seed(run, 'case', 'theme-edit-permission', '--community', run),
+        seed(
+          run,
+          'case',
+          'theme-edit-permission',
+          '--community',
+          run,
+          '--roles',
+          ['owner', ...seedRoles].join(','),
+        ),
       )
       const signIn = async (page: Page, role: Role, sharedAuth = false) => {
+        assertPreparedRole(role, seedRoles)
         const context = page.context()
         if (!contexts.includes(context)) throw new Error('Cannot sign in outside the Seed run')
         if (sharedAuth) ciSeedDatabase()
@@ -80,6 +94,7 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
         },
         signIn,
         grantGlobal: async (role, permission) => {
+          assertPreparedRole(role, seedRoles)
           await seed(
             run,
             'user',
@@ -93,6 +108,7 @@ export const test = base.extend<{ users: Users }, { sites: Sites }>({
           )
         },
         open: async (role, sharedAuth) => {
+          assertPreparedRole(role, seedRoles)
           if (role === 'member') {
             const created = await observe('fixture.member', () =>
               seed<MemberIdentity[]>(run, 'user', 'create', '--alias', role),

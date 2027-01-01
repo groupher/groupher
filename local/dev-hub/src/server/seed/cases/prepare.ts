@@ -1,5 +1,6 @@
 import { runBusinessOperation } from '../graphql.ts'
 import { SeedCaseError } from '../../local-test-error.ts'
+import { themeSeedRoles } from './roles.ts'
 
 async function atPhase<T>(phase: SeedCaseError['phase'], operation: () => Promise<T>) {
   try {
@@ -16,7 +17,9 @@ export async function prepareCase(
   slug: string,
   phoenix: URL,
   local: (input: Record<string, unknown>) => Promise<any>,
+  roles?: string,
 ) {
+  const selectedRoles = themeSeedRoles(roles)
   const user = async (alias: string) => {
     const profile = await atPhase('create-user', () => local({ command: 'user.create', alias }))
     const session = await atPhase('login-user', () => local({ command: 'user.login', alias }))
@@ -71,16 +74,18 @@ export async function prepareCase(
     return { profile: subject.profile, result }
   }
   if (type === 'case.theme-edit-permission') {
-    const editor = await invite('editor', 'case-editor', { 'dashboard.theme.update': true }, true)
-    const limited = await invite('limited', 'case-limited', {}, true)
-    return {
-      owner: owner.profile,
-      community,
-      editor: editor.profile,
-      limited: limited.profile,
-      editor_invite: editor.result,
-      limited_invite: limited.result,
+    const prepared: Record<string, unknown> = { owner: owner.profile, community }
+    for (const role of selectedRoles) {
+      const subject = await invite(
+        role,
+        `case-${role}`,
+        role === 'editor' ? { 'dashboard.theme.update': true } : {},
+        true,
+      )
+      prepared[role] = subject.profile
+      prepared[`${role}_invite`] = subject.result
     }
+    return prepared
   }
   const invitee = await invite(
     'invitee',

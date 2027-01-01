@@ -3,6 +3,8 @@ import { visitSignedIn } from '../../fixtures/account-menu'
 import { updateDashboard } from '../../fixtures/dashboard'
 import { expect, test } from '../../fixtures/users'
 
+test.use({ seedRoles: ['editor'] })
+
 test(
   'owner updates the description through Workspace API and another admin reads it in the form',
   { annotation: { type: 'e2e-key', description: 'workspace.info.update' } },

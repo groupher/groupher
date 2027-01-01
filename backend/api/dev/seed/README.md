@@ -89,6 +89,10 @@ pnpm seed case theme-edit-permission --run "$theme_run" --community "$theme_run"
 pnpm seed user list --run "$theme_run" --json
 ```
 
+`--roles owner` 仅准备 owner 和社区；`--roles owner,editor` 或 `--roles owner,limited` 只增加指定的管理员及已接受邀请。省略 `--roles` 仍准备完整的三个角色；参数必须以 owner 开头，不能重复或包含其他角色。每次重试保持同一角色集合。
+
+浏览器 `users` fixture 默认仅准备 owner 和社区，member 按需创建。需要权限角色的场景在对应 `test.describe` 中用 `test.use({ seedRoles: ['editor'] })`（或 limited）声明。未声明的角色在打开上下文或登录前立即失败；每个用例仍使用独立 run、社区和浏览器上下文，每次登录仍走真实 Seed 登录入口。角色精简不共享用户、令牌或清理范围。
+
 场景验收结束后，核对预览，再清理这个独立的 run。
 
 ```sh
