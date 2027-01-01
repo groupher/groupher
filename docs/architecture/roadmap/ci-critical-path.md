@@ -1,6 +1,24 @@
 # CI 耗时与全栈场景优化计划
 
-> 状态：历史调查与本轮实施分别记录。正文历史数据来自 2026-12-30 只读调查，配置取自 [PR #788 的 4e43e67bc](https://github.com/groupher/groupher/tree/4e43e67bc)。该次调查未改工作流、测试范围或正式门禁；2026-12-31 的本地工作流与报告实现见文末，尚未取得远端冷热缓存验收。与 [TestGraph](testgraph.md) 的本地连续开发实验分别核算。
+## 当前实施与验收
+
+普通 PR 从首次触发到全部适用检查完成，目标 **180 秒**，上限 **300 秒**。计入排队、依赖等待、失败重跑及间隔。分别记录 push 到触发、必需检查、全部 Actions 和外部评审。按实际 `completed_at` 计算，缺失时把 `updated_at` 标为近似值。并行步骤取实际墙钟，累计用例时间和 runner-minutes 单列。同一提交、范围、Runner 和冷热缓存分组对照，单次运行只说明该次结果。
+
+- [全栈场景](../../infra/tooling/acceptance/scenarios.md#比较策略和产物)在普通 PR 以三片、每片两个 worker 执行完整清单。独立汇总核对原生场景、分片归属、业务步骤和失败传播。手动单片保留对照入口。
+- [性能检查](../../../.github/workflows/scenario-performance.yml)在同一 Runner 上分别准备基线与候选，独立空库迁移并串行测量 SQL。两侧按各自输入复用依赖和应用 BEAM，缓存失配时冷编译。PostgreSQL 仅复用已校验镜像，每次重新建库。具体身份检查与回退见[场景指南](../../infra/tooling/acceptance/scenarios.md#比较策略和产物)。
+- [后端检查](../../../.github/workflows/backend-tests.yml)的缓存预热独立运行。验证、Seed 与 Workspace 检查和八片测试各自安装依赖、编译并准备数据库。保留 `mix compile --warnings-as-errors`、[独立空库迁移](../../../backend/api/scripts/fresh_db_migrations.sh)和 Search 切换验证。各片在 `backend/api` 目录设置 `MIX_ENV=test` 和 `MIX_TEST_PARTITION`，使用原生 Mix 分片及双格式器。
+
+```bash
+elixir -r ../../scripts/testgraph/formatter.exs -S mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1 --formatter ExUnit.CLIFormatter --formatter TestGraph.Formatter
+```
+
+[后端实测](https://github.com/groupher/groupher/actions/runs/53134756286)的 11 个作业全部成功。最后一项在触发后 279 秒完成，run 终态约 280 秒。八片的[文件耗时报告](../../../scripts/ci/backend-timing.mjs)核对合并提交的 805 个文件，4,940 项通过、165 项跳过、137 项排除。第 8 片日志确认镜像校验和加载耗时 4.4 秒。该次样本只覆盖后端，不能据此判断整个 PR 达标。
+
+缓存异常时走冷构建。浏览器分片出现串扰、漏跑或证据缺失时判定检查失败，回退到完整单片浏览器配置后重新验证。保留原生八片、空库迁移、两侧实测和全部必需摘要。离线加权回放和影子选测只用于分析。
+
+## 历史调查与阶段记录
+
+以下记录保留当时配置和目标。2026-12-30 只读调查基于 [PR #788 的 4e43e67bc](https://github.com/groupher/groupher/tree/4e43e67bc)，2026-12-31 的本地实施见文末。与 [TestGraph](testgraph.md) 的本地连续开发实验分别核算。
 
 ## 判断
 
@@ -118,9 +136,9 @@ Inbox/Ticket 的流等待新增脱敏观测：保留每次调用的阶段、总�
 
 ## 2026-12-31 专项实施与报告入口
 
-本轮目标是普通 PR 首次触发到所有必需检查完成的 P95 不超过 3 分钟。当前先建立报告和对照，不能把配置修改、单个成功样本或末次尝试时长当成已达标。全栈与 SQL 原有断言、场景集合和失败传播继续保留；普通 PR、全栈尝试和 runner-minutes 分别核算。
+当时以普通 PR 首次触发到所有必需检查完成的 P95 不超过 3 分钟为目标。当前先建立报告和对照，不能把配置修改、单个成功样本或末次尝试时长当成已达标。全栈与 SQL 原有断言、场景集合和失败传播继续保留；普通 PR、全栈尝试和 runner-minutes 分别核算。
 
-### 当前必需检查与文档变更口径
+### 当时的必需检查与文档变更口径
 
 本轮核验的 `dev` 分支保护包含八项：`Validate source documentation`、`Build community`、`Frontend Vitest result`、`Browser or load summary`、`Performance summary`、`CodeRabbit`、`HeyDeer Review`、`cubic · AI code reviewer`。它们是当前签收边界；后端矩阵等额外检查的耗时另列，不能将所有检查之和视为签收时间。
 
