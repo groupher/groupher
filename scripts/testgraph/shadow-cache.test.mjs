@@ -1,23 +1,21 @@
+import { tempDir } from '../verification/test-fixtures.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { readShadowCache as read, writeShadowCache as write } from './shadow-cache.mjs'
 const report = { analysisUs: 10, results: { Full: { target: 'Full', consumers: {} } } }
 function setup(t) {
-  const root = mkdtempSync(join(tmpdir(), 'shadow-cache-unit-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const root = tempDir(t, 'shadow-cache-unit-')
   const binding = {
     api: join(root, 'backend/api'),
     version: 'version',

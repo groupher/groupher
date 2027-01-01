@@ -1,6 +1,6 @@
+import { tempDir } from './test-fixtures.mjs'
 import { afterEach, expect, test } from 'bun:test'
 import fs from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { digest as workspaceHash } from '../scenarios/select.mjs'
 import { expandSelection, freezePlan } from './plan.mjs'
@@ -8,10 +8,8 @@ import { readVerifications } from './reader.mjs'
 import { publishAttempt } from './snapshot.mjs'
 import { openStore } from './store.mjs'
 
-const roots = []
 function setup() {
-  const root = fs.mkdtempSync(join(fs.realpathSync(tmpdir()), 'reader-'))
-  roots.push(root)
+  const root = tempDir({ after: afterEach }, 'reader-')
   const dir = join(root, '.playwright', 'verification')
   const current = {
     workspaceId: workspaceHash(root).slice(0, 16),
@@ -20,10 +18,6 @@ function setup() {
   }
   return { root, dir, current }
 }
-
-afterEach(() => {
-  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
-})
 
 function fixture(source = 'local') {
   const { root, dir, current } = setup()

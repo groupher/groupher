@@ -1,6 +1,6 @@
+import { tempDir } from './test-fixtures.mjs'
 import assert from 'node:assert/strict'
-import { mkdtempSync, realpathSync, readdirSync, rmSync, unlinkSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readdirSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { appendEvent } from './events.mjs'
@@ -11,8 +11,7 @@ import { publishAttempt, readAttempt } from './snapshot.mjs'
 import { openStore } from './store.mjs'
 
 function setup(t, overrides = {}) {
-  const root = mkdtempSync(join(realpathSync(tmpdir()), 'verify-snapshot-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const root = tempDir(t, 'verify-snapshot-')
   const store = openStore(root)
   const { input, reports } = commentFixture()
   const plan = freezePlan({ ...input, ...overrides })

@@ -1,39 +1,19 @@
+import { tempDir, planInput, sqlProducer } from './test-fixtures.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { renameSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { assertPlan, binding, digest, expandSelection, freezePlan } from './plan.mjs'
 import { fixedAdmission, inspectWorkspace, provenance } from './workspace.mjs'
 
 const input = {
-  version: 1,
+  ...planInput(),
   workspaceId: 'test',
-  baseCommit: 'a'.repeat(40),
-  candidateCommit: 'b'.repeat(40),
   workspaceDigest: digest([]),
-  source: 'local',
-  mode: 'workspace',
   scope: 'targeted',
   policy: { version: 1 },
-  tools: {},
-  environment: {},
-  sampling: {},
-  producers: [
-    {
-      producerId: 'sql',
-      runner: 'sql',
-      native: { workflow: 'local', run: 'local', job: 'sql', attempt: 1 },
-      shard: 1,
-      side: 'candidate',
-      required: true,
-      cleanupRequired: false,
-      maxRetries: 0,
-      items: [],
-    },
-  ],
-  resources: [],
+  producers: [sqlProducer()],
 }
 
 test('计划按内容冻结，环境、策略和清理要求不能换用旧摘要', () => {
@@ -71,8 +51,7 @@ test('原生全量展开不被选择集收窄，保留同名实例和未命中�
 })
 
 test('工作区版本覆盖重命名、暂存、删除和未跟踪内容，固定服务只允许干净同版本', (t) => {
-  const cwd = mkdtempSync(join(tmpdir(), 'verification-input-'))
-  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const cwd = tempDir(t, 'verification-input-')
   const git = (...args) =>
     execFileSync('git', args, {
       cwd,
