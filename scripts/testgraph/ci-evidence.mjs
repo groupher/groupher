@@ -24,6 +24,7 @@ const { values } = parseArgs({
       'runtime-exit',
       'shadow',
       'comparisons',
+      'browser-discovery',
     ].map((name) => [name, { type: 'string' }]),
   ),
 })
@@ -102,7 +103,16 @@ fail(
   ),
   'invalid-comparisons',
 )
-const browser = comparisons.map((comparison) => {
+fail(values['browser-discovery'], 'missing-browser-discovery')
+const browserDiscovery = read(values['browser-discovery'])
+const commitRef = (ref) => {
+  fail(!ref.startsWith('-'), 'invalid-comparison-ref')
+  const sha = git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`).trim()
+  fail(/^[a-f0-9]{40}$/.test(sha), 'invalid-comparison-commit')
+  return sha
+}
+const browser = comparisons.map((input) => {
+  const comparison = { ...input, base: commitRef(input.base), head: commitRef(input.head) }
   const files = git('diff', '--no-renames', '--name-only', '-z', comparison.base, comparison.head)
     .split('\0')
     .filter(Boolean)
@@ -112,9 +122,10 @@ const browser = comparisons.map((comparison) => {
     entries,
     files,
     sources,
+    discovery: browserDiscovery,
     comparison: {
       ...comparison,
-      warning: '历史差异在400b全量观测上重放，不是历史原生执行或实际选测提速',
+      warning: '历史差异在指定候选全量观测上重放，不是历史原生执行或实际选测提速',
     },
   })
 })
@@ -237,7 +248,7 @@ const result = {
     ),
   ),
   rawInputDigests: Object.fromEntries(
-    ['plan', 'report', 'comparisons']
+    ['plan', 'report', 'comparisons', 'browser-discovery']
       .filter((name) => values[name])
       .map((name) => [name, createHash('sha256').update(readFileSync(values[name])).digest('hex')]),
   ),

@@ -70,14 +70,15 @@
 node scripts/testgraph/ci-evidence.mjs \
   --base "$BASE_SHA" --head "$CANDIDATE_SHA" \
   --plan "$PLAN_JSON" --report "$BROWSER_REPORT_JSON" \
+  --browser-discovery "$NATIVE_DISCOVERY_JSON" \
   --out /tmp/testgraph-ci-evidence.json
 ```
 
-入口逐一校验计划 ID、registry 与 selector 摘要、report 的 sample 摘要、候选版本、来源路径和无重试成功状态。完整键集合还必须与指定提交的 registry 独立核对，不能把 `plan.selected` 自身当作全量证明。`rawInputDigests` 保留原始输入文件 SHA256。依赖映射读取指定提交的 Git blob，不读取正在协作修改的前端文件，包括：
+入口逐一校验计划 ID、registry 与 selector 摘要、report 的 sample 摘要、候选版本、来源路径和无重试成功状态。完整键集合来自独立原生 discovery，并与指定提交的 registry、实际 report 双向核对；diff-scoped `plan.selected` 只绑定计划身份，不能作为 `--full-e2e` 的全量集合。`--browser-discovery` 必填，格式为 `{commit, tests: [{key, source}], artifact}`，artifact 是 tests 的标准 digest，source 是原生发现位置；必须保留原始发现来源，不得从 plan 或执行 report 反向生成。缺少清单、摘要、重复身份或双向差集均拒收。`rawInputDigests` 保留原始输入文件 SHA256。依赖映射读取指定提交的 Git blob，不读取正在协作修改的前端文件，包括：
 
 - 业务 registry 归属和显式 triggers。
 - 场景源文件到字面量 import 的静态闭包，未解析 import 单列。
-- 既有场景 selector 选出的范围，与原生 41 条等实际完整集合核对。
+- 既有场景 selector 选出的范围，与原生实际完整集合核对。
 
 浏览器完整通过记录是动态执行凭证，不能证明运行时依赖完整。静态 import 只提供正向依赖提示，缺少映射、非字面量依赖、未知改动和无法证明的因果独立性仍保留全量。`dependencyHintsOnly` 和 `omittedObservedCumulativeMs` 只是基于已观察用例时长的影子估计；累计用例时间不能当作双 worker 墙钟收益，`measuredSavingsMs` 为 0，`wallClockSavingsMs` 为 `null`。
 

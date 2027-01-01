@@ -8,7 +8,7 @@ const check = (ok, reason) => {
 }
 
 /** 将完整原生浏览器执行凭证与显式登记、静态 import 提示分别核对；始终保留全量义务。 */
-export function browserEvidence({ plan, report, entries, files, sources, comparison }) {
+export function browserEvidence({ plan, report, entries, files, sources, comparison, discovery }) {
   check(
     plan.candidate === report.commit &&
       plan.revision === report.revision &&
@@ -16,12 +16,18 @@ export function browserEvidence({ plan, report, entries, files, sources, compari
     'report-binding-drift',
   )
   check(report.mode === 'full' && report.status === 0, 'not-successful-native-full')
-  const units = { e2e: new Map(Object.entries(plan.selected.e2e)) }
+  check(
+    discovery?.commit === report.commit &&
+      Array.isArray(discovery.tests) &&
+      discovery.artifact === digest(discovery.tests),
+    'missing-or-invalid-native-discovery',
+  )
+  const units = { e2e: new Map(discovery.tests.map((row) => [row.key, { source: row.source }])) }
+  check(units.e2e.size === discovery.tests.length, 'duplicate-native-discovery')
   const keys = [...units.e2e.keys()].sort()
   const registryKeys = unique(entries.flatMap((entry) => entry.checks.e2e?.tests ?? []))
   check(digest(keys) === digest(registryKeys), 'registry-full-inventory-mismatch')
-  if (report.artifact != null)
-    check(report.artifact === digest(report.samples), 'native-artifact-drift')
+  check(report.artifact === digest(report.samples), 'native-artifact-drift')
   check(keys.length > 0 && report.samples.length === keys.length, 'incomplete-native-coverage')
   check(
     digest(report.samples.map((row) => row.key).sort()) === digest(keys),
