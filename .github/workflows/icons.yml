@@ -65,9 +65,12 @@ jobs:
         with:
           path: ${{ runner.temp }}/groupher-playwright-apt/*.deb
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-${{ hashFiles('pnpm-lock.yaml', 'scripts/ci/prepare-playwright.sh', 'scripts/ci/verify-apt-archives.py') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-
       - name: Install Chromium and system dependencies
         id: prepare
         env:
+          PLAYWRIGHT_APT_PUBLISH: ${{ steps.browser-apt.outputs.cache-hit != 'true' }}
           PLAYWRIGHT_APT_CACHE: ${{ steps.browser-image.outputs.image != '' && format('{0}/groupher-playwright-apt', runner.temp) || '' }}
         run: bash scripts/ci/prepare-playwright.sh
       - name: Save verified browser system package downloads
@@ -123,9 +126,12 @@ jobs:
         with:
           path: ${{ runner.temp }}/groupher-playwright-apt/*.deb
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-${{ hashFiles('pnpm-lock.yaml', 'scripts/ci/prepare-playwright.sh', 'scripts/ci/verify-apt-archives.py') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-
       - name: Install Chromium and system dependencies
         id: prepare
         env:
+          PLAYWRIGHT_APT_PUBLISH: ${{ steps.browser-apt.outputs.cache-hit != 'true' }}
           PLAYWRIGHT_APT_CACHE: ${{ steps.browser-image.outputs.image != '' && format('{0}/groupher-playwright-apt', runner.temp) || '' }}
         run: bash scripts/ci/prepare-playwright.sh
       - name: Save verified browser system package downloads

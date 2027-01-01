@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """只复用能与 Runner 本机官方 APT 索引中的 SHA256 对应的归档。"""
+from collections import Counter
 import hashlib
 import pathlib
 import re
@@ -12,7 +13,7 @@ def records(text):
         yield dict(line.split(": ", 1) for line in block.splitlines() if ": " in line and not line.startswith(" "))
 
 
-def verified(path):
+def invalid_reason(path):
     metadata = subprocess.run(
         ["dpkg-deb", "--field", str(path), "Package", "Version", "Architecture"],
         check=True, capture_output=True, text=True,
@@ -20,39 +21,56 @@ def verified(path):
     fields = next(records(metadata.stdout))
     package = fields.get("Package", "")
     if not re.fullmatch(r"[a-z0-9][a-z0-9+.-]+", package):
-        return False
+        return "package"
     version, architecture = fields.get("Version", ""), fields.get("Architecture", "")
-    # epoch 等特殊转义保守走冷装，不容许把另一合法包改名伪装为待安装包。
-    if ":" in version or path.name != f"{package}_{version}_{architecture}.deb":
-        return False
-    index = subprocess.run(["apt-cache", "show", package], check=True, capture_output=True, text=True)
+    if not re.fullmatch(r"(?:[0-9]+:)?[0-9][A-Za-z0-9.+~-]*", version):
+        return "version"
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", architecture):
+        return "architecture"
+    # APT QuoteString 用小写 %3a 转义文件名中的冒号，索引仍须匹配原始版本。
+    filename = f"{package}_{version.replace(':', '%3a')}_{architecture}.deb"
+    if path.name != filename:
+        return "filename"
+    try:
+        index = subprocess.run(["apt-cache", "show", package], check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError:
+        return "missing-index"
+    matching = [
+        record for record in records(index.stdout)
+        if record.get("Package") == package
+        and record.get("Version") == version
+        and record.get("Architecture") == architecture
+    ]
+    if not matching:
+        return "missing-entry"
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    return any(
-        record.get("Package") == package
-        and record.get("Version") == fields.get("Version")
-        and record.get("Architecture") == fields.get("Architecture")
-        and record.get("SHA256") == digest
-        for record in records(index.stdout)
-    )
+    if not any(record.get("SHA256") == digest for record in matching):
+        return "hash"
+    return None
 
 
 def main():
     root = pathlib.Path(sys.argv[1])
-    kept = removed = 0
+    kept = 0
+    discarded = Counter()
     for path in root.glob("*.deb"):
         if path.is_symlink() or not path.is_file():
             raise ValueError("归档必须是普通文件")
         try:
-            valid = verified(path)
+            reason = invalid_reason(path)
         except (OSError, ValueError, StopIteration, subprocess.SubprocessError):
-            valid = False
-        if valid:
+            reason = "metadata"
+        if reason is None:
             kept += 1
         else:
             # 本索引缺失或版本已过期时也冷装，不能仅凭归档名称或大小复用。
             path.unlink()
-            removed += 1
-    print(f"Full-stack APT restore verification: kept={kept} discarded={removed}")
+            discarded[reason] += 1
+    print(f"Full-stack APT restore verification: kept={kept} discarded={sum(discarded.values())}")
+    if discarded:
+        print("Full-stack APT discard reasons:", " ".join(
+            f"{reason}={count}" for reason, count in sorted(discarded.items())
+        ))
 
 
 if __name__ == "__main__":

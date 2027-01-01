@@ -35,10 +35,17 @@ fi
 pnpm exec playwright install --with-deps chromium
 
 if [ -n "$config" ]; then
+  # 只有准备发布的分片才按安装后的索引检查新归档，命中路径避免二次扫描。
+  if [ "${PLAYWRIGHT_APT_PUBLISH:-false}" = true ]; then
+    if ! python3 "$script_dir/verify-apt-archives.py" "$PLAYWRIGHT_APT_CACHE"; then
+      printf 'Full-stack APT cache publication disabled after verification failure.\n'
+      exit 0
+    fi
+  fi
   bytes=$(find "$PLAYWRIGHT_APT_CACHE" -maxdepth 1 -name '*.deb' -type f -exec wc -c {} + | awk 'END { print $1 + 0 }')
   count=$(find "$PLAYWRIGHT_APT_CACHE" -maxdepth 1 -name '*.deb' -type f | wc -l | tr -d ' ')
   printf 'Full-stack APT cache: packages=%s bytes=%s\n' "$count" "$bytes"
-  if [ "$count" -gt 0 ] && [ -n "${GITHUB_OUTPUT:-}" ]; then
+  if [ "$count" -gt 0 ] && [ -n "${GITHUB_OUTPUT:-}" ] && [ "${PLAYWRIGHT_APT_PUBLISH:-false}" = true ]; then
     printf 'apt-cache-ready=true\n' >> "$GITHUB_OUTPUT"
   fi
 fi
