@@ -1,12 +1,20 @@
 import { renderHook } from '@testing-library/react'
 
+import useDidMount from '~/hooks/useDidMount'
 import useMount from '~/hooks/useMount'
 
-it('runs mount effect once and calls cleanup on unmount', () => {
+it('marks the first mount, runs the effect once and cleans up on unmount', () => {
   const cleanup = vi.fn()
   const effect = vi.fn(() => cleanup)
 
-  const { unmount } = renderHook(() => useMount(effect))
+  const values: boolean[] = []
+  const { unmount } = renderHook(() => {
+    values.push(useDidMount())
+    useMount(effect)
+  })
+
+  expect.soft(values[0]).toBe(false)
+  expect.soft(values.at(-1)).toBe(true)
 
   expect(effect).toHaveBeenCalledTimes(1)
   unmount()
