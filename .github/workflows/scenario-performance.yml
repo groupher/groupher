@@ -125,7 +125,18 @@ jobs:
         with:
           otp-version: '29.1.3'
           elixir-version: '1.20.5'
-      - uses: actions/cache@v6
+      - name: Restore candidate Mix dependencies
+        id: sql-deps
+        uses: actions/cache@v6
+        with:
+          path: |
+            backend/api/deps
+            backend/api/_build/test/lib/*
+            !backend/api/_build/test/lib/groupher_server
+          key: performance-candidate-deps-v1-${{ runner.os }}-otp29.1.3-elixir1.20.5-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.exs', 'backend/api/mix.lock') }}
+      - name: Seed dependency cache from the previous layout
+        if: steps.sql-deps.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
         with:
           path: |
             backend/api/deps
@@ -140,11 +151,39 @@ jobs:
             .scenario-baseline/backend/api/_build/test/lib/*
             !.scenario-baseline/backend/api/_build/test/lib/groupher_server
           key: performance-baseline-deps-v1-${{ runner.os }}-otp29.1.3-elixir1.20.5-${{ hashFiles('.scenario-baseline/backend/api/.tool-versions', '.scenario-baseline/backend/api/mix.exs', '.scenario-baseline/backend/api/mix.lock') }}
-      - name: Start isolated PostgreSQL
+      - name: Identify exact SQL application inputs
+        id: sql-app
+        env:
+          MIX_ENV: test
+          BASELINE_SUPPORTED: ${{ hashFiles('.scenario-baseline/scripts/scenarios/run.mjs') != '' && hashFiles('.scenario-baseline/backend/api/test/performance/support/sql_case.exs') != '' }}
         run: |
-          bun scripts/scenarios/sql-ci.mjs phase .playwright/scenarios/sql-ci/timings.ndjson postgres-image . docker build -t groupher-scenario-postgres -f ops/postgres/Dockerfile ops/postgres
-          bun scripts/scenarios/sql-ci.mjs phase .playwright/scenarios/sql-ci/timings.ndjson postgres-start . docker run -d --name scenario-postgres -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=postgres groupher-scenario-postgres
-          bun scripts/scenarios/sql-ci.mjs phase .playwright/scenarios/sql-ci/timings.ndjson postgres-ready . timeout 60 bash -c 'until docker exec scenario-postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+          key=$(TEST_DB_NAME=groupher_scenario_sql_candidate node scripts/ci/elixir-app-cache.mjs key)
+          echo "candidate=$key" >> "$GITHUB_OUTPUT"
+          if [ "$BASELINE_SUPPORTED" = true ]; then
+            if key=$(cd .scenario-baseline && TEST_DB_NAME=groupher_scenario_sql_baseline node ../scripts/ci/elixir-app-cache.mjs key); then
+              echo "baseline=$key" >> "$GITHUB_OUTPUT"
+            else
+              echo '::warning::Baseline cache identity unavailable, compiling independently.'
+            fi
+          fi
+      - name: Cache compiled baseline SQL application
+        uses: actions/cache@v6
+        if: steps.sql-app.outputs.baseline != ''
+        with:
+          path: .scenario-baseline/backend/api/_build/test/lib/groupher_server
+          key: ${{ runner.os }}-${{ runner.arch }}-sql-baseline-app-v1-${{ steps.sql-app.outputs.baseline }}
+      - name: Cache compiled candidate SQL application
+        uses: actions/cache@v6
+        if: steps.sql-app.outputs.candidate != ''
+        with:
+          path: backend/api/_build/test/lib/groupher_server
+          key: ${{ runner.os }}-${{ runner.arch }}-sql-candidate-app-v1-${{ steps.sql-app.outputs.candidate }}
+      - name: Prepare both applications and isolated PostgreSQL
+        id: prepare-sql
+        env:
+          BASELINE_SUPPORTED: ${{ hashFiles('.scenario-baseline/scripts/scenarios/run.mjs') != '' && hashFiles('.scenario-baseline/backend/api/test/performance/support/sql_case.exs') != '' }}
+          BASELINE_CACHE: ${{ steps.sql-app.outputs.baseline != '' }}
+        run: bash scripts/ci/prepare-sql.sh
       - name: Identify SQL shadow cache
         id: sql-shadow-key
         continue-on-error: true
@@ -161,18 +200,9 @@ jobs:
         with:
           path: .playwright/scenarios/sql-ci/cache.json
           key: sql-shadow-v2-${{ runner.os }}-${{ steps.sql-shadow-key.outputs.key }}
-      - name: Prepare baseline dependencies
-        id: baseline-deps
-        if: hashFiles('.scenario-baseline/scripts/scenarios/run.mjs') != '' && hashFiles('.scenario-baseline/backend/api/test/performance/support/sql_case.exs') != ''
-        continue-on-error: true
-        env:
-          MIX_ENV: test
-        run: |
-          bun scripts/scenarios/sql-ci.mjs phase .playwright/scenarios/sql-ci/timings.ndjson baseline-install .scenario-baseline pnpm install --frozen-lockfile
-          bun scripts/scenarios/sql-ci.mjs phase .playwright/scenarios/sql-ci/timings.ndjson baseline-deps .scenario-baseline/backend/api bash -e -o pipefail -c 'mix deps.get && git diff --exit-code -- mix.lock'
       - name: Prepare baseline database
         id: baseline-database
-        if: steps.baseline-deps.outcome == 'success'
+        if: steps.prepare-sql.outputs.baseline == 'success'
         continue-on-error: true
         env:
           TEST_DB_NAME: groupher_scenario_sql_baseline
@@ -185,18 +215,12 @@ jobs:
         env:
           TEST_DB_NAME: groupher_scenario_sql_baseline
           MIX_ENV: test
-          DEPS_OUTCOME: ${{ steps.baseline-deps.outcome }}
+          DEPS_OUTCOME: ${{ steps.prepare-sql.outputs.baseline }}
           DATABASE_OUTCOME: ${{ steps.baseline-database.outcome }}
         run: |
           test "$DEPS_OUTCOME" = success
           test "$DATABASE_OUTCOME" = success
           bun scripts/scenarios/sql-ci.mjs phase .playwright/scenarios/sql-ci/timings.ndjson baseline-measure .scenario-baseline bun ../scripts/scenarios/baseline-sql.mjs --checkout . --plan ../scenario-plan.json --output ../baseline-sql
-      - name: Prepare candidate dependencies
-        env:
-          MIX_ENV: test
-        run: |
-          bun scripts/scenarios/sql-ci.mjs phase .playwright/scenarios/sql-ci/timings.ndjson candidate-install . pnpm install --frozen-lockfile
-          bun scripts/scenarios/sql-ci.mjs phase .playwright/scenarios/sql-ci/timings.ndjson candidate-deps backend/api bash -e -o pipefail -c 'mix deps.get && git diff --exit-code -- mix.lock'
       - name: Prepare candidate database
         env:
           TEST_DB_NAME: groupher_scenario_sql_candidate

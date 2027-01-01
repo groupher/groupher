@@ -1,8 +1,8 @@
 # SQL CI 阶段计时与影子对照
 
-`scenario-performance.yml` 的 SQL job 始终执行正式 baseline 与 candidate，沿用目标分支汇总策略、完整样本及失败传播。`sql-ci.mjs` 仅记录阶段时间、分析缓存摘要与增量预测，不修改正式计划或样本。
+`scenario-performance.yml` 的 SQL job 对选中的 SQL 计划始终执行正式 candidate。基线包含场景执行器和 SQL case 支持文件时尝试执行 baseline，缺失则跳过。基线准备或测量失败会记录失败状态，交由目标分支汇总策略处理。`sql-ci.mjs` 仅记录阶段时间、分析缓存摘要与增量预测，不修改正式计划或样本。
 
-`phase <收据> <阶段> <cwd> <命令> ...` 记录开始、结束、耗时和退出码，并返回命令退出码。收据包括 PostgreSQL 镜像、启动与就绪等待，以及每侧安装、Mix 依赖、数据库准备和采样。数据库准备可能包含应用编译；采样执行器包含文档导出与 ExUnit，不等同于单个请求耗时。checkout、工具链和缓存等待由 GitHub 原生 step 时间补充；job 排队由工作流时间线补充。
+`phase <收据> <阶段> <cwd> <命令> ...` 记录开始、结束、耗时和退出码，并返回命令退出码。收据包括 PostgreSQL 镜像、启动与就绪等待，以及每侧安装、Mix 依赖、数据库准备和采样。两侧依赖安装串行，应用编译与 PostgreSQL 启动并行，各自记录 compile 阶段。精确应用缓存按 checkout、环境、工具链与输入隔离，恢复后仍执行 Mix 编译。两侧按原顺序分别从空库迁移并测量，避免集群角色竞争。并发阶段的耗时按实际时间区间计算，不能相加作为墙钟。采样执行器包含文档导出与 ExUnit，不等同于单个请求耗时。checkout、工具链和缓存等待由 GitHub 原生 step 时间补充；job 排队由工作流时间线补充。
 
 计时收据、缓存与影子结果统一放在已忽略的 `.playwright/scenarios/sql-ci/`，不能写在仓库根目录，否则正式固定提交检查会正确拒绝未跟踪产物。阶段入口自动创建收据父目录。SQL artifact 明确上传该隐藏目录中的计时与影子观测文件并开启 `include-hidden-files`，保留正式 `baseline-sql/sql/report.json`、`candidate-sql/sql/report.json` 的 artifact 相对路径。缓存路径调整采用 `sql-shadow-v2`，不读取旧根目录归档。
 
