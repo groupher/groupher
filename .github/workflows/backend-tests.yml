@@ -337,8 +337,11 @@ jobs:
         run: |
           test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
           echo 'mode=' >> "$GITHUB_OUTPUT"
+          echo 'topic_order=false' >> "$GITHUB_OUTPUT"
           subject="$(git show -s --format=%s "$PR_HEAD")"
-          if [[ "$subject" == *'[testgraph-credentials-v1]'* ]]; then
+          if [[ "$subject" == *'[topic-order-v1]'* ]]; then
+            echo 'topic_order=true' >> "$GITHUB_OUTPUT"
+          elif [[ "$subject" == *'[testgraph-credentials-v1]'* ]]; then
             echo 'mode=credentials' >> "$GITHUB_OUTPUT"
           elif [[ "$EVENTHUB_LABEL" == true ]]; then
             echo 'mode=eventhub' >> "$GITHUB_OUTPUT"
@@ -442,6 +445,25 @@ jobs:
         with:
           name: backend-timing-${{ github.run_attempt }}-${{ matrix.partition }}
           path: ${{ runner.temp }}/backend-timing.json
+          retention-days: 7
+
+      - name: Compare topic orders on independent disposable databases
+        id: topic_order
+        if: ${{ success() && steps.probe.outputs.topic_order == 'true' && matrix.partition == 7 && steps.native_tests.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          MIX_ENV: test
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node ../../scripts/ci/topic-order-probe.mjs
+
+      - name: Upload isolated topic order evidence
+        if: ${{ !cancelled() && steps.probe.outputs.topic_order == 'true' && matrix.partition == 7 && steps.topic_order.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: topic-order-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/topic-order-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
           retention-days: 7
 
       - name: Upload native comparison evidence
