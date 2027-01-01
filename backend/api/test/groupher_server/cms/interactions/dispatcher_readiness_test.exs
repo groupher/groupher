@@ -40,15 +40,21 @@ defmodule GroupherServer.Test.CMS.Interactions.DispatcherReadinessTest do
   test "发现互动来源后恢复 200 ms 基础间隔，独立恢复任务保留空闲状态" do
     {_, article, _, actor} = mock_article(:post)
     assert {:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate())
-    assert {:noreply, 200} = InteractionDispatcher.handle_info(:dispatch, 4_000)
+    state = %InteractionDispatcher{empty_delay: 4_000}
+    assert {:noreply, %{empty_delay: 200}} = InteractionDispatcher.handle_info(:dispatch, state)
 
     roles = Repo.all(InteractionDispatcher.poll_query(DateTime.utc_now(:second)))
     assert {"dispatch", "scheduled"} in roles
     refute {"dispatch", "ready"} in roles
 
-    assert {:noreply, 200} = InteractionDispatcher.handle_info(:dispatch, 4_000)
-    assert {:noreply, 4_000} = InteractionDispatcher.handle_info(:ticket_recover, 4_000)
-    assert {:noreply, 4_000} = InteractionDispatcher.handle_info(:search_reconcile, 4_000)
+    assert {:noreply, %{empty_delay: 200}} = InteractionDispatcher.handle_info(:dispatch, state)
+    assert {:noreply, ^state} = InteractionDispatcher.handle_info(:ticket_recover, state)
+    assert {:noreply, reconciled} = InteractionDispatcher.handle_info(:search_reconcile, state)
+    assert reconciled.empty_delay == 4_000
+    assert reconciled.search_reconcile_ms == 30_000
+    assert Process.read_timer(reconciled.search_reconcile_timer) in 29_000..30_000
+    assert Process.cancel_timer(reconciled.search_reconcile_timer) in 1..30_000
+    refute_received :search_reconcile
   end
 
   test "一次读取区分到期来源、逐事件待办、合并进度和独立修复" do

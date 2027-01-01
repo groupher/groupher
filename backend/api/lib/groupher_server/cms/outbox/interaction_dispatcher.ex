@@ -3,6 +3,8 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   批量交接 Interaction 源事件及持久消费者工作。源确认和全部待办在同一事务内提交。
 
       InteractionEvent -> Dispatcher -> ConsumerTodo / ConsumerProgress
+
+  搜索补扫默认每 30 秒调度。状态记录周期与最近计时器引用；生产路径不主动取消计时器。
   """
 
   use GenServer
@@ -26,6 +28,10 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   @preview_consumer "preview"
   @roles ~w(dispatch stats preview analysis ticket achievement notification search cache ticket_repair)a
 
+  defstruct empty_delay: @poll_ms,
+            search_reconcile_ms: 30_000,
+            search_reconcile_timer: nil
+
   @doc false
   def start_link(_opts), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
@@ -34,13 +40,13 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     Repo.put_dynamic_repo(GroupherServer.InteractionRepo)
     send(self(), :dispatch)
     send(self(), :ticket_recover)
-    Process.send_after(self(), :search_reconcile, 30_000)
+    state = schedule_search_reconcile(%__MODULE__{})
     Process.send_after(self(), :retention, 60_000)
-    {:ok, @poll_ms}
+    {:ok, state}
   end
 
   @impl true
-  def handle_info(:dispatch, empty_delay) do
+  def handle_info(:dispatch, %__MODULE__{empty_delay: empty_delay} = state) do
     roles = Repo.all(poll_query(DateTime.utc_now(:second)))
 
     {delay, next_empty_delay} =
@@ -56,7 +62,7 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
       schedule_role(role)
     end
 
-    {:noreply, next_empty_delay}
+    {:noreply, %{state | empty_delay: next_empty_delay}}
   end
 
   @impl true
@@ -71,10 +77,9 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
   end
 
   @impl true
-  def handle_info(:search_reconcile, state) do
+  def handle_info(:search_reconcile, %__MODULE__{} = state) do
     CMS.Interactions.Consumers.Publications.enqueue_due_reconciliations()
-    Process.send_after(self(), :search_reconcile, 30_000)
-    {:noreply, state}
+    {:noreply, schedule_search_reconcile(state)}
   end
 
   @impl true
@@ -82,6 +87,11 @@ defmodule GroupherServer.CMS.Outbox.InteractionDispatcher do
     if CMS.Outbox.InteractionRetention.enabled?(), do: schedule_consumer(:retention)
     Process.send_after(self(), :retention, 60_000)
     {:noreply, state}
+  end
+
+  defp schedule_search_reconcile(state) do
+    timer = Process.send_after(self(), :search_reconcile, state.search_reconcile_ms)
+    %{state | search_reconcile_timer: timer}
   end
 
   @doc "在同一快照中读取可唤醒和已调度角色。活跃任务结束后可能仍有积压，期间保持基础轮询。"

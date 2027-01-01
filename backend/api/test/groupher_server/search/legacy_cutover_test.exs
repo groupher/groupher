@@ -6,7 +6,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
   alias GroupherServer.{CMS, EventHub, Repo, Search}
   alias CMS.SearchArtiments.Indexer
   alias CMS.Model.BindingInstance
-  alias CMS.Outbox.Event
+  alias CMS.Outbox.{Event, InteractionDispatcher}
   alias CMS.Interactions.Model.ConsumerProgress
   alias CMS.Interactions.Consumers.Publications
   alias CMS.SearchArtiments.Model.{DeletionDelivery, DocumentKey}
@@ -184,7 +184,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     assert count > 0
 
     before = Repo.one!(progress_query)
-    assert {:noreply, nil} = CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
+    reconcile_default()
     assert Repo.one!(progress_query).requested == before.requested + 1
     assert {:ok, [claim]} = CMS.Outbox.InteractionProgress.claim_search_target(article.id)
     assert claim.status == :claimed
@@ -245,7 +245,13 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     flush_platform_messages()
 
     assert {:ok, _} = EventHub.live_registry(:search)
-    assert {:noreply, nil} = CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
+    short_cycle = %InteractionDispatcher{search_reconcile_ms: 100}
+    short_cycle_started = System.monotonic_time(:millisecond)
+
+    assert {:noreply, short_cycle} =
+             InteractionDispatcher.handle_info(:search_reconcile, short_cycle)
+
+    assert is_reference(short_cycle.search_reconcile_timer)
     assert Repo.reload!(due_progress) == due_progress
     assert Repo.reload!(due_key) == due_key
 
@@ -253,10 +259,12 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     EventHub.install_registry!()
     assert {:error, :event_hub_disabled} = EventHub.live_registry(:search)
 
-    # The production timer now has to rely on the draining writer guard.
+    # 只有本次短周期计时器仍有效，唤醒后必须依赖停流写权守卫。
     assert {:error, :legacy_frozen} = Indexer.upsert_article(:post, article.id)
-    assert_receive :search_reconcile, 35_000
-    assert {:noreply, nil} = CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
+    assert_receive :search_reconcile, 2_000
+    assert System.monotonic_time(:millisecond) - short_cycle_started >= 99
+    assert Process.read_timer(short_cycle.search_reconcile_timer) == false
+    reconcile_default()
     assert Repo.one!(progress_query) == claim
     assert Repo.reload!(due_progress) == due_progress
     assert Repo.reload!(due_key) == due_key
@@ -270,7 +278,7 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
     Application.put_env(:groupher_server, :search_writer_target, Map.put(target, :generation, 2))
     assert {:error, :event_hub_disabled} = EventHub.live_registry(:search)
 
-    assert {:noreply, nil} = CMS.Outbox.InteractionDispatcher.handle_info(:search_reconcile, nil)
+    reconcile_default()
     regenerated = Repo.reload!(due_progress)
     assert regenerated.status == :pending
     assert regenerated.requested == due_progress.requested + 1
@@ -311,6 +319,36 @@ defmodule GroupherServer.Search.LegacyCutoverTest do
       assert %{latest_document_revision: ^revision, confirmed_revision: ^revision} =
                Repo.get!(DocumentKey, key.id)
     end
+  end
+
+  test "生产初始化与后续补扫都保持真实 30 秒计时器" do
+    previous_repo = Repo.get_dynamic_repo()
+
+    try do
+      assert {:ok, %InteractionDispatcher{} = state} = InteractionDispatcher.init(nil)
+      assert state.empty_delay == 200
+      assert_default_timer(state)
+      assert_received :dispatch
+      assert_received :ticket_recover
+    after
+      Repo.put_dynamic_repo(previous_repo)
+    end
+
+    reconcile_default()
+  end
+
+  defp reconcile_default do
+    assert {:noreply, state} =
+             InteractionDispatcher.handle_info(:search_reconcile, %InteractionDispatcher{})
+
+    assert_default_timer(state)
+  end
+
+  defp assert_default_timer(state) do
+    assert state.search_reconcile_ms == 30_000
+    assert Process.read_timer(state.search_reconcile_timer) in 29_000..30_000
+    assert Process.cancel_timer(state.search_reconcile_timer) in 1..30_000
+    refute_received :search_reconcile
   end
 
   defp settled_metrics_fixture do
