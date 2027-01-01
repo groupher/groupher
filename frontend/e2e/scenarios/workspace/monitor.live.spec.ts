@@ -8,6 +8,7 @@ import {
   GROUPHER_AUTH_TOKEN_COOKIE,
 } from '../../../../packages/contracts/src/auth'
 import { exerciseApiToken } from '../../fixtures/api-token-lifecycle'
+import { isolatedReads } from '../../fixtures/isolated-reads'
 import { hub, seed, seedAs } from '../../fixtures/seed'
 
 type Alias = 'owner' | 'only-mcp' | 'no-access' | 'platform-api-only'
@@ -179,10 +180,12 @@ test(
   'Overview mounts independent authorized sources and does not leak community observations',
   { annotation: { type: 'e2e-key', description: 'workspace.monitor.overview' } },
   async ({ monitor }) => {
-    const owner = await monitor.open('owner', '/home/monitoring?lang=en')
+    const [owner, reader] = await isolatedReads(
+      monitor.open('owner', '/home/monitoring?lang=en'),
+      monitor.open('only-mcp', '/home/monitoring?lang=en'),
+    )
     for (const name of ['Logs', 'MCP', 'API'])
       await expect(owner.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
-    const reader = await monitor.open('only-mcp', '/home/monitoring?lang=en')
     await expect(reader.getByRole('heading', { level: 2, name: 'MCP', exact: true })).toBeVisible()
     await expect(reader.getByRole('heading', { level: 2, name: 'Logs', exact: true })).toHaveCount(
       0,
@@ -274,14 +277,16 @@ test(
   'source denial is explicit and platform API reads do not require MCP permission',
   { annotation: { type: 'e2e-key', description: 'workspace.monitor.permissions' } },
   async ({ monitor }) => {
-    const denied = await monitor.open('no-access', '/home/monitoring/api?lang=en')
+    const [denied, platform] = await isolatedReads(
+      monitor.open('no-access', '/home/monitoring/api?lang=en'),
+      monitor.open('platform-api-only', '/mcp-insights?view=api&lang=en'),
+    )
     await expect(
       denied.getByText('You do not have access to this Workspace section', {
         exact: true,
       }),
     ).toBeVisible()
     await expect(denied.getByRole('button', { name: 'Records', exact: true })).toHaveCount(0)
-    const platform = await monitor.open('platform-api-only', '/mcp-insights?view=api&lang=en')
     await expect(platform.getByRole('heading', { name: 'API', exact: true })).toBeVisible()
     await platform.getByRole('button', { name: 'Records', exact: true }).click()
     await expect(platform.getByText('HTTP requests', { exact: true }).first()).toBeVisible()

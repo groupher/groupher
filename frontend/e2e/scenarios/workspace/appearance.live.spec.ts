@@ -1,4 +1,5 @@
 import { visitSignedIn } from '../../fixtures/account-menu'
+import { isolatedReads } from '../../fixtures/isolated-reads'
 import { expect, test } from '../../fixtures/users'
 
 test.describe('theme editor', () => {
@@ -9,28 +10,29 @@ test.describe('theme editor', () => {
     { annotation: { type: 'e2e-key', description: 'workspace.appearance.publish' } },
     async ({ users, sites, page: visitor }) => {
       const editor = await users.open('editor')
-      await visitor.goto(`${sites.community}/${users.community}/about`)
+      const themeUrl = `${sites.workspace}/${users.community}/appearance/theme`
+      await isolatedReads(
+        visitor.goto(`${sites.community}/${users.community}/about`),
+        visitSignedIn(editor, themeUrl),
+      )
       const color = () =>
         visitor
           .locator('html')
           .evaluate((el) => getComputedStyle(el).getPropertyValue('--color-primary-custom').trim())
       const original = await color()
       expect(original).not.toBe('')
-      const themeUrl = `${sites.workspace}/${users.community}/appearance/theme`
-      await visitSignedIn(editor, themeUrl)
       const solarized = editor.getByRole('button', { name: 'Solarized', exact: true })
       await expect(solarized).toHaveAttribute('aria-pressed', 'false')
       await solarized.click()
       await editor.getByRole('button', { name: /^(Save|确定)$/ }).click()
       await expect(editor.getByText(/^(Settings saved|设置已保存)$/)).toBeVisible()
-      await editor.reload()
+      await isolatedReads(editor.reload(), visitor.reload())
       await expect(solarized).toHaveAttribute('aria-pressed', 'true')
       const confirmed = await editor
         .locator('html')
         .evaluate((el) => getComputedStyle(el).getPropertyValue('--color-primary-custom').trim())
       expect(confirmed).not.toBe(original)
       expect(confirmed).not.toBe('')
-      await visitor.reload()
       await expect.poll(color).toBe(confirmed)
     },
   )

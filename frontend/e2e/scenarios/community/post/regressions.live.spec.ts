@@ -1,5 +1,6 @@
 import { JSDOM } from 'jsdom'
 
+import { isolatedReads } from '../../../fixtures/isolated-reads'
 import { expect, test } from '../../../fixtures/users'
 import { voteRoundtrip } from '../../../fixtures/vote-roundtrip'
 import { visit, refresh, visitSignedIn, preparePostList, publishPost } from '../../browser-phase'
@@ -52,8 +53,7 @@ test(
     expect(href).toMatch(/\/post\/\d+$/)
     const detail = new URL(href!, sites.community).href
 
-    await visitSignedIn(member, detail)
-    await visit(guest, detail)
+    await isolatedReads(visitSignedIn(member, detail), visit(guest, detail))
     const vote = member.getByTestId('upvote').getByRole('button', { name: /^\d+$/ })
     const publicVote = guest.getByTestId('upvote').getByRole('button', { name: /^\d+$/ })
     await voteRoundtrip({

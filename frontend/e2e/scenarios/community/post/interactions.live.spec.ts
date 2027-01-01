@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 
 import { UpdateDashboardLayoutDocument } from '../../../../core/lib/graphql/generated/graphql'
 import { updateDashboard } from '../../../fixtures/dashboard'
+import { isolatedReads } from '../../../fixtures/isolated-reads'
 import { observe } from '../../../fixtures/observation'
 import { expect, test } from '../../../fixtures/users'
 import { voteRoundtrip } from '../../../fixtures/vote-roundtrip'
@@ -86,11 +87,13 @@ test(
         await expect(thread).toContainText(question)
       }
       await expect(authorHeart).toHaveText('1')
-      await expect(async () => {
-        await refreshGuestComment()
-        await expect(guestHeart).toHaveText('1', { timeout: 1500 })
-      }).toPass({ timeout: 20000 })
-      await visitSignedIn(author, detail)
+      await isolatedReads(
+        expect(async () => {
+          await refreshGuestComment()
+          await expect(guestHeart).toHaveText('1', { timeout: 1500 })
+        }).toPass({ timeout: 20000 }),
+        visitSignedIn(author, detail),
+      )
       await authorHeart.click()
       await expect(authorHeart).toHaveCount(0)
       await expect(async () => {
@@ -121,8 +124,7 @@ test(
       postLayout: 'MINIMAL',
     })
     const { title } = await publishPost(owner, users.community)
-    await visitSignedIn(member, list)
-    await visit(guest, list)
+    await isolatedReads(visitSignedIn(member, list), visit(guest, list))
     const voteForPost = (page: Page) =>
       page
         .getByRole('article')

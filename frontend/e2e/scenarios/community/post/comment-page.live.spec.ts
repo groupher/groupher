@@ -6,6 +6,7 @@ import { ANCHOR } from '../../../../core/constant/dom'
 import { UpdateDashboardPagiModeDocument } from '../../../../core/lib/graphql/generated/graphql'
 import { measureCommentTurn } from '../../../fixtures/comment-page-sql'
 import { updateDashboard } from '../../../fixtures/dashboard'
+import { isolatedReads } from '../../../fixtures/isolated-reads'
 import { observe } from '../../../fixtures/observation'
 import { expect, test } from '../../../fixtures/users'
 import {
@@ -86,12 +87,12 @@ test(
           })
         }
 
+        // 仅初始导航重叠。每次翻页前独立等待静默，SQL 观察窗口严格串行。
+        await isolatedReads(visit(guest, detail), visitSignedIn(member, detail))
         for (const [identity, page] of [
           ['guest', guest],
           ['member', member],
         ] as const) {
-          if (identity === 'member') await visitSignedIn(page, detail)
-          else await visit(page, detail)
           await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true')
           const comments = page.locator(`#${ANCHOR.COMMENTS_ID}`)
           const action = comments.getByRole('button', {

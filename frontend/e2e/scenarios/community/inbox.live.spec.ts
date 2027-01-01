@@ -4,6 +4,7 @@ import type { Page, Response } from '@playwright/test'
 
 import { GROUPHER_AUTH_TOKEN_COOKIE } from '../../../../packages/contracts/src/auth'
 import { inboxEvidence, privateEditEvidence } from '../../ci/inbox-evidence'
+import { isolatedReads } from '../../fixtures/isolated-reads'
 import { assertDenied, data, session } from '../../fixtures/member-graphql'
 import { recordNotification } from '../../fixtures/notification-diagnostics'
 import { observe, observePoll } from '../../fixtures/observation'
@@ -575,9 +576,10 @@ test(
       await expect(page.getByRole('region', { name: '帖子订阅' })).toHaveCount(0)
       expect(await response!.text()).not.toContain(markdown)
     }
-    expect((await visit(recipient, url))?.status()).toBe(200)
+    const [memberRead, guestRead] = await isolatedReads(visit(recipient, url), visit(guest, url))
+    expect(memberRead?.status()).toBe(200)
     await expect(recipient.getByTestId('article-body')).toHaveText(markdown)
-    await expectPrivateDenial(guest, await visit(guest, url))
+    await expectPrivateDenial(guest, guestRead)
     expect(await choice()).toEqual(empty)
     await subscribe.click()
     await expect(controls.getByRole('button', { name: '取消订阅' })).toBeVisible()
