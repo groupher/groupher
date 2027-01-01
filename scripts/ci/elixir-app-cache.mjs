@@ -1,0 +1,179 @@
+// 完整应用缓存只接受内容、工具链和编译环境完全相同的输入；Mix 编译仍正常执行。
+import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import {
+  existsSync,
+  lstatSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const digest = (value) => createHash('sha256').update(value).digest('hex')
+/** 计算完整后端文件、工具链和编译环境的内容身份，不输出环境原值。 */
+export function inputs(root, env = process.env, toolchain) {
+  const files = execFileSync(
+    'git',
+    ['ls-files', '-z', '--cached', '--others', '--exclude-standard', 'backend/api'],
+    { cwd: root, encoding: 'utf8' },
+  )
+    .split('\0')
+    .filter(Boolean)
+    .sort()
+  const variables = new Set([
+    'MIX_ENV',
+    'MIX_TARGET',
+    'ERL_COMPILER_OPTIONS',
+    'ELIXIR_ERL_OPTIONS',
+    'ERL_FLAGS',
+    'CI',
+    'GITHUB_ACTIONS',
+    'GROUPHER_E2E_SEED',
+  ])
+  const entries = files.map((file) => {
+    const target = path.join(root, file)
+    if (!lstatSync(target).isFile()) throw new Error(`缓存输入必须为普通文件：${file}`)
+    const content = readFileSync(target)
+    // DB_NAME 和运行 ID 只用于隔离运行时配置，不参与编译缓存身份。
+    for (const match of content
+      .toString()
+      .matchAll(/System\.(?:get_env|fetch_env!)\s*\(\s*"([A-Z][A-Z0-9_]*)"/g))
+      variables.add(match[1])
+    return { file, hash: digest(content) }
+  })
+  variables.delete('DB_NAME')
+  variables.delete('GITHUB_RUN_ID')
+  const environment = Object.fromEntries(
+    [...variables].sort().map((key) => [key, env[key] ?? null]),
+  )
+  const identity = {
+    version: 1,
+    root,
+    platform: process.platform,
+    arch: process.arch,
+    toolchain:
+      toolchain ??
+      execFileSync(
+        'elixir',
+        [
+          '--erl',
+          '+S 1:1',
+          '-e',
+          'IO.inspect({System.version(), :erlang.system_info(:otp_release), :erlang.system_info(:version), :erlang.system_info(:system_architecture)})',
+        ],
+        { encoding: 'utf8' },
+      ).trim(),
+    environment,
+    entries,
+  }
+  return { entries, key: digest(JSON.stringify(identity)) }
+}
+
+/** 定位本树专属的 dev 应用缓存，拒绝跨目录符号链接。 */
+export function cachePaths(root) {
+  const app = path.join(root, 'backend/api/_build/dev/lib/groupher_server')
+  for (let candidate = app; candidate !== root; candidate = path.dirname(candidate)) {
+    if (existsSync(candidate) && lstatSync(candidate).isSymbolicLink())
+      throw new Error('应用缓存目录不得为符号链接')
+  }
+  return { app, manifest: path.join(app, '.ci-inputs.json') }
+}
+
+/** 仅在内容身份和编译产物完整时还原输入时间；失配删除应用后正常编译。 */
+export function restore(root, current) {
+  const { app, manifest } = cachePaths(root)
+  let saved
+  try {
+    saved = JSON.parse(readFileSync(manifest, 'utf8'))
+  } catch {
+    /* 缺失或损坏缓存走正常编译。 */
+  }
+  if (
+    !Array.isArray(saved?.entries) ||
+    !Array.isArray(saved?.beams) ||
+    saved.entries.some(
+      (entry) => !entry || typeof entry.file !== 'string' || typeof entry.hash !== 'string',
+    )
+  )
+    saved = undefined
+  const beams = existsSync(path.join(app, 'ebin'))
+    ? readdirSync(path.join(app, 'ebin'))
+        .filter((file) => file.endsWith('.beam'))
+        .sort()
+    : []
+  if (
+    !existsSync(path.join(app, '.mix/compile.elixir')) ||
+    !beams.length ||
+    JSON.stringify(
+      beams.map((file) => ({ file, hash: digest(readFileSync(path.join(app, 'ebin', file))) })),
+    ) !== JSON.stringify(saved?.beams) ||
+    saved?.key !== current.key ||
+    JSON.stringify(saved?.entries?.map(({ file, hash }) => ({ file, hash }))) !==
+      JSON.stringify(current.entries)
+  ) {
+    rmSync(app, { recursive: true, force: true })
+    return false
+  }
+  if (
+    saved.entries.some(
+      ({ mtimeMs }) => !Number.isFinite(mtimeMs) || mtimeMs < 0 || mtimeMs > 8.64e15,
+    )
+  ) {
+    rmSync(app, { recursive: true, force: true })
+    return false
+  }
+  for (const { file, mtimeMs } of saved.entries) {
+    if (!/\.(?:exs?|eex|heex|json|po|pot)$/.test(file) && !file.endsWith('/mix.lock')) continue
+    const target = path.join(root, file)
+    utimesSync(target, statSync(target).atime, new Date(mtimeMs))
+  }
+  return true
+}
+
+/** 成功编译后保存输入时间和 BEAM 清单，供下一次精确命中验证。 */
+export function record(root, current) {
+  const { app, manifest } = cachePaths(root)
+  if (!existsSync(path.join(app, '.mix/compile.elixir')))
+    throw new Error('成功的 Mix 编译清单缺失，不保存应用缓存')
+  writeFileSync(
+    manifest,
+    JSON.stringify({
+      ...current,
+      beams: readdirSync(path.join(app, 'ebin'))
+        .filter((file) => file.endsWith('.beam'))
+        .sort()
+        .map((file) => ({ file, hash: digest(readFileSync(path.join(app, 'ebin', file))) })),
+      entries: current.entries.map((entry) => ({
+        ...entry,
+        mtimeMs: statSync(path.join(root, entry.file)).mtimeMs,
+      })),
+    }),
+  )
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
+  if ((process.env.MIX_ENV ?? 'dev') !== 'dev') throw new Error('应用缓存仅支持 MIX_ENV=dev')
+  const current = inputs(root)
+  switch (process.argv[2]) {
+    case 'key':
+      console.log(current.key)
+      break
+    case 'restore':
+      console.log(
+        `Elixir application cache: ${restore(root, current) ? 'validated' : 'cold compile'}`,
+      )
+      break
+    case 'record':
+      record(root, current)
+      console.log('Elixir application cache: recorded')
+      break
+    default:
+      throw new Error('用法：elixir-app-cache.mjs key|restore|record')
+  }
+}
