@@ -82,8 +82,9 @@ test('minimal cases skip unused users, logins and invitations without returning 
         new URL('http://127.0.0.1:4001'),
         async (input) => {
           calls.push(input)
-          if (input.command === 'user.create') return { alias: input.alias }
-          if (input.command === 'user.login') return { accessToken: `${input.alias}-token` }
+          if (input.command === 'user.create') return { alias: input.alias, login: input.alias }
+          if (input.command === 'user.login')
+            return { login: input.alias, accessToken: `${input.alias}-token` }
           if (input.command === 'sdk.prepare')
             return { variables: {}, existing: { status: 'pending' } }
           return {}
@@ -124,6 +125,35 @@ test('minimal cases skip unused users, logins and invitations without returning 
     }
   } finally {
     globalThis.fetch = originalFetch
+  }
+})
+
+test('private theme preparation rejects a mismatched identity before delivering a session', async () => {
+  for (const [profile, login] of [
+    [{ alias: 'limited', login: 'private-owner' }, 'private-owner'],
+    [{ alias: 'owner', login: 'private-owner' }, 'private-limited'],
+    [{ alias: 'owner' }, undefined],
+  ] as const) {
+    let delivered = false
+    await assert.rejects(
+      prepareCase(
+        'case.theme-edit-permission',
+        'demo',
+        'demo',
+        new URL('http://127.0.0.1:4001'),
+        async ({ command }) =>
+          command === 'user.create' ? profile : { login, accessToken: 'private-token' },
+        'owner',
+        () => {
+          delivered = true
+        },
+      ),
+      (error: Error & { phase?: string }) =>
+        error.phase === 'login-user' &&
+        !String(error).includes('private') &&
+        !String(error.cause).includes('private'),
+    )
+    assert.equal(delivered, false)
   }
 })
 

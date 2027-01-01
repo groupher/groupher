@@ -26,8 +26,20 @@ export async function prepareCase(
   const selectedRoles = themeSeedRoles(roles)
   const user = async (alias: string) => {
     const profile = await atPhase('create-user', () => local({ command: 'user.create', alias }))
-    const session = await atPhase('login-user', () => local({ command: 'user.login', alias }))
-    if (type === 'case.theme-edit-permission') onLogin?.(alias, session)
+    const session = await atPhase('login-user', async () => {
+      const session = await local({ command: 'user.login', alias })
+      if (type === 'case.theme-edit-permission' && onLogin) {
+        if (
+          profile?.alias !== alias ||
+          typeof profile.login !== 'string' ||
+          !profile.login ||
+          session?.login !== profile.login
+        )
+          throw new Error('Invalid theme seed session identity')
+        onLogin(alias, session)
+      }
+      return session
+    })
     return { profile, token: session.accessToken }
   }
   const owner = await user('owner')
