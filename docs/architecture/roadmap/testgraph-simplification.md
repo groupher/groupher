@@ -18,8 +18,8 @@ git diff --numstat b6133a595 4e43e67bc
 
 以 `34443f2f72ebd7b63ccb7a252c83811c083b37b2` 为基准，独立断言和原生验证边界继续保留。
 
-- **测试准备。** [共享夹具](../../../scripts/verification/test-fixtures.mjs)集中临时目录、清理、计划和执行记录默认值。[每日测试](../../../scripts/testgraph/daily.test.mjs)复用审计环境和预测样本，各用例保留故障输入及预期。回退时将 13 个测试文件与共享夹具一起恢复。
-- **三域清单和命中转换。** [域清单](../../../scripts/testgraph/domains.json)登记七个模块，[静态预测](../../../scripts/testgraph/auto-shadow.mjs)和[运行采集](../../../scripts/testgraph/monitor-run.exs)共读该清单。[审计](../../../scripts/testgraph/monitor-audit.mjs)复用命中转换，顶层与分域结果独立生成。[对账](../../../scripts/testgraph/reconcile-shadow.mjs)按完整模块名和点分隔符核对方法。[混合采集测试](../../../scripts/testgraph/monitor-audit.test.mjs)仍手写独立目标和漏项负例。回退时同步恢复预测、关系、采集、审计和对账五个文件，再移除新增的域清单和读取模块。
+- **测试准备。** [共享夹具](../../../scripts/verification/test-fixtures.mjs)集中临时目录、清理、计划和执行记录默认值。[每日测试](../../../scripts/testgraph/daily.test.mjs)复用审计环境和预测样本，各用例保留故障输入及预期。回退原有 13 个测试文件时仍需保留共享夹具，直到 continuous.test.mjs 和 resolver-feedback.test.mjs 等使用者都已迁移。
+- **三域清单和命中转换。** [域清单](../../../scripts/testgraph/domains.json)登记七个模块，[静态预测](../../../scripts/testgraph/auto-shadow.mjs)和[运行采集](../../../scripts/testgraph/monitor-run.exs)共读该清单。[审计](../../../scripts/testgraph/monitor-audit.mjs)复用命中转换，顶层与分域结果独立生成。[对账](../../../scripts/testgraph/reconcile-shadow.mjs)按完整模块名和点分隔符核对方法。[混合采集测试](../../../scripts/testgraph/monitor-audit.test.mjs)仍手写独立目标和漏项负例。回退时只撤销域清单提取，保留 daily.mjs 所需的 resolverSources、resolverBinding、validResolverCall 及联合追踪校验。同步调整预测、采集、审计、对账与 daily.test.mjs，确认没有使用者后才能移除域清单和读取模块。
 
 定向验证覆盖 Node 106 项和 Bun 37 项，包含单域、三域、联合 Resolver、缺失安装、失败传播、缓存命中和证据漂移。在隔离副本交换 Messaging 和 Interactions 的两个模块后，静态分析摘要与采集绑定均发生变化。此次验证使用隔离样本，未覆盖真实业务库、完整 CI 和 Dev Hub 联调。
 
