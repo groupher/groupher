@@ -106,11 +106,48 @@ jobs:
             backend/api/_build/dev/lib/*
             !backend/api/_build/dev/lib/groupher_server
           key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-dev-deps-v1-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
+      - name: Identify the exact dev application inputs
+        if: steps.docs.outputs.docs-only != 'true' && (!inputs.load_only)
+        id: backend-app-inputs
+        run: |
+          key=$(node scripts/ci/elixir-app-cache.mjs key)
+          [[ "$key" =~ ^[0-9a-f]{64}$ ]]
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Cache the exact compiled dev application
+        uses: actions/cache@v6
+        if: steps.docs.outputs.docs-only != 'true' && (!inputs.load_only)
+        with:
+          path: backend/api/_build/dev/lib/groupher_server
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-app-dev-v1-${{ steps.backend-app-inputs.outputs.key }}
+      - name: Identify the runner image for the browser dependency cache
+        if: steps.docs.outputs.docs-only != 'true' && (!inputs.load_only)
+        id: browser-image
+        run: |
+          if [ -n "${ImageOS:-}" ] && [ -n "${ImageVersion:-}" ]; then
+            echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore browser system package downloads
+        if: steps.browser-image.outputs.image != ''
+        id: browser-apt
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/groupher-playwright-apt/*.deb
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-${{ hashFiles('pnpm-lock.yaml', 'scripts/ci/prepare-playwright.sh', 'scripts/ci/verify-apt-archives.py') }}
       - name: Prepare dependencies and disposable PostgreSQL image
+        id: prepare
         if: steps.docs.outputs.docs-only != 'true'
         env:
           LOAD_ONLY: ${{ inputs.load_only }}
+          PLAYWRIGHT_APT_CACHE: ${{ steps.browser-image.outputs.image != '' && format('{0}/groupher-playwright-apt', runner.temp) || '' }}
         run: bash scripts/ci/prepare-fullstack.sh
+      - name: Save verified browser system package downloads
+        if: steps.browser-image.outputs.image != '' && steps.prepare.outputs.apt-cache-ready == 'true' && steps.browser-apt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/groupher-playwright-apt/*.deb
+          key: ${{ steps.browser-apt.outputs.cache-primary-key }}
       - name: Generate the scenario plan
         if: steps.docs.outputs.docs-only != 'true'
         id: plan
@@ -171,12 +208,8 @@ jobs:
           set -euo pipefail
           mode=(--check e2e --full-e2e)
           if [ "$SSR_ONLY" = true ]; then mode=(--check ssr); fi
-          if [ "$BROWSER_COMPARISON" = true ]; then
-            bun scripts/scenarios/browser-comparison.mjs before || true
-          fi
           browser_status=0
-          bun scripts/scenarios/run.mjs --plan scenario-plan.json "${mode[@]}" --e2e-workers "$SCENARIO_E2E_WORKERS" --output full-e2e || browser_status=$?
-          if [ "$BROWSER_COMPARISON" = true ]; then bun scripts/scenarios/browser-comparison.mjs after || true; fi
+          bun scripts/scenarios/browser-comparison.mjs run -- bun scripts/scenarios/run.mjs --plan scenario-plan.json "${mode[@]}" --e2e-workers "$SCENARIO_E2E_WORKERS" --output full-e2e || browser_status=$?
           if [ "$browser_status" != 0 ]; then exit "$browser_status"; fi
           if [ "$SSR_ONLY" != true ]; then
             bun -e '
@@ -226,6 +259,7 @@ jobs:
           path: |
             scenario-plan.json
             full-e2e/e2e/report.json
+            full-e2e/browser-resources.json
       - uses: actions/checkout@v4
         if: steps.docs.outputs.docs-only != 'true' && (inputs.load_only)
         with:

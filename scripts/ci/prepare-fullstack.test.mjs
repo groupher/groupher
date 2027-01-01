@@ -29,7 +29,7 @@ sleep 0.02
 printf '%s %s\\n' "$name" "$*" >> "$MOCK_ROOT/done"
 if [ "$name $*" = "$MOCK_FAIL" ]; then exit 17; fi
 `
-    for (const command of ['docker', 'pnpm', 'mix', 'git']) {
+    for (const command of ['docker', 'pnpm', 'mix', 'git', 'node']) {
       writeFileSync(join(root, 'bin', command), stub, { mode: 0o755 })
     }
     const result = spawnSync('bash', [script], {

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 编译只读取配置；数据库创建、目标检查和迁移仍由后续隔离步骤负责。
 set -uo pipefail
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 run_task() {
   local task="$1"
@@ -14,7 +15,7 @@ run_task() {
 prepare_frontend() {
   pnpm install --frozen-lockfile || return
   if [ "${LOAD_ONLY:-false}" != true ]; then
-    pnpm exec playwright install --with-deps chromium || return
+    bash "$script_dir/prepare-playwright.sh" || return
   fi
 }
 
@@ -22,7 +23,9 @@ prepare_backend() {
   cd backend/api || return
   run_task backend-dependencies mix deps.get || return
   git diff --exit-code -- mix.lock || return
-  run_task backend-compile mix compile
+  (cd ../.. && node "$script_dir/elixir-app-cache.mjs" restore) || return
+  run_task backend-compile mix compile || return
+  (cd ../.. && node "$script_dir/elixir-app-cache.mjs" record)
 }
 
 run_task postgres docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres &
