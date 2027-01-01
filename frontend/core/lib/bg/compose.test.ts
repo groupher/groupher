@@ -11,15 +11,12 @@ describe('background composition', () => {
     type: WALLPAPER_TYPE.NONE,
   } as TWallpaperThemeState)
 
-  it('does not compose a CSS background for NONE', () => {
+  it('does not compose CSS or expose a renderable background for NONE', () => {
     expect(composeBgCss(noneConfig)).toEqual({
       background: '',
       effect: '',
       source: 'amber_mauve',
     })
-  })
-
-  it('does not expose a renderable background for NONE', () => {
     expect(composeBgRenderSpec(noneConfig)).toMatchObject({
       background: 'transparent',
       filter: 'none',
