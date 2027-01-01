@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import test from 'node:test'
+import { withPrHistoryFixtures } from './helpers/pr-history-fixture.mjs'
 
 const workflow = readFileSync('.github/workflows/e2e-scenarios.yml', 'utf8')
 const expression = workflow.match(/SCENARIO_E2E_WORKERS: \$\{\{ (.+) \}\}/)[1]
@@ -234,48 +235,19 @@ esac
 
 test('真实浅仓库按需加深，超长历史与分叉仍完整恢复累计差异', () => {
   const body = workflow.match(/Complete the PR history[^]*?run: \|\n([^]*?)\n      - name:/)[1]
-  const root = mkdtempSync(join(tmpdir(), 'fullstack-history-real-'))
-  const origin = join(root, 'origin')
-  const git = (cwd, args, input) => {
-    const result = spawnSync('git', args, { cwd, input, encoding: 'utf8' })
-    assert.equal(result.status, 0, result.stderr)
-    return result.stdout.trim()
-  }
-  try {
-    mkdirSync(origin)
-    git(origin, ['init', '--quiet', '--initial-branch=main'])
-    let stream = ''
-    for (let index = 1; index <= 400; index++) {
-      stream += `commit refs/heads/main\nmark :${index}\ncommitter Test <test@example.com> ${index} +0000\ndata 6\nchange\n`
-      if (index > 1) stream += `from :${index - 1}\n`
-      stream += `M 100644 inline file\ndata ${String(index).length}\n${index}\n\n`
-    }
-    stream += 'commit refs/heads/diverged\ncommitter Test <test@example.com> 401 +0000\ndata 6\nbranch\nfrom :270\nM 100644 inline other\ndata 1\nx\n\n'
-    git(origin, ['fast-import', '--quiet'], stream)
-    const head = git(origin, ['rev-parse', 'main'])
-    const cases = [
-      ['near', 'main~129', true],
-      ['deep', 'main~300', false],
-      ['diverged', 'diverged', false],
-    ]
-    for (const [name, baseRef, remainsShallow] of cases) {
-      const checkout = join(root, name)
-      git(root, ['clone', '--quiet', '--depth=128', '--branch=main', `file://${origin}`, checkout])
-      const base = git(origin, ['rev-parse', baseRef])
-      const expected = git(origin, ['diff', `${base}...${head}`])
-      const result = spawnSync('bash', ['-c', body], {
+  withPrHistoryFixtures(({ checkout, base, head }) => {
+    const run = (overrides = {}) =>
+      spawnSync('bash', ['-c', body], {
         cwd: checkout,
-        env: { ...process.env, BASE: base, HEAD_SHA: head },
+        env: { ...process.env, BASE: base, HEAD_SHA: head, ...overrides },
         encoding: 'utf8',
       })
-      assert.equal(result.status, 0, result.stderr)
-      assert.equal(git(checkout, ['rev-parse', '--is-shallow-repository']), String(remainsShallow))
-      assert.equal(git(checkout, ['diff', `${base}...${head}`]), expected)
-      assert.equal(git(checkout, ['rev-parse', 'HEAD']), head)
-    }
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
+    const result = run()
+    assert.equal(result.status, 0, result.stderr)
+    assert.notEqual(run({ HEAD_SHA: base }).status, 0)
+    assert.notEqual(run({ BASE: 'invalid' }).status, 0)
+    assert.notEqual(run({ BASE: 'f'.repeat(40) }).status, 0)
+  })
 })
 
 test('Inbox 原生检查仅在第 1 片和手动单片执行', () => {

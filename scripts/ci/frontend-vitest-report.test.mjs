@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { withPrHistoryFixtures } from './helpers/pr-history-fixture.mjs'
 
 import { probe, reconcile } from '../testgraph/vitest-probe.mjs'
 import {
@@ -92,6 +93,32 @@ test('requires each of the four assigned shards to succeed and only reports sele
   assert.ok(failed.errors.some((error) => error.includes('exited with status')))
   records[1].results = []
   assert.ok(verifyFullPlan(plan, records).errors.some((error) => error.includes('omitted')))
+})
+
+test('Vitest 首片按需加深累计差异，历史不可用明确回退原生全量', () => {
+  const workflow = readFileSync('.github/workflows/frontend-vitest.yml', 'utf8')
+  const body = 'base=--inventory-only\n' +
+    workflow.split('          base=--inventory-only\n')[1].split('          directory=')[0] +
+    '\nprintf "%s\\n" "$base"'
+  withPrHistoryFixtures(({ checkout, base, head, git }) => {
+    const run = (overrides = {}) =>
+      spawnSync('bash', ['-c', body], {
+        cwd: checkout,
+        env: { ...process.env, BASE: base, INDEX: '1', ...overrides },
+        encoding: 'utf8',
+      })
+    const result = run()
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.stdout.trim(), git(checkout, ['merge-base', base, head]))
+    return () => {
+      for (const unavailable of ['invalid', 'f'.repeat(40)]) {
+        const fallback = run({ BASE: unavailable })
+        assert.equal(fallback.status, 0, fallback.stderr)
+        assert.equal(fallback.stdout.trim(), '--inventory-only')
+        assert.equal(git(checkout, ['rev-parse', 'HEAD']), head)
+      }
+    }
+  }, { divergedShallow: true })
 })
 
 test('PR 首片和分类保留足够历史及缺失回退，汇总仅检出核对脚本与 Bun 入口', () => {

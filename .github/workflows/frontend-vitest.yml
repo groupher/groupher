@@ -124,6 +124,9 @@ jobs:
               git fetch --no-tags --depth=20 origin "$BASE" || true
             fi
             if ! git merge-base "$BASE" HEAD >/dev/null 2>&1 && [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+              git fetch --no-tags --deepen=128 origin "$BASE" || true
+            fi
+            if ! git merge-base "$BASE" HEAD >/dev/null 2>&1 && [ "$(git rev-parse --is-shallow-repository)" = true ]; then
               git fetch --no-tags --unshallow origin || true
             fi
             if resolved=$(git merge-base "$BASE" HEAD 2>/dev/null); then base="$resolved"; fi
