@@ -67,6 +67,12 @@ jobs:
           test "$(git rev-parse HEAD)" = "$HEAD_SHA"
           if ! git merge-base --is-ancestor "$BASE" HEAD; then
             if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+              # 长 PR 先补一批历史；分叉或更深的历史仍由完整获取兜底。
+              git fetch --no-tags --deepen=128 origin "$BASE" "$HEAD_SHA"
+            fi
+          fi
+          if ! git merge-base --is-ancestor "$BASE" HEAD; then
+            if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
               git fetch --no-tags --unshallow origin "$BASE" "$HEAD_SHA"
             else
               git fetch --no-tags origin "$BASE"

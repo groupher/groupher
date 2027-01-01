@@ -178,22 +178,26 @@ test('固定 PR 基线可达时复用浅历史，分叉或缺失时补齐两端'
       `#!/bin/bash
 case "$1 $2" in
   'rev-parse HEAD') echo "$HEAD_SHA" ;;
-  'merge-base --is-ancestor') test "$ANCESTOR" = true ;;
+  'merge-base --is-ancestor') test "$ANCESTOR" = true || test -f "$MARKER" ;;
   'rev-parse --is-shallow-repository') echo "$SHALLOW" ;;
-  'fetch --no-tags') echo "$*"; test "$FETCH" = true ;;
+  'fetch --no-tags') echo "$*"; test "$FETCH" = true || exit 1
+    if [ "$3" = --deepen=128 ] && [ "$DEEPEN_SUFFICIENT" = true ]; then touch "$MARKER"; fi ;;
   "merge-base $BASE") test "$ANCESTOR" = true || test "$FETCH" = true ;;
   *) exit 1 ;;
 esac
 `,
       { mode: 0o755 },
     )
-    for (const [ancestor, shallow, fetch, success] of [
+    for (const [ancestor, shallow, fetch, success, deepenSufficient = false] of [
       [true, true, false, true],
+      [false, true, true, true, true],
       [false, true, true, true],
       [false, true, false, false],
       [false, false, true, true],
       [false, false, false, false],
     ]) {
+      const marker = join(root, 'deepened')
+      rmSync(marker, { force: true })
       const result = spawnSync('bash', ['-c', body], {
         env: {
           ...process.env,
@@ -203,6 +207,8 @@ esac
           ANCESTOR: String(ancestor),
           SHALLOW: String(shallow),
           FETCH: String(fetch),
+          DEEPEN_SUFFICIENT: String(deepenSufficient),
+          MARKER: marker,
         },
         encoding: 'utf8',
       })
@@ -212,9 +218,60 @@ esac
         ancestor
           ? ''
           : shallow
-            ? `fetch --no-tags --unshallow origin ${base} ${head}`
+            ? [
+                `fetch --no-tags --deepen=128 origin ${base} ${head}`,
+                ...(fetch && !deepenSufficient
+                  ? [`fetch --no-tags --unshallow origin ${base} ${head}`]
+                  : []),
+              ].join('\n')
             : `fetch --no-tags origin ${base}`,
       )
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('真实浅仓库按需加深，超长历史与分叉仍完整恢复累计差异', () => {
+  const body = workflow.match(/Complete the PR history[^]*?run: \|\n([^]*?)\n      - name:/)[1]
+  const root = mkdtempSync(join(tmpdir(), 'fullstack-history-real-'))
+  const origin = join(root, 'origin')
+  const git = (cwd, args, input) => {
+    const result = spawnSync('git', args, { cwd, input, encoding: 'utf8' })
+    assert.equal(result.status, 0, result.stderr)
+    return result.stdout.trim()
+  }
+  try {
+    mkdirSync(origin)
+    git(origin, ['init', '--quiet', '--initial-branch=main'])
+    let stream = ''
+    for (let index = 1; index <= 400; index++) {
+      stream += `commit refs/heads/main\nmark :${index}\ncommitter Test <test@example.com> ${index} +0000\ndata 6\nchange\n`
+      if (index > 1) stream += `from :${index - 1}\n`
+      stream += `M 100644 inline file\ndata ${String(index).length}\n${index}\n\n`
+    }
+    stream += 'commit refs/heads/diverged\ncommitter Test <test@example.com> 401 +0000\ndata 6\nbranch\nfrom :270\nM 100644 inline other\ndata 1\nx\n\n'
+    git(origin, ['fast-import', '--quiet'], stream)
+    const head = git(origin, ['rev-parse', 'main'])
+    const cases = [
+      ['near', 'main~129', true],
+      ['deep', 'main~300', false],
+      ['diverged', 'diverged', false],
+    ]
+    for (const [name, baseRef, remainsShallow] of cases) {
+      const checkout = join(root, name)
+      git(root, ['clone', '--quiet', '--depth=128', '--branch=main', `file://${origin}`, checkout])
+      const base = git(origin, ['rev-parse', baseRef])
+      const expected = git(origin, ['diff', `${base}...${head}`])
+      const result = spawnSync('bash', ['-c', body], {
+        cwd: checkout,
+        env: { ...process.env, BASE: base, HEAD_SHA: head },
+        encoding: 'utf8',
+      })
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(git(checkout, ['rev-parse', '--is-shallow-repository']), String(remainsShallow))
+      assert.equal(git(checkout, ['diff', `${base}...${head}`]), expected)
+      assert.equal(git(checkout, ['rev-parse', 'HEAD']), head)
     }
   } finally {
     rmSync(root, { recursive: true, force: true })
