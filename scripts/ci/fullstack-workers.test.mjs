@@ -143,7 +143,7 @@ test('固定 PR 基线可达时复用浅历史，分叉或缺失时补齐两端'
 case "$1 $2" in
   'rev-parse HEAD') echo "$HEAD_SHA" ;;
   'merge-base --is-ancestor') test "$ANCESTOR" = true ;;
-  'rev-parse --is-shallow-repository') echo true ;;
+  'rev-parse --is-shallow-repository') echo "$SHALLOW" ;;
   'fetch --no-tags') echo "$*"; test "$FETCH" = true ;;
   "merge-base $BASE") test "$ANCESTOR" = true || test "$FETCH" = true ;;
   *) exit 1 ;;
@@ -151,10 +151,12 @@ esac
 `,
       { mode: 0o755 },
     )
-    for (const [ancestor, fetch, success] of [
-      [true, false, true],
-      [false, true, true],
-      [false, false, false],
+    for (const [ancestor, shallow, fetch, success] of [
+      [true, true, false, true],
+      [false, true, true, true],
+      [false, true, false, false],
+      [false, false, true, true],
+      [false, false, false, false],
     ]) {
       const result = spawnSync('bash', ['-c', body], {
         env: {
@@ -163,6 +165,7 @@ esac
           HEAD_SHA: head,
           BASE: base,
           ANCESTOR: String(ancestor),
+          SHALLOW: String(shallow),
           FETCH: String(fetch),
         },
         encoding: 'utf8',
@@ -170,7 +173,11 @@ esac
       assert.equal(result.status === 0, success)
       assert.equal(
         result.stdout.trim(),
-        ancestor ? '' : `fetch --no-tags --unshallow origin ${base} ${head}`,
+        ancestor
+          ? ''
+          : shallow
+            ? `fetch --no-tags --unshallow origin ${base} ${head}`
+            : `fetch --no-tags origin ${base}`,
       )
     }
   } finally {
@@ -178,7 +185,7 @@ esac
   }
 })
 
-test('仅首片发布 PG，BS2 与 BS3 分别由第 1、3 片执行并留证', () => {
+test('仅首片发布 PG，BS2 与 BS3 分别由第 2、3 片执行并留证', () => {
   const action = readFileSync('.github/actions/postgres-cache/action.yml', 'utf8')
   assert.match(action, /key: postgres-v1-pr-\$\{\{ github.event.pull_request.number \}/)
   assert.doesNotMatch(action, /actions\/cache\/save/)
@@ -190,16 +197,19 @@ test('仅首片发布 PG，BS2 与 BS3 分别由第 1、3 片执行并留证', (
   const expressions = [...workflow.matchAll(/SCENARIO_BS[23]: \$\{\{ (.+) \}\}/g)]
   assert.equal(expressions.length, 2)
   for (const [index, [, expression]] of expressions.entries()) {
-    const owner = index === 0 ? '1' : '3'
+    const owner = index === 0 ? '2' : '3'
     const enabled = new Function('matrix', 'inputs', `return (${expression})`)
     const artifact = workflow
       .split(`name: bs${index + 2}-`)[0]
       .split('uses: actions/upload-artifact@v7')
       .at(-1)
     assert.ok(artifact.includes(`matrix.shard == 'single' || matrix.shard == '${owner}'`))
+    assert.ok(artifact.includes('!inputs.load_only && !inputs.ssr_only'))
+    assert.match(workflow, /name: Run browser scenarios\n\s+if: .*\(!inputs.load_only\)/)
     for (const shard of ['1', '2', '3', 'single']) {
       assert.equal(enabled({ shard }, {}), [owner, 'single'].includes(shard) ? '1' : '0')
       assert.equal(enabled({ shard }, { ssr_only: true }), '0')
+      assert.equal(enabled({ shard }, { load_only: true }), '0')
     }
   }
 })

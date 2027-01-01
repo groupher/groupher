@@ -172,6 +172,7 @@ jobs:
         if: steps.docs.outputs.docs-only != 'true'
         env:
           LOAD_ONLY: ${{ inputs.load_only }}
+          PREPARE_E2E_DATABASE: ${{ !inputs.load_only }}
           PG_CACHE_WRITE: ${{ matrix.shard == '1' }}
           PLAYWRIGHT_APT_CACHE: ${{ steps.browser-image.outputs.image != '' && format('{0}/groupher-playwright-apt', runner.temp) || '' }}
         run: bash scripts/ci/prepare-fullstack.sh
@@ -203,44 +204,15 @@ jobs:
           if [ "$SSR_ONLY" = true ]; then extra=(--full --check ssr); fi
           bun scripts/scenarios/select.mjs --base "$SCENARIO_BASE" --head "$SCENARIO_HEAD" "${extra[@]}" > scenario-plan.json
           echo "baseline=$(bun -p 'require("./scenario-plan.json").baseline')" >> "$GITHUB_OUTPUT"
-      - name: Start disposable database
-        if: steps.docs.outputs.docs-only != 'true' && (!inputs.load_only)
-        run: |
-          docker run -d --name scenarios-db --network host -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$DB_NAME" groupher-e2e-db -c listen_addresses=127.0.0.1
-          if ! timeout 60 bash -c 'until docker exec scenarios-db pg_isready -h 127.0.0.1 -U postgres -d "$DB_NAME"; do sleep 1; done'; then
-            docker logs scenarios-db
-            exit 1
-          fi
-          docker exec -i scenarios-db psql -X -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" <<'SQL'
-          SELECT format('COMMENT ON DATABASE %I IS %L', current_database(), 'groupher-scenarios:' || current_database()) \gexec
-          SQL
-          marker=$(docker exec scenarios-db psql -X -At -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" -c "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database()")
-          test "$marker" = "groupher-scenarios:groupher_e2e_${{ github.run_id }}"
-      - name: Migrate the isolated database
-        if: steps.docs.outputs.docs-only != 'true' && (!inputs.load_only)
-        working-directory: backend/api
-        run: |
-          set -euo pipefail
-          test "$DB_NAME" = "groupher_e2e_${{ github.run_id }}"
-          test "$DB_HOST" = 127.0.0.1
-          test "$MIX_ENV" = dev
-          git diff --exit-code -- mix.lock
-          mix run --no-start -e '
-            config = GroupherServer.Repo.config()
-            true = Mix.env() == :dev
-            true = config[:database] == "groupher_e2e_${{ github.run_id }}"
-            true = config[:hostname] == "127.0.0.1"
-          '
-          mix ecto.migrate
       - name: Run browser scenarios
         if: steps.docs.outputs.docs-only != 'true' && (!inputs.load_only)
         env:
           SSR_ONLY: ${{ inputs.ssr_only }}
           SCENARIO_E2E_SHARD: ${{ matrix.shard != 'single' && matrix.shard || '' }}
           BROWSER_COMPARISON: ${{ github.event_name == 'workflow_dispatch' && !inputs.ssr_only && !inputs.load_only }}
-          SCENARIO_BS2: ${{ !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '1') && '1' || '0' }}
+          SCENARIO_BS2: ${{ !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '2') && '1' || '0' }}
           SCENARIO_INBOX: ${{ !inputs.ssr_only && '1' || '0' }}
-          SCENARIO_BS3: ${{ !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '3') && '1' || '0' }}
+          SCENARIO_BS3: ${{ !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '3') && '1' || '0' }}
           SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           # Bun test otherwise defaults NODE_ENV to test. The live services and
           # the read-only Seed database probe both use the disposable dev target.
@@ -292,7 +264,7 @@ jobs:
             test -s .playwright/scenarios/bs3-ci/summary.json
           fi
       - uses: actions/upload-artifact@v7
-        if: steps.docs.outputs.docs-only != 'true' && (always() && !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '1'))
+        if: steps.docs.outputs.docs-only != 'true' && (always() && !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '2'))
         with:
           name: bs2-isolated-evidence-${{ github.run_attempt }}
           path: .playwright/scenarios/bs2-ci
