@@ -1,13 +1,21 @@
 name: Setup Groupher Bun runtime
 description: Install the pinned Bun runtime and prepare the shared pnpm store cache
+inputs:
+  defer-unzip:
+    description: Install unzip on first use in a disposable Playwright container
+    default: 'false'
 runs:
   using: composite
   steps:
     - name: Install unzip when the Linux image lacks it
       if: runner.os == 'Linux'
       shell: bash
+      env:
+        DEFER_UNZIP: ${{ inputs.defer-unzip }}
       run: |
-        if ! command -v unzip >/dev/null; then
+        if command -v unzip >/dev/null; then exit 0; fi
+
+        install_unzip() {
           if [ "$(id -u)" = 0 ]; then
             apt-get update
             apt-get install -y unzip
@@ -15,7 +23,21 @@ runs:
             sudo apt-get update
             sudo apt-get install -y unzip
           fi
+        }
+        if [ "$DEFER_UNZIP" != true ]; then
+          install_unzip
+          exit 0
         fi
+
+        # setup-bun 的缓存命中只校验二进制，冷下载才通过 PATH 调用 unzip。
+        bin="$(mktemp -d "$RUNNER_TEMP/groupher-unzip.XXXXXXXX")"
+        {
+          printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail'
+          declare -f install_unzip
+          printf '%s\n' 'if [ ! -x /usr/bin/unzip ]; then install_unzip; fi' 'exec /usr/bin/unzip "$@"'
+        } > "$bin/unzip"
+        chmod 700 "$bin/unzip"
+        echo "$bin" >> "$GITHUB_PATH"
     - uses: oven-sh/setup-bun@v2
       with:
         bun-version-file: scenarios/.bun-version

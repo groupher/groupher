@@ -81,6 +81,8 @@ jobs:
           install: false
 
       - uses: ./.github/actions/setup-bun-runtime
+        with:
+          defer-unzip: 'true'
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
@@ -120,6 +122,8 @@ jobs:
           install: false
 
       - uses: ./.github/actions/setup-bun-runtime
+        with:
+          defer-unzip: 'true'
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
@@ -155,6 +159,8 @@ jobs:
           install: false
 
       - uses: ./.github/actions/setup-bun-runtime
+        with:
+          defer-unzip: 'true'
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
