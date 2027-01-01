@@ -348,6 +348,7 @@ jobs:
           echo "TEST_DB_NAME=groupher_server_test_${{ matrix.partition }}" >> "$GITHUB_ENV"
 
       - name: Verify MCP tools contracts and Worker behavior
+        if: matrix.partition == 1
         working-directory: ${{ github.workspace }}
         run: pnpm --filter @groupher/mcp-server test
 
