@@ -4,8 +4,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-// 53137894076、53139303490 的文件耗时与各片准备耗时用于平衡 3 台 runner。
+// 53143556360、53144593884 的文件耗时与各片准备耗时用于平衡 4 台 runner。
 // 新文件默认进入第 3 片。每个文件始终由一个 worker 串行执行。
+const shardIds = ['1', '2', '3', '4']
 const groups = {
   1: ['workspace/monitor', 'community/inbox', 'workspace/kanban'],
   2: [
@@ -14,10 +15,14 @@ const groups = {
     'workspace/info',
     'workspace/docs-marker',
     'community/about',
-    'community/post/regressions',
-    'community/private-ticket',
     'community/post/read',
     'community/changelog/read',
+  ],
+  4: [
+    'community/post/regressions',
+    'community/private-ticket',
+    'community/post/detail-ssr',
+    'community/post/comment-page',
   ],
 }
 const files = Object.entries(groups).flatMap(([shard, names]) =>
@@ -27,7 +32,7 @@ const files = Object.entries(groups).flatMap(([shard, names]) =>
 export function shardFiles(shard) {
   const match = '**/*.live.spec.ts'
   if (!shard) return { testMatch: match }
-  assert(['1', '2', '3'].includes(shard), '无效浏览器分片')
+  assert(shardIds.includes(shard), '无效浏览器分片')
   if (shard === '3') return { testMatch: match, testIgnore: files.map(([file]) => '**/' + file) }
   return {
     testMatch: files.filter(([, owner]) => owner === shard).map(([file]) => '**/' + file),
@@ -37,7 +42,7 @@ export function shardFiles(shard) {
 const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 
 export function merge(shards, identity) {
-  assert.equal(shards.length, 3)
+  assert.equal(shards.length, shardIds.length)
   const { plan, inventory } = shards[0]
   assert.equal(plan.candidate, identity.commit)
   assert.equal(plan.baseline, identity.base)
@@ -95,7 +100,7 @@ export function merge(shards, identity) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [source, output] = process.argv.slice(2)
   const read = (path) => JSON.parse(readFileSync(path, 'utf8'))
-  const shards = [1, 2, 3].map((shard) => {
+  const shards = shardIds.map((shard) => {
     const root = join(source, 'e2e-evidence-' + process.env.GITHUB_RUN_ATTEMPT + '-' + shard)
     return {
       plan: read(join(root, 'scenario-plan.json')),

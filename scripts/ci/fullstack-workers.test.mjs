@@ -54,7 +54,7 @@ test('PR 与手动 full-e2e 都校验原生报告 worker 和版本身份', () =>
 test('仅普通 PR 按文件分片，其他入口保持单次执行', () => {
   const expression = workflow.match(/shard: \$\{\{ fromJSON\((.+)\) \}\}/)[1]
   const shards = new Function('github', 'inputs', `return JSON.parse(${expression})`)
-  assert.deepEqual(shards({ event_name: 'pull_request' }, {}), ['1', '2', '3'])
+  assert.deepEqual(shards({ event_name: 'pull_request' }, {}), ['1', '2', '3', '4'])
   for (const event_name of ['pull_request', 'workflow_dispatch', 'workflow_call']) {
     for (const inputs of [{ ssr_only: true }, { load_only: true }]) {
       assert.deepEqual(shards({ event_name }, inputs), ['single'])
@@ -72,10 +72,31 @@ test('Docs marker 由第 2 片执行，默认第 3 片排除该文件', () => {
   assert.ok(shardFiles('3').testIgnore.includes(file))
 })
 
-test('三片合并核对原生全量清单、身份和尝试，拒绝漏跑、重复与错片', () => {
+test('第 4 片独占四个完整文件，其他片不能重复执行', () => {
+  const expected = [
+    'community/post/regressions',
+    'community/private-ticket',
+    'community/post/detail-ssr',
+    'community/post/comment-page',
+  ].map((name) => '**/' + name + '.live.spec.ts')
+  assert.deepEqual(shardFiles('4').testMatch, expected)
+  for (const file of expected) {
+    assert.ok(!shardFiles('1').testMatch.includes(file))
+    assert.ok(!shardFiles('2').testMatch.includes(file))
+    assert.ok(shardFiles('3').testIgnore.includes(file))
+  }
+  assert.throws(() => shardFiles('5'))
+})
+
+test('四片合并核对原生全量清单、身份和尝试，拒绝漏跑、重复与错片', () => {
   const identity = { workflow: 'Full-stack', run: '1', attempt: '1', commit: 'head', base: 'base' }
   const plan = { candidate: 'head', baseline: 'base', id: 'plan', revision: 'head' }
-  const inventory = ['workspace/monitor', 'community/about', 'new/scenario'].map((name) => ({
+  const inventory = [
+    'workspace/monitor',
+    'community/about',
+    'new/scenario',
+    'community/post/comment-page',
+  ].map((name) => ({
     key: name,
     file: name + '.live.spec.ts',
   }))
@@ -107,11 +128,19 @@ test('三片合并核对原生全量清单、身份和尝试，拒绝漏跑、�
   }
   assert.deepEqual(
     merge(seal(shards), identity).samples.map(({ shard }) => shard),
-    [1, 2, 3],
+    [1, 2, 3, 4],
   )
   for (const corrupt of [
     (entries) => entries.pop(),
     (entries) => entries[0].report.samples.pop(),
+    (entries) => entries[3].report.samples.pop(),
+    (entries) => entries[1].report.samples.push(entries[3].report.samples[0]),
+    (entries) => {
+      entries[3].inventory = entries[3].inventory.slice(0, -1)
+    },
+    (entries) => {
+      entries[3].report.samples[0].file = 'new/scenario.live.spec.ts'
+    },
     (entries) => entries[1].report.samples.push(entries[1].report.samples[0]),
     (entries) => entries.reverse(),
     (entries) => {
@@ -192,6 +221,16 @@ esac
   }
 })
 
+test('Inbox 原生检查仅在第 1 片和手动单片执行', () => {
+  const condition = workflow.match(/if \[ "\$SCENARIO_INBOX" = 1 \] && (.+); then/)[1]
+  for (const shard of ['1', '2', '3', '4', '']) {
+    const result = spawnSync('bash', ['-c', condition], {
+      env: { ...process.env, SCENARIO_E2E_SHARD: shard },
+    })
+    assert.equal(result.status === 0, shard === '1' || shard === '')
+  }
+})
+
 test('仅首片发布 PG，BS2 与 BS3 分别由第 2、3 片执行并留证', () => {
   const action = readFileSync('.github/actions/postgres-cache/action.yml', 'utf8')
   assert.match(action, /key: postgres-v1-pr-\$\{\{ github.event.pull_request.number \}/)
@@ -213,7 +252,7 @@ test('仅首片发布 PG，BS2 与 BS3 分别由第 2、3 片执行并留证', (
     assert.ok(artifact.includes(`matrix.shard == 'single' || matrix.shard == '${owner}'`))
     assert.ok(artifact.includes('!inputs.load_only && !inputs.ssr_only'))
     assert.match(workflow, /name: Run browser scenarios\n\s+if: .*\(!inputs.load_only\)/)
-    for (const shard of ['1', '2', '3', 'single']) {
+    for (const shard of ['1', '2', '3', '4', 'single']) {
       assert.equal(enabled({ shard }, {}), [owner, 'single'].includes(shard) ? '1' : '0')
       assert.equal(enabled({ shard }, { ssr_only: true }), '0')
       assert.equal(enabled({ shard }, { load_only: true }), '0')
@@ -221,22 +260,24 @@ test('仅首片发布 PG，BS2 与 BS3 分别由第 2、3 片执行并留证', (
   }
 })
 
-test('文档快速路径要求三个分片都独立确认，任何缺失都进入正式汇总', () => {
+test('文档快速路径要求四个分片都独立确认，任何缺失都进入正式汇总', () => {
   const outputs = [...workflow.matchAll(/docs-(\d): \$\{\{ (.+) \}\}/g)]
-  assert.equal(outputs.length, 3)
+  assert.equal(outputs.length, 4)
   const conditions = workflow.match(/name: Reconcile the run[^]*?if: \$\{\{ (.+) \}\}/)[1]
   const reconcile = new Function(
     'needs',
     `return (${conditions.replaceAll(/docs-(\d)/g, 'docs$1')})`,
   )
   for (const values of [
-    ['true', 'true', 'true'],
-    ['false', 'true', 'true'],
-    ['true', '', 'true'],
-    ['true', 'true', undefined],
+    ['true', 'true', 'true', 'true'],
+    ['false', 'true', 'true', 'true'],
+    ['true', '', 'true', 'true'],
+    ['true', 'true', undefined, 'true'],
+    ['true', 'true', 'true', 'false'],
+    ['true', 'true', 'true', undefined],
   ]) {
     const merged = {}
-    for (const shard of ['1', '2', '3']) {
+    for (const shard of ['1', '2', '3', '4']) {
       const steps = { docs: { outputs: { docsOnly: values[Number(shard) - 1] } } }
       for (const [, key, expression] of outputs) {
         const evaluate = new Function(

@@ -6,7 +6,7 @@
 
 - 同一 PR 编号和 head SHA 下，GraphQL 与 Documentation 共用一个作业队列，Dev Hub 与 Icons contracts 共用另一个。各队列用 `queue: max` 保留等待中的作业，按实际入队顺序执行。推送按 run ID 和尝试次数隔离。原工作流触发、过期取消、检查名及失败传播均保留，Icons Bundle 独立执行。对照[第四轮全栈](https://github.com/groupher/groupher/actions/runs/53135737387)第 3 片启动前的 131 秒等待，分别核对各片启动时间、四项检查完成时间和整轮耗时。若出现漏跑、意外取消或总耗时增加，移除四个作业新增的 `concurrency` 块，保留原工作流级配置，同步撤下队列断言后重跑。
 
-- [全栈场景](../../infra/tooling/acceptance/scenarios.md#比较策略和产物)在普通 PR 以三片、每片两个 worker 执行完整清单。独立汇总核对原生场景、分片归属、业务步骤和失败传播。手动单片保留对照入口。
+- [全栈场景](../../infra/tooling/acceptance/scenarios.md#比较策略和产物)在普通 PR 以四片、每片两个 worker 执行完整清单。独立汇总核对原生场景、分片归属、业务步骤和失败传播。手动单片保留对照入口。
 - [性能检查](../../../.github/workflows/scenario-performance.yml)在同一 Runner 上分别准备基线与候选，独立空库迁移并串行测量 SQL。两侧按各自输入复用依赖和应用 BEAM，缓存失配时冷编译。PostgreSQL 仅复用已校验镜像，每次重新建库。具体身份检查与回退见[场景指南](../../infra/tooling/acceptance/scenarios.md#比较策略和产物)。
 - [后端检查](../../../.github/workflows/backend-tests.yml)的八片测试立即启动。Validate backend 与 Seed、Workspace 验证等待 `setup` 结束后并行执行。预热失败仍执行两项验证，原失败继续生效。各任务独立安装依赖、编译并准备数据库。保留 `mix compile --warnings-as-errors`、[独立空库迁移](../../../backend/api/scripts/fresh_db_migrations.sh)和 Search 切换验证。第 7 片完成原生测试后，在专用空库 `groupher_server_search_cutover_test` 单独执行两项切换用例。各片在 `backend/api` 目录设置 `MIX_ENV=test` 和 `MIX_TEST_PARTITION`，使用原生 Mix 分片及双格式器。
 
