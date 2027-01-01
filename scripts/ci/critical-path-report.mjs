@@ -7,17 +7,91 @@ import { pathToFileURL } from 'node:url'
 const seconds = (start, end) => {
   const a = Date.parse(start)
   const b = Date.parse(end)
-  return Number.isFinite(a) && Number.isFinite(b) ? Math.max(0, (b - a) / 1000) : null
+  return Number.isFinite(a) && Number.isFinite(b) && b >= a ? (b - a) / 1000 : null
 }
 const sum = (values) => values.reduce((total, value) => total + (value ?? 0), 0)
 
-/**
- * 按 SHA 汇总 API 或离线输入中的全部运行尝试，区分墙钟、Job 成本与未知时间。
- * @param {{sha: string, observedAt?: string, attempts: Array<{run: object, jobs: object[]}>}} input
- * @returns {object} 含工作流汇总、分片、SQL 分段及统计限制的只读报告。
- */
-export function report(input) {
-  const attempts = input.attempts.map(({ run, jobs }) => ({
+// 区间采用左闭右开，结束与开始同秒时不重复占槽。
+function usage(jobs) {
+  const events = []
+  let runnerSeconds = 0
+  let missing = 0
+  let unassigned = 0
+  for (const job of jobs) {
+    if (job.carriedOver) continue
+    if (!job.runnerId) {
+      unassigned++
+      continue
+    }
+    const start = Date.parse(job.startedAt)
+    const end = Date.parse(job.completedAt)
+    if (job.elapsedSeconds === null) {
+      missing++
+      continue
+    }
+    runnerSeconds += job.elapsedSeconds
+    if (end > start) events.push([start, 1], [end, -1])
+  }
+  let active = 0
+  let peak = 0
+  for (const [, delta] of events.sort(([a, x], [b, y]) => a - b || x - y)) {
+    active += delta
+    peak = Math.max(peak, active)
+  }
+  return { runnerSeconds, peak, missing, unassigned }
+}
+
+function sampledOverlap(target, context) {
+  const start = Date.parse(target.attempt === 1 ? target.createdAt : target.startedAt)
+  const end = Math.max(
+    ...target.jobs
+      .filter((job) => !job.carriedOver && job.elapsedSeconds !== null)
+      .map((job) => Date.parse(job.completedAt)),
+  )
+  if (!target.pr || !Number.isFinite(start) || !(end > start)) return null
+  const otherPR = []
+  const olderSHA = []
+  let unknown = 0
+  for (const sample of context) {
+    if (!sample.pr || !sample.sha || !Number.isFinite(Date.parse(sample.createdAt))) {
+      unknown++
+      continue
+    }
+    if (sample.pr === target.pr) {
+      if (sample.sha === target.sha) continue
+      const earlier = Date.parse(sample.firstCreatedAt)
+      const current = Date.parse(target.firstCreatedAt)
+      if (!Number.isFinite(earlier) || !Number.isFinite(current) || earlier === current) {
+        unknown++
+        continue
+      }
+      if (earlier > current) continue
+    }
+    const destination = sample.pr === target.pr ? olderSHA : otherPR
+    for (const job of sample.jobs) {
+      if (job.carriedOver) continue
+      const from = Math.max(start, Date.parse(job.startedAt))
+      const to = Math.min(end, Date.parse(job.completedAt))
+      if (!job.runnerId || job.elapsedSeconds === null) {
+        destination.push(job)
+      } else if (to > from) {
+        destination.push({
+          runnerId: job.runnerId,
+          startedAt: new Date(from).toISOString(),
+          completedAt: new Date(to).toISOString(),
+          elapsedSeconds: (to - from) / 1000,
+        })
+      }
+    }
+  }
+  return { otherPR: usage(otherPR), olderSHA: usage(olderSHA), unknownAttempts: unknown }
+}
+
+function normalize({ run, jobs }) {
+  const prs = run.pull_requests
+  return {
+    pr: run.event === 'pull_request' && prs?.length === 1 ? prs[0].number : null,
+    sha: run.head_sha,
     runId: run.id,
     workflow: run.name,
     attempt: run.run_attempt,
@@ -31,7 +105,12 @@ export function report(input) {
       run.status === 'completed' ? seconds(run.run_started_at, run.updated_at) : null,
     launchDelaySeconds: seconds(run.created_at, run.run_started_at),
     jobs: jobs.map((job) => ({
+      createdAt: job.created_at ?? null,
+      startedAt: job.started_at ?? null,
+      completedAt: job.completed_at ?? null,
+      waitSeconds: seconds(job.created_at, job.started_at),
       id: job.id,
+      runnerId: job.runner_id ?? null,
       name: job.name,
       conclusion: job.conclusion,
       startDelaySeconds: seconds(run.run_started_at, job.started_at),
@@ -49,7 +128,24 @@ export function report(input) {
         elapsedSeconds: seconds(step.started_at, step.completed_at),
       })),
     })),
-  }))
+  }
+}
+
+/**
+ * 按 SHA 汇总 API 或离线输入中的全部运行尝试，区分墙钟、Job 成本与未知时间。
+ * @param {{sha: string, observedAt?: string, attempts: Array<{run: object, jobs: object[]}>}} input
+ * @returns {object} 含工作流汇总、分片、SQL 分段及统计限制的只读报告。
+ */
+export function report(input) {
+  const attempts = input.attempts.map(normalize)
+  const context = input.context?.map(normalize)
+  const samples = [...attempts, ...(context ?? [])]
+  const created = new Map(
+    samples.filter((row) => row.attempt === 1).map((row) => [row.runId, row.createdAt]),
+  )
+  for (const row of samples) row.firstCreatedAt = created.get(row.runId) ?? null
+  const ids = samples.map(({ runId, attempt }) => `${runId}:${attempt}`)
+  if (new Set(ids).size !== ids.length) throw new Error('重复采样同一运行 attempt')
   const workflows = [...new Set(attempts.map((attempt) => attempt.workflow))].map((name) => {
     const group = attempts.filter((attempt) => attempt.workflow === name)
     const successful = group.filter((attempt) => attempt.conclusion === 'success')
@@ -71,17 +167,15 @@ export function report(input) {
       jobsWithoutDuration: group
         .flatMap((attempt) => attempt.jobs)
         .filter((job) => job.elapsedSeconds === null).length,
-      runnerSeconds: sum(
-        group.flatMap((attempt) =>
-          attempt.jobs.filter((job) => !job.carriedOver).map((job) => job.elapsedSeconds),
-        ),
-      ),
+      runnerSeconds: usage(group.flatMap(({ jobs }) => jobs)).runnerSeconds,
       // 取消整次运行之前已完成的 Job 也消耗资源，因此按整次取消运行累加。
       cancelledRunSeconds: sum(
         group
           .filter((attempt) => attempt.conclusion === 'cancelled')
           .flatMap((attempt) =>
-            attempt.jobs.filter((job) => !job.carriedOver).map((job) => job.elapsedSeconds),
+            attempt.jobs
+              .filter((job) => !job.carriedOver && job.runnerId)
+              .map((job) => job.elapsedSeconds),
           ),
       ),
     }
@@ -93,10 +187,15 @@ export function report(input) {
       '未配置 required checks，不能把所有工作流完成时间视为正式签收时间。',
       'Job 启动延迟无法分离依赖、并发组和 Runner 排队。',
       'updated_at 为终态近似时间；SQL 仅按现有步骤名称识别，缺少分段步骤时保持未知。',
-      '仅统计指定 SHA；同一 PR 旧 SHA 的取消成本需要分别采样。',
-      'runnerSeconds 仅累加已知 Job 时长并排除早于本次 attempt 启动的沿用 Job；缺失项单独列出。',
+      'waitSeconds 使用 Job 创建到启动时间；负值、无效或缺失时间记为 null。未完成或缺少时间的 Job 不计入已知峰值和累计。',
+      '峰值按已知 Job 区间计算，不能推断实际槽位或依赖关系；末尾路径只表示最后完成的 Job。',
+      '同期样本仅含显式传入的运行，按首次创建或重跑启动至最后已知 Job 完成时间裁剪；旧 SHA 按同 PR 更早创建的运行推断，非完整仓库统计。',
+      'runnerSeconds 仅累加有 runner_id 的已知 Job 时长，排除沿用 Job；unassigned 统计无分配记录，missing 统计已分配但缺少时长。',
     ],
     workflows,
+    usage: usage(attempts.flatMap(({ jobs }) => jobs)),
+    contextAttempts:
+      context?.map(({ runId, attempt, pr, sha }) => ({ runId, attempt, pr, sha })) ?? null,
     attempts: attempts.map((attempt) => {
       const failedSteps = attempt.jobs.flatMap((job) =>
         job.steps
@@ -109,6 +208,17 @@ export function report(input) {
       failedSteps.sort((a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt))
       return {
         ...attempt,
+        usage: usage(attempt.jobs),
+        jobsWithoutWait: attempt.jobs.filter((job) => !job.carriedOver && job.waitSeconds === null)
+          .length,
+        overlap: context ? sampledOverlap(attempt, context) : null,
+        lastJobs: attempt.jobs
+          .filter((job) => !job.carriedOver && job.elapsedSeconds !== null)
+          .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt))
+          .filter(
+            (job, _, sorted) => Date.parse(job.completedAt) === Date.parse(sorted[0].completedAt),
+          )
+          .map(({ id, name, completedAt }) => ({ id, name, completedAt })),
         partitions: attempt.jobs.filter((job) => /partition|shard/i.test(job.name)),
         sqlComparisons: attempt.jobs
           .filter((job) => /sql/i.test(job.name))
@@ -155,21 +265,36 @@ export function collect(repo, sha, runId, readApi = api) {
         (page) => page.workflow_runs,
       )
   if (runs.some((run) => run.head_sha !== sha)) throw new Error('运行 SHA 与指定 SHA 不一致')
-  const attempts = runs.flatMap((latest) =>
+  const attempts = readAttempts(repo, runs, readApi)
+  return { sha, observedAt: new Date().toISOString(), attempts }
+}
+
+function readAttempts(repo, runs, readApi) {
+  return runs.flatMap((latest) =>
     Array.from({ length: latest.run_attempt }, (_, i) => {
       const attempt = i + 1
       const endpoint = `repos/${repo}/actions/runs/${latest.id}/attempts/${attempt}`
       const run = readApi(endpoint)[0]
+      if (run.head_sha !== latest.head_sha || run.run_attempt !== attempt || run.id !== latest.id) {
+        throw new Error('运行 attempt 身份不一致')
+      }
       const jobs = readApi(`${endpoint}/jobs?per_page=100`).flatMap((page) => page.jobs)
       return { run, jobs }
     }),
   )
-  return { sha, observedAt: new Date().toISOString(), attempts }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2)
   try {
+    const sampleAt = args.indexOf('--context')
+    const samples = sampleAt < 0 ? [] : args.splice(sampleAt).slice(1)
+    if (
+      sampleAt >= 0 &&
+      (!samples.length || samples.some((id) => !/^\d+$/.test(id)) || args[0] === '--fixture')
+    ) {
+      throw new Error('--context 需要一个或多个数字运行 ID')
+    }
     const input =
       args[0] === '--fixture'
         ? JSON.parse(readFileSync(args[1], 'utf8'))
@@ -177,9 +302,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
           ? collect(args[0], args[1], args[3])
           : (() => {
               throw new Error(
-                '用法: node scripts/ci/critical-path-report.mjs owner/repo SHA [--run RUN_ID] | --fixture file.json',
+                '用法: node scripts/ci/critical-path-report.mjs owner/repo SHA [--run RUN_ID] [--context RUN_ID ...] | --fixture file.json',
               )
             })()
+    if (samples.length) {
+      const runs = samples.flatMap((id) => api(`repos/${args[0]}/actions/runs/${id}`))
+      input.context = readAttempts(args[0], runs, api)
+    }
     console.log(JSON.stringify(report(input), null, 2))
   } catch (error) {
     console.error(error.message)

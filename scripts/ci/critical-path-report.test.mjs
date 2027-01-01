@@ -1,5 +1,6 @@
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
 import { collect, report } from './critical-path-report.mjs'
 
 const at = (minute) => `2026-12-31T00:${String(minute).padStart(2, '0')}:00Z`
@@ -18,6 +19,7 @@ const attempt = (number, conclusion, start, end, jobs) => ({
 })
 const job = (name, start, end, conclusion = 'success', steps = []) => ({
   name,
+  runner_id: 42,
   started_at: at(start),
   completed_at: at(end),
   conclusion,
@@ -82,7 +84,7 @@ test('单次运行限制请求范围、保留全部 attempt 并拒绝 SHA 不匹
   const read = (endpoint) => {
     requests.push(endpoint)
     if (endpoint.endsWith('/jobs?per_page=100')) return [{ jobs: [] }]
-    return [{ id: 42, head_sha: sha, run_attempt: 2 }]
+    return [{ id: 42, head_sha: sha, run_attempt: endpoint.endsWith('/1') ? 1 : 2 }]
   }
   const input = collect('groupher/groupher', sha, '42', read)
   assert.equal(input.attempts.length, 2)
@@ -178,7 +180,7 @@ test('校验后的大写 SHA 规范为小写后再请求与匹配', () => {
     if (path.includes('head_sha='))
       return [{ workflow_runs: [{ id: 42, head_sha: sha, run_attempt: 1 }] }]
     if (path.includes('/jobs?')) return [{ jobs: [] }]
-    return [{ head_sha: sha }]
+    return [{ head_sha: sha, id: 42, run_attempt: 1 }]
   }
   assert.equal(collect('groupher/groupher', sha.toUpperCase(), undefined, read).sha, sha)
   assert.ok(paths[0].includes(`head_sha=${sha}`))
@@ -212,4 +214,89 @@ test('首次 attempt 的 Job 时间早于运行时间也不按沿用任务扣除
   assert.equal(result.attempts[0].jobs[0].carriedOver, false)
   assert.equal(result.workflows[0].runnerSeconds, 120)
   assert.equal(result.workflows[0].cancelledRunSeconds, 120)
+})
+
+test('按 attempt 区分等待与执行，同秒交接不重复占槽，缺失时间显式保留', () => {
+  const data = attempt(1, 'success', 1, 8, [
+    { ...job('setup', 2, 4), created_at: at(1) },
+    job('tests', 4, 7),
+    job('lint', 5, 7),
+    job('missing', 6, null),
+  ])
+  const result = report({ sha: 'abc', attempts: [data] })
+  const [run] = result.attempts
+  assert.equal(run.jobs[0].waitSeconds, 60)
+  assert.equal(run.jobs[1].waitSeconds, null)
+  assert.deepEqual(run.usage, { runnerSeconds: 420, peak: 2, missing: 1, unassigned: 0 })
+  assert.deepEqual(result.usage, run.usage)
+  assert.deepEqual(
+    run.lastJobs.map((job) => job.name),
+    ['tests', 'lint'],
+  )
+  assert.equal(run.overlap, null)
+})
+
+test('仅按实际交叠区间统计其他 PR 和同 PR 旧 SHA，缺失身份单列', () => {
+  const sample = (id, pr, sha, created, jobs) => {
+    const data = attempt(1, 'success', created, 10, jobs)
+    Object.assign(data.run, {
+      id,
+      event: 'pull_request',
+      pull_requests: pr ? [{ number: pr }] : [],
+      head_sha: sha,
+      created_at: at(created),
+    })
+    return data
+  }
+  const target = sample(1, 789, 'abc', 4, [job('test', 6, 9)])
+  const input = {
+    sha: 'abc',
+    attempts: [target],
+    context: [
+      sample(2, 789, 'old', 1, [job('old', 2, 5)]),
+      sample(3, 792, 'other', 3, [job('other', 7, 12), job('missing', 9, null)]),
+      sample(4, 789, 'new', 6, [job('new', 7, 9)]),
+      sample(5, null, 'unknown', 3, []),
+    ],
+  }
+  assert.deepEqual(report(input).attempts[0].overlap, {
+    otherPR: { runnerSeconds: 120, peak: 1, missing: 1, unassigned: 0 },
+    olderSHA: { runnerSeconds: 60, peak: 1, missing: 0, unassigned: 0 },
+    unknownAttempts: 1,
+  })
+  assert.throws(() => report({ ...input, context: [target] }), /重复采样/)
+})
+
+test('重跑只计启动至最后 Job 完成，旧 SHA 按首次创建判断，无分配不计资源', () => {
+  const first = attempt(1, 'failure', 1, 3, [job('first', 1, 2)])
+  const retry = attempt(2, 'success', 10, 20, [
+    job('retry', 11, 13),
+    { ...job('skipped', 11, 12, 'skipped'), runner_id: null },
+    { ...job('cancelled', 11, 12, 'cancelled'), runner_id: 0 },
+  ])
+  for (const { run } of [first, retry])
+    Object.assign(run, {
+      created_at: at(1),
+      event: 'pull_request',
+      pull_requests: [{ number: 789 }],
+      head_sha: 'abc',
+    })
+  const previous = attempt(1, 'cancelled', 0, 18, [job('old', 2, 16)])
+  Object.assign(previous.run, {
+    id: 8,
+    event: 'pull_request',
+    pull_requests: [{ number: 789 }],
+    head_sha: 'old',
+  })
+  const newer = attempt(1, 'success', 5, 18, [job('new', 6, 16)])
+  Object.assign(newer.run, { ...previous.run, id: 9, created_at: at(5), head_sha: 'new' })
+  const result = report({ sha: 'abc', attempts: [first, retry], context: [previous, newer] })
+  assert.deepEqual(result.attempts[1].usage, {
+    runnerSeconds: 120,
+    peak: 1,
+    missing: 0,
+    unassigned: 2,
+  })
+  assert.equal(result.attempts[1].overlap.olderSHA.runnerSeconds, 180)
+  assert.equal(result.workflows[0].runnerSeconds, 180)
 })
