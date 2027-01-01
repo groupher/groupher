@@ -118,7 +118,10 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
     try do
       case execute_receipt_transaction(
              fn ->
-               TransactionSettings.configure!(@database_lock_timeout_ms, @database_lock_timeout_ms)
+               TransactionSettings.configure!(
+                 @database_lock_timeout_ms,
+                 @database_lock_timeout_ms
+               )
 
                case Store.claim(
                       initiator_key,
