@@ -25,7 +25,7 @@ describe('buildWallpaperPublishPlan', () => {
     expect(plan).not.toHaveProperty('renderSpec')
   })
 
-  it('builds one generated plan with the fixed responsive target matrix', () => {
+  it('freezes the responsive target matrix before later draft mutation', () => {
     const wallpaper = {
       ...initState({}).light,
       source: GRADIENT_WALLPAPER_NAME.AMBER_MAUVE,
@@ -40,22 +40,9 @@ describe('buildWallpaperPublishPlan', () => {
     expect(plan.targets).toHaveLength(4)
     expect(plan.theme).toBe('light')
     expect(plan.renderSpec).toBeDefined()
-  })
 
-  it('freezes the render input before later draft mutation', () => {
-    const wallpaper = {
-      ...initState({}).light,
-      source: GRADIENT_WALLPAPER_NAME.AMBER_MAUVE,
-      type: WALLPAPER_TYPE.GRADIENT,
-    }
-
-    const plan = buildWallpaperPublishPlan({ ...baseInput, wallpaper })
-    const renderSpec = JSON.stringify(plan.type === 'generated' ? plan.renderSpec : null)
+    const renderSpec = JSON.stringify(plan.renderSpec)
     wallpaper.gradient = null
-
-    expect(plan.type).toBe('generated')
-    if (plan.type !== 'generated') return
-
     expect(JSON.stringify(plan.renderSpec)).toBe(renderSpec)
   })
 })

@@ -19,7 +19,8 @@ import ItemCardLayout from '../KanbanLayout/ItemCardLayout'
 import PostLayout from '../PostLayout'
 import TagLayout from '../TagLayout'
 
-const { edits, salon } = vi.hoisted(() => ({
+const { edits, salon, kanban } = vi.hoisted(() => ({
+  kanban: { full: false },
   edits: {
     avatar: vi.fn(),
     brand: vi.fn(),
@@ -70,7 +71,7 @@ vi.mock('../../logic/usePost', () => ({
 vi.mock('../../logic/useKanban', () => ({
   default: () => ({
     edit: edits.kanban,
-    kanbanCardLayout: KANBAN_CARD_LAYOUT.SIMPLE,
+    kanbanCardLayout: kanban.full ? KANBAN_CARD_LAYOUT.FULL : KANBAN_CARD_LAYOUT.SIMPLE,
     isKanbanCardLayoutTouched: false,
   }),
 }))
@@ -87,6 +88,7 @@ vi.mock('../../logic/useTags/useTagLayout', () => ({
 describe('Appearance layout selectors', () => {
   beforeEach(() => {
     for (const edit of Object.values(edits)) edit.mockClear()
+    kanban.full = false
   })
 
   it.each([
@@ -149,7 +151,7 @@ describe('Appearance layout selectors', () => {
   ])(
     '$field shows the current layout and edits the selected option',
     ({ Component, edit, field, count, index, value }) => {
-      render(<Component />)
+      const { rerender } = render(<Component />)
 
       const buttons = screen.getAllByRole('button')
       expect(buttons).toHaveLength(count)
@@ -165,6 +167,14 @@ describe('Appearance layout selectors', () => {
 
       fireEvent.click(buttons[index])
       expect(edit).toHaveBeenCalledExactlyOnceWith(value, field)
+
+      if (field === FIELD.KANBAN_CARD_LAYOUT) {
+        expect(buttons[index].firstElementChild).toHaveAttribute('data-state', 'idle')
+        kanban.full = true
+        rerender(<Component />)
+        expect(buttons[index]).toHaveAttribute('aria-pressed', 'true')
+        expect(buttons[index].firstElementChild).toHaveAttribute('data-state', 'active')
+      }
     },
   )
 })
