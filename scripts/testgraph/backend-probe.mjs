@@ -6,7 +6,10 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { key, testPath } from './archive.mjs'
+import { eventTargets as targets, select } from './backend-selection.mjs'
 import { collect, runMix } from './daily.mjs'
+
+export { select } from './backend-selection.mjs'
 
 const api = resolve(import.meta.dirname, '../../backend/api')
 const git = (...args) => execFileSync('git', args, { cwd: api, encoding: 'utf8' }).trim()
@@ -20,13 +23,7 @@ const inventory = (ref = 'HEAD') =>
     .split('\0')
     .filter(testPath)
     .sort()
-const targets = [
-  'GroupherServer.EventHub.transaction/2',
-  'GroupherServer.EventHub.Publication.transaction/2',
-  'GroupherServer.EventHub.Runner.run/3',
-  'GroupherServer.EventHub.Runner.consume/4',
-  'GroupherServer.CMS.Command.Receipt.Runner.execute/8',
-]
+
 const modules = [...new Set(targets.map((target) => target.slice(0, target.lastIndexOf('.'))))]
 const elapsed = (start) => Math.round(performance.now() - start)
 
@@ -59,24 +56,6 @@ function analyze(cwd) {
       paths.filter((path) => targets.includes(path.at(-1))).map((path) => ({ file, path })),
     ),
   )
-}
-
-/** 仅按实际事务和唤醒入口的前后消费者并集及变更测试选测，保留未证明的完整义务。 */
-export function select({ before, current, tests, files }) {
-  const known = new Set(files)
-  const hits = [...before, ...current].filter(({ file }) => testPath(file))
-  const direct = new Set(tests)
-  const indirect = new Set()
-  for (const { file, path } of hits) {
-    assert(known.has(file) && targets.includes(path.at(-1)))
-    if (path.length === 1) direct.add(file)
-    else indirect.add(file)
-  }
-  const selected = [...new Set([...direct, ...indirect])].sort()
-  assert(
-    selected.length && selected.length < files.length && selected.every((file) => known.has(file)),
-  )
-  return { selected, direct: [...direct].sort(), indirect: [...indirect].sort(), hits }
 }
 
 function analyzeTree(ref, temp) {
@@ -207,7 +186,7 @@ function receipt(path, exit, identity) {
   return { ...identity, ...suite, cases, exit }
 }
 
-function execute() {
+async function execute() {
   const { commit, run, attempt, temp } = context()
   const { PR_BASE: base, PR_HEAD: head, TEST_DB_NAME: database } = process.env
   const [parent, candidate, extra] = git('show', '-s', '--format=%P', commit).split(' ')
@@ -220,7 +199,40 @@ function execute() {
   const path = join(temp, 'testgraph-probe.json')
   const result = { commit, run, attempt, database, args }
   try {
-    result.plan = plan(parent, commit, temp, head, base)
+    if (process.env.TESTGRAPH_PROBE_MODE === 'credentials') {
+      const { businessScope } = await import('./backend-scope.mjs')
+      const business = businessScope({
+        base: 'e7bb79d4b9035c765e7d7bc30beafccddbff962e^',
+        head: 'e7bb79d4b9035c765e7d7bc30beafccddbff962e',
+        execution: commit,
+        sources: [
+          'lib/groupher_server/auth/credential_management.ex',
+          'lib/groupher_server_web/graphql/pagi_cost.ex',
+        ],
+        targets: [
+          'GroupherServer.Auth.CredentialManagement.page_size/1',
+          'GroupherServerWeb.GraphQL.PagiCost.for_offset/1',
+        ],
+      })
+      for (const { file, execution } of business.sources)
+        assert.equal(git('hash-object', file), execution)
+      const mergeBase = git('merge-base', base, head)
+      result.plan = {
+        ...business,
+        business: { base: business.base, head: business.head, sources: business.sources },
+        base: parent,
+        eventBase: base,
+        head: commit,
+        prHead: head,
+        mergeBase,
+        prChanged: git('diff', '--name-only', '-z', mergeBase, head, '--', ':/')
+          .split('\0')
+          .filter(Boolean),
+      }
+    } else {
+      assert.equal(process.env.TESTGRAPH_PROBE_MODE || 'eventhub', 'eventhub')
+      result.plan = plan(parent, commit, temp, head, base)
+    }
     const start = performance.now()
     execFileSync(
       'mix',
@@ -386,7 +398,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (command === 'select') {
     const head = git('rev-parse', 'HEAD')
     console.log(JSON.stringify(plan(base, tree ?? head, temp, head, base, Boolean(tree))))
-  } else if (command === 'run') execute()
+  } else if (command === 'run') await execute()
   else if (command === 'native') native()
   else if (command === 'verify') verify(base)
   else throw new Error('invalid-command')

@@ -62,17 +62,42 @@ test('仅指定 PR 在原生和 Search 后独立执行，按 attempt 隔离上�
   )
   assert.ok(
     yaml.indexOf('Upload file timings') <
-      yaml.indexOf('Execute independent EventHub transaction probe'),
+      yaml.indexOf('Execute independent business TestGraph probe'),
   )
-  const guard = "github.event_name == 'pull_request' && github.event.pull_request.number == 789 && contains(github.event.pull_request.labels.*.name, 'testgraph-eventhub')"
-  const checks = yaml.split('\n').filter(line => line.includes('github.event.pull_request.number == 789'))
-  assert.equal(checks.length, 8)
-  assert.ok(checks.every(line => line.includes(guard)))
-  assert.ok(checks[0].includes("matrix.partition == 7 && '0' || '2'"))
-  assert.ok(checks.at(-1).includes('!cancelled()'))
+  assert.ok(
+    yaml.includes(
+      "if: github.event_name == 'pull_request' && github.event.pull_request.number == 789",
+    ),
+  )
+  assert.ok(yaml.includes("'[testgraph-credentials-v1]'"))
+  assert.ok(yaml.includes('test "$(git rev-parse HEAD^2)" = "$PR_HEAD"'))
+  assert.ok(yaml.includes('elif [[ "$EVENTHUB_LABEL" == true ]]'))
+  assert.ok(yaml.includes("needs.test.outputs.probe != ''"))
+  assert.ok(yaml.indexOf('Upload file timings') < yaml.indexOf('Fetch historical business sample'))
+  assert.ok(
+    yaml.indexOf('Fetch historical business sample') <
+      yaml.indexOf('Execute independent business TestGraph probe'),
+  )
+  assert.ok(yaml.includes("steps.probe.outputs.mode != '' && matrix.partition == 7"))
   assert.ok(yaml.includes("if: ${{ !cancelled() && steps.native_tests.outcome == 'success' }}"))
   assert.ok(yaml.includes("if: ${{ !cancelled() && steps.timing.outcome == 'success' }}"))
   assert.match(yaml, /TEST_DB_NAME: groupher_server_testgraph_probe/)
   assert.match(yaml, /pattern: testgraph-native-\$\{\{ github.run_attempt \}\}-\*/)
   assert.match(yaml, /name: testgraph-probe-\$\{\{ github.run_attempt \}\}/)
+})
+
+test('业务样本显式使用独立目标签名，保留捕获引用的间接调用路径', () => {
+  const signature = 'GroupherServerWeb.GraphQL.PagiCost.for_offset/1'
+  const input = {
+    files,
+    targets: [signature],
+    tests: [],
+    before: [],
+    current: [{ file: files[2], path: ['Schema.complexity/0', signature] }],
+  }
+  const result = select(input)
+  assert.deepEqual(result.selected, [files[2]])
+  assert.deepEqual(result.indirect, [files[2]])
+  assert.deepEqual(result.direct, [])
+  assert.throws(() => select({ ...input, targets: [target] }))
 })

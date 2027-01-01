@@ -30,6 +30,16 @@
 
 分别扫描基线与变更后的源码，把两次 consumers 文件并集加入原有必测合同，另行核对独立原生追踪。分析失败或归属不明时保留完整范围。该工具按完整模块、词法别名、函数名及元数解析，补充结构体构造、模式匹配和委托关系，回调展示一条可能路径，无法确定实际分派的实现。复杂别名、宏、跨进程调用及动态字符串仍可能漏识别。输出仅用于补充调查，未接入默认验证或策略签发。
 
+## CI 独立业务选测对照
+
+[业务范围规划器](backend-scope.mjs) 接受真实业务 `base/head`、待执行提交、源码路径和明确 MFA。分别扫描历史基线与执行树，将两侧消费者及历史业务补丁修改的测试并集交给现有 [执行与核销器](backend-probe.mjs)。源码必须在业务范围内变化，且执行树与历史业务 head 的对应 blob 一致，否则拒绝实验。历史补丁不是当前 PR 全部范围；产物分别记录历史 `business`、累计 PR 的 `mergeBase/prChanged` 与实际合成 `head`。
+
+`consumers.exs` 可直接接收 `GroupherServer.Auth.CredentialManagement.page_size/1` 等明确 MFA。函数根保留同模块的间接调用，不再先以全部公开函数的最短路径覆盖。新增函数在旧树缺失时标为 `signature-absent`；执行树缺失签名则拒绝规划。`targetsWithoutConsumerPaths` 标出尚无静态消费者路径的目标，不能把变更测试并集称作图命中。模块名形式仍用于原有只读调查。
+
+仅 PR #789 最新 head 的提交标题含 `[testgraph-credentials-v1]` 才开启 Credentials 实验，先验证合成提交第二父。八片原生全量保持不变，上传逐用例收据。第 7 片在原生、Search 与计时上传后，获取完整 PR 和样本历史并确认 merge-base，使用独立数据库执行选中测试；正常执行不做故障注入。汇总核对同次运行、尝试、合成提交、八片完整清单以及选中身份和状态。后续普通提交自动关闭；同 head 的 Actions rerun 可复现。Credentials 优先于原有 EventHub 标签，两种实验互斥。
+
+当前 Credentials 样本来自 #785：`e7bb79d4b^ → e7bb79d4b` 中的 `page_size/1` 与 `PagiCost.for_offset/1`。后者的 Schema complexity 回调尚无完整静态边，动态分派、宏、跨进程及 `Persist/Publication.inserted` 也未证明。本实验始终 `requiresFull=true`，不能替代正式门禁。无真实失败样本时 `missedFailures=null`，不能据此宣称没有漏选。等待、冷启动、建库、规划、执行、核销应分别计时，累计执行差异不能当作 PR 墙钟收益。
+
 ## 正常本地验证的自动影子测量
 
 日常 `--testgraph` 本地入口默认打开成本观测，CI 不启用。只随原定命令执行，不为采集追加验证。用 `TESTGRAPH_DEV_COST=0` 关闭自动预测、成本对账和默认三域采集。仅关闭三域探针可设置 `TESTGRAPH_DOMAIN_AUDIT=0`。若需要原有 Monitor 单域模式，可同时指定 `TESTGRAPH_MONITOR_AUDIT=1` 和 `TESTGRAPH_DOMAIN_AUDIT=0`。
