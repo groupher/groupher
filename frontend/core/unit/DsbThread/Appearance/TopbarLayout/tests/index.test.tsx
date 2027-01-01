@@ -106,7 +106,7 @@ vi.mock('~/ui/ColorSelector', () => ({
 }))
 
 describe('<TopbarLayout />', () => {
-  it('renders topbar options and color settings for the active yes layout', () => {
+  it('renders topbar and color settings and edits the enabled field', () => {
     render(<TopbarLayout />)
 
     expect(
@@ -118,10 +118,6 @@ describe('<TopbarLayout />', () => {
     expect(screen.getByTestId(`saving-bar-${FIELD.TOPBAR_ENABLED}`)).toBeInTheDocument()
     expect(screen.getByTestId(`saving-bar-${FIELD.TOPBAR_BG}`)).toBeInTheDocument()
     expect(screen.getByTestId('color-selector')).toHaveAttribute('data-color', 'black')
-  })
-
-  it('updates layout when none option is clicked', () => {
-    render(<TopbarLayout />)
 
     fireEvent.click(screen.getByRole('button', { name: 'dsb.appearance.topbar.option.none' }))
 
