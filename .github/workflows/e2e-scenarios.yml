@@ -53,8 +53,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && '64' || '0' }}
           persist-credentials: false
+      - name: Complete the PR history when the pinned base is outside the shallow checkout
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          if ! git merge-base --is-ancestor "$BASE" HEAD; then
+            if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+              git fetch --no-tags --unshallow origin "$BASE" "$HEAD_SHA"
+            else
+              git fetch --no-tags origin "$BASE"
+            fi
+          fi
+          git merge-base "$BASE" HEAD >/dev/null
       - name: Validate optional browser comparison inputs
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -363,7 +380,12 @@ jobs:
         if: ${{ !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true') }}
         with:
           ref: ${{ env.SCENARIO_HEAD }}
-          fetch-depth: 0
+          sparse-checkout: |
+            .github/actions/setup-bun-runtime
+            frontend/e2e/ci
+            scenarios
+            scripts/scenarios
+          fetch-depth: ${{ github.event_name == 'pull_request' && '64' || '0' }}
           persist-credentials: false
       - uses: ./.github/actions/setup-bun-runtime
         if: ${{ !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true') }}
@@ -381,6 +403,9 @@ jobs:
         if: ${{ !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true') }}
         shell: bash
         run: |
+          if [[ "$SCENARIO_BASE" =~ ^[0-9a-f]{40}$ ]] && ! git cat-file -e "$SCENARIO_BASE^{commit}"; then
+            git fetch --no-tags origin "$SCENARIO_BASE"
+          fi
           export APPROVED_BASE="$(git rev-parse "$SCENARIO_BASE")"
           if [ -d browser-shards ]; then
             node frontend/e2e/ci/browser-shards.mjs browser-shards scenario-artifacts

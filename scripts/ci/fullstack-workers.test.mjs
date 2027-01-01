@@ -130,3 +130,50 @@ test('三片合并核对原生全量清单、身份和尝试，拒绝漏跑、�
   shards[0].report.artifact = 'bad'
   assert.throws(() => merge(shards, identity))
 })
+
+test('固定 PR 基线可达时复用浅历史，分叉或缺失时补齐两端', () => {
+  const body = workflow.match(/Complete the PR history[^]*?run: \|\n([^]*?)\n      - name:/)[1]
+  const root = mkdtempSync(join(tmpdir(), 'fullstack-history-'))
+  const head = 'a'.repeat(40)
+  const base = 'b'.repeat(40)
+  try {
+    writeFileSync(
+      join(root, 'git'),
+      `#!/bin/bash
+case "$1 $2" in
+  'rev-parse HEAD') echo "$HEAD_SHA" ;;
+  'merge-base --is-ancestor') test "$ANCESTOR" = true ;;
+  'rev-parse --is-shallow-repository') echo true ;;
+  'fetch --no-tags') echo "$*"; test "$FETCH" = true ;;
+  "merge-base $BASE") test "$ANCESTOR" = true || test "$FETCH" = true ;;
+  *) exit 1 ;;
+esac
+`,
+      { mode: 0o755 },
+    )
+    for (const [ancestor, fetch, success] of [
+      [true, false, true],
+      [false, true, true],
+      [false, false, false],
+    ]) {
+      const result = spawnSync('bash', ['-c', body], {
+        env: {
+          ...process.env,
+          PATH: root + ':' + process.env.PATH,
+          HEAD_SHA: head,
+          BASE: base,
+          ANCESTOR: String(ancestor),
+          FETCH: String(fetch),
+        },
+        encoding: 'utf8',
+      })
+      assert.equal(result.status === 0, success)
+      assert.equal(
+        result.stdout.trim(),
+        ancestor ? '' : `fetch --no-tags --unshallow origin ${base} ${head}`,
+      )
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
