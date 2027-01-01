@@ -87,8 +87,11 @@ Scale the explanation and checks to the risk. AI advice alone is not evidence; t
 
 在当前工作树确认根 package.json 提供 `verify:affected`、[入口脚本](../../../scripts/verify-affected.mjs)识别 `--testgraph` 且[本地实现](../../../scripts/testgraph/daily.mjs)可用。按既有要求准备本工作树的独立测试库。执行验证需已有任务授权，查询已有状态不启动验证。
 
-- 日常后端使用 `pnpm verify:affected --backend --testgraph`。是否扩大到完整套件仍由上面的规则和 Mix 清单决定。只有原本就需要全量时才加 `--full`。不要为采样、补齐影子数据或检查是否接入而运行测试。
-- 未接入或观测路径异常时，下一次获授权的验证去掉 `--testgraph`，保留原参数和范围。若没有 `verify:affected`，沿用该分支既有后端验收入口。已执行的失败仍须处理，不因收据缺失或 Hub 离线重跑，不用局部通过覆盖失败。正式 CI、独立对照、真实数据库和 SQL 性能要求不变。
+- 本地后端日常使用 `pnpm verify:affected --backend --testgraph`，默认复用本树的 `default` 周期。每次优先回放失败，再反馈直接相关测试。没有可信候选时全量回退。用 `node scripts/testgraph/continuous.mjs` 只读查进度。反馈退出 0 仍可能为 `pending`。
+- 交付执行 `pnpm verify:affected --backend --testgraph --finalize`，按首次基线核对累计输入及完整后端身份。确认退出 0 且状态查询 `acceptedCurrent: true`，另外兑现 SQL、场景和 CI 义务。失败时修复后在同周期重试。完成后下一次执行开始新周期。并行任务每轮和交付都指定同一个独立的 `--continuous <名称>`。
+- 单次加 `--no-continuous` 使用原有 TestGraph 范围，独立全量使用 `--full`。两者均不结清默认周期。前端、混合入口、原生 Mix 和正式 CI 不默认进入连续模式。详见[周期与退出](../../../scripts/testgraph/README.md#本地连续反馈)。
+- 手动验收连续开发流程可运行 [五步对照](../../../scripts/testgraph/continuous-check.mjs)（`node scripts/testgraph/continuous-check.mjs`）。在临时 Git 仓库中用真实 Mix 分别跑无档案和已有档案两组，每组对比日常验证与连续模式。第三步引入错误，第四步改动另一模块，第五步修复并核对三项测试。统计命令墙钟，已有档案组不计预热。小项目结果仅验证流程，不能外推业务收益。
+- 未接入或观测路径异常时，下一次获授权的验证去掉 `--testgraph` 及周期参数，保留原范围，交付时显式加 `--full`。若没有 `verify:affected`，沿用该分支既有后端验收入口。已执行的失败仍须处理，不因收据缺失或 Hub 离线重跑，不用局部通过覆盖失败。正式 CI、独立对照、真实数据库和 SQL 性能要求不变。
 - 查询实时进度时，使用启动时打印的 `verificationId` 和 `attempt`，或用 `node scripts/testgraph/read.mjs active` 确认本树对应的 `id` 和 `attempt`。用 `node scripts/testgraph/read.mjs <verificationId> <attempt> summary` 查摘要，按需将末项换为 `impact` 或 `diagnostics`。重试后重新核对，运行目录名不能当作 verificationId。
 - 验证结束后再查本树 `.playwright/testgraph/<运行 ID>/result.json`。stale 或规划回退可能没有 V3 计划，此时以本地终态收据为准。已有 Dev Hub MCP 时按[只读工具说明](../../../.agents/skills/dev-hub/SKILL.md)查询同一工作树、验证 ID 和尝试次数。离线时查本地收据，过期、漂移或缺失不能签收。
 - 连续改动后核对缓存命中、预测墙钟和原生范围。正常全量结束或发生漏选、归属不明、失败、跳过、排除时，按[观察期指南](../../../scripts/testgraph/README.md)复核 `shadow-review.json` 和 `dev-cost.json`，异常再读事前 `shadow.json`、分批原始事件与探针收据。采集完整、本轮预测核对、长期授权独立判断。影子结果不得缩小正式范围，L3/L4 不放行，未配对不报告净收益。

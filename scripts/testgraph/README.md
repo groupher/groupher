@@ -2,15 +2,45 @@
 
 从仓库根目录运行。沿用现有后端测试库和工作树要求，CLI 不依赖 Dev Hub。
 
-- `pnpm verify:affected --backend --testgraph` 使用现有范围。原生 stale 由 Mix 选择和执行，记录失败提示，不强制全量发现。
+- `pnpm verify:affected --backend --testgraph` 默认进入本树连续反馈。加 `--no-continuous` 单次使用原有 TestGraph 范围，保留 Mix stale 和全量回退。
 - `pnpm verify:affected --backend --full --testgraph` 执行完整后端验证。上次同环境的失败、改动测试和具有同路径的源文件对应测试优先。其余文件独立执行，前一批失败也继续。各批不重叠。
-- 去掉 `--testgraph` 即关闭。CI 沿用原生入口。
+- 去掉 `--testgraph` 和周期参数恢复原生验证。CI 沿用原生入口。
 
 [入口](../verify-affected.mjs) 调用[本地执行器](daily.mjs)。首次全量通过 Mix dry-run 和 [ExUnit 事件](formatter.exs) 发现身份，保留排除和跳过项。[发现缓存](archive.mjs) 校验工具版本、环境、命令、输入和清单。独立测试文件变化时重新发现对应文件，共享输入变化、删除、版本变化或缓存损坏时重建。没有完整依赖图时保留 `proof-graph`，由 [V3 Planner](../verification/testgraph.mjs) 冻结全量范围。缓存和历史只影响顺序。规划异常时执行原生全量，运行中发生漂移或身份不一致时不能签收。
 
 每轮在 `.playwright/testgraph/<运行 ID>/` 保留原生事件和 `result.json`，成功规划的全量另有 `plan.json`。时间单位为毫秒，维护耗时包含发现。首次完整核销且成功才发布发现缓存，失败记录单独保存。当前文件级顺序不提供完整动态调用链或跨环境索引。全量计划同时登记到本树 V3 验证记录。使用输出的 `bind.verificationId` 和 `bind.attempt` 查询，勿与本地运行目录名混用。
 
 回归入口为 `node --test scripts/testgraph/*.test.mjs scripts/verification/testgraph.test.mjs scripts/verify-affected*.test.mjs`。参见[调度与失效测试](daily.test.mjs)。
+
+## 本地连续反馈
+
+V1 仅在本地后端单独选择 TestGraph 时默认启用。前端、混合验证和 CI 不变。
+
+```sh
+# 每次修改后
+pnpm verify:affected --backend --testgraph
+# 查询进度，不启动测试
+node scripts/testgraph/continuous.mjs
+# 最终交付
+pnpm verify:affected --backend --testgraph --finalize
+node scripts/testgraph/continuous.mjs
+```
+
+默认周期名为 `default`。交付需退出 0 且 `acceptedCurrent: true`。完成后再执行会保存前一次记录并按当前基线开始新周期。并行任务在日常和最终命令中都加 `--continuous feature-one`，查询时也传入名称；显式命名的已完成周期不能追加。单次退出用 `--no-continuous`，独立全量用 `--full`，都不清除历史失败或替代待交付周期的 `--finalize`。若周期损坏或锁冲突，先核查持有者和已有收据，不能覆盖其他会话。需原生验证时使用 `pnpm verify:affected --backend --full`，单独记录结果，不能据此伪造周期签收。
+
+这是本地优先反馈路径，不能用于 CI，也不授予 L3/L4。会话固定第一次的基线和原生命令参数；没有编辑次数限制。反馈按历史失败文件、直接修改的测试、源码同路径测试及已核对的历史 Resolver 调用安排，最多两批 Mix，历史失败先执行。没有可用反馈文件时保守执行完整验证。显式 `--full` 始终执行全量。反馈全部通过也只返回步骤结果，会话仍为 `pending`，不能当成完成交付。范围提示没有覆盖证明；共享输入、跨模块合同和原有 `requiresFull` 义务都由最终完整核对兑现。
+
+当整份累计改动中的 API 输入只涉及登记的 Resolver 源文件和普通测试时，首次反馈也可只读复用本树 `.playwright/testgraph/discovery.json` 的历史直接调用。它与完整验证使用同一版本绑定，核对工作树路径、Elixir/OTP、命令参数、环境、采集器、格式器、锁和配置，以及完整测试文件清单、文件摘要和原生身份。档案另外保存剔除三目标源码后的共享输入摘要和三个目标各自的摘要；未声明改动的目标必须仍匹配。即使 HEAD 已变且当前补丁只改 Resolver，旧共享输入也不能混用。当前缓存版本升级后，缺少这些字段的旧档案一律拒绝。
+
+有效热档案只会随原本需要的完整验证产生：三个目标都存在、发现需要重建或刷新、没有待优先反馈的历史失败、原生完整成功、追踪归属/计数/身份及输入核销全部完成后，沿原有发布流程保存。连续反馈不创建档案、不追加采集、不专门启动全量。`resolver.scope: resolver-module` 表示命中过去直接调用该 Resolver 模块的测试，**不能声称精确命中这次修改的方法**。状态中的 `resolver.reason`、`hits`、`archiveDigest` 和 `version` 保留本轮依据。冷档案、版本或环境变化、未登记共享 API 改动、测试增删/修改、身份不符、缺调用及输入漂移都不产生关系候选；已有失败和直接改测仍可反馈，无可靠候选则扩大到全量。最终累计全量义务保持不变。
+
+状态保存在本树 `.playwright/testgraph/continuous/<会话>.json`，逐步记录输入、失败、执行方式、退出码、收据和耗时；反馈原始事件位于同目录的独占批次文件夹。已完成批次的失败在后批中断时仍保留，下次优先回放。`--finalize` 重新核对固定基线以来的累计输入并运行现有全量路径，只有原生通过、完整身份核销且输入未漂移才能将状态设为 `complete`。前批失败记录不会被覆盖。中断、缺失事件、规划回退缺乏完整核销或漂移均不能结束会话；保留证据后修复并重新执行 `--finalize`。原有真实数据库、SQL 性能和正式 CI 验收仍需完成。
+
+只读输出中 `freshness` 为 `current`、`stale` 或 `unknown`；`receiptCurrent` 同时核对本树 UUID 运行目录内的最终收据及其摘要。只有 `acceptedCurrent: true` 才表示已完成会话仍匹配当前输入和收据。历史 `complete` 不代表后续修改也通过；完成后新改动应使用新会话名。会话名只允许字母、数字、`_` 和 `-`，不接受路径。
+
+同一会话通过独占 `.json.lock` 防止并发。正常错误会释放自己持有的锁；进程被强制终止可能留下锁和 `running` 状态。先根据锁内 PID 核对进程及其测试子进程确已结束，再由操作者移除该会话的锁，保留状态和原始事件后重试。工具不会自动删除遗留锁。下一步会登记被中断的 attempt，旧步骤不能签收。
+
+五步对照以每步原生验证的 A 为基线，B 前四步反馈、第五步 `--finalize`；两边使用同输入及等价缓存。报告故障发现延迟、每步等待、维护/回退、完整实验墙钟和最终验证成本。没有完整配对时不报告实测净收益。定向回归：`node --test scripts/testgraph/continuous.test.mjs scripts/testgraph/resolver-feedback.test.mjs scripts/verify-affected.test.mjs`。
 
 ## Resolver 调用提示
 
