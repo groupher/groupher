@@ -9,8 +9,17 @@ export async function privateMember({ users, sites }: Parameters<Parameters<type
   const home = new URL('/home/post', sites.community).href
   const owner = await users.open('owner')
   const recipient = await users.open('member')
-  await observe('fixture.owner-navigation', () => visitSignedIn(owner, home))
-  await observe('fixture.member-navigation', () => visitSignedIn(recipient, home))
+  // 两个独立上下文的导航互不依赖，权限变更仍在两者完成后按原顺序执行。
+  await observe('fixture.identity-navigation', async () => {
+    const results = await Promise.allSettled([
+      observe('fixture.owner-navigation', () => visitSignedIn(owner, home)),
+      observe('fixture.member-navigation', () => visitSignedIn(recipient, home)),
+    ])
+    const failures = results.flatMap((result) =>
+      result.status === 'rejected' ? [result.reason] : [],
+    )
+    if (failures.length) throw new AggregateError(failures, 'Private identity navigation failed')
+  })
   const reader = (await session(recipient)).user
   expect(reader).toBeTruthy()
   const memberIdentity = users.memberIdentity()

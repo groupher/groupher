@@ -2,13 +2,12 @@ import { randomUUID } from 'node:crypto'
 
 import type { Page } from '@playwright/test'
 
-import { openAccountMenu } from '../../fixtures/account-menu'
 import { assertDenied, data } from '../../fixtures/member-graphql'
 import { recordNotification } from '../../fixtures/notification-diagnostics'
 import { observePoll } from '../../fixtures/observation'
 import { privateMember } from '../../fixtures/private-member'
-import { publishPost } from '../../fixtures/publisher'
 import { expect, test } from '../../fixtures/users'
+import { visit, refresh, openAccountMenu, publishPost } from '../browser-phase'
 
 test.skip(
   process.env.CI !== 'true' || process.env.SCENARIO_INBOX !== '1',
@@ -165,7 +164,7 @@ test(
     const internal = `Internal ${randomUUID()}`
     const published = `Progress ${randomUUID()}`
 
-    expect((await reader.goto(url))?.status()).toBe(200)
+    expect((await visit(reader, url))?.status()).toBe(200)
     await expect(reader.getByRole('heading', { name: title, exact: true })).toBeVisible()
     await expect(controls.getByText('工单进展 · 站内通知', { exact: true })).toBeVisible()
     expect(await choice()).toEqual(empty)
@@ -194,7 +193,7 @@ test(
     })
     expect(message.mailboxDetail.title).toBe(title)
     expect(new URL(message.mailboxDetail.url, sites.community).pathname).toBe(new URL(url).pathname)
-    const memberPage = await reader.reload()
+    const memberPage = await refresh(reader)
     expect(memberPage?.status()).toBe(200)
     expect(await memberPage!.text()).not.toContain(internal)
     await expect(reader.getByText(published, { exact: true })).toBeVisible()
@@ -207,7 +206,7 @@ test(
     expect(visible.ticket.activity).toBeNull()
     expect(visible.ticket.updates).toEqual([{ visibility: 'PUBLIC', body: published }])
 
-    const anonymous = await guest.goto(url)
+    const anonymous = await visit(guest, url)
     expect(anonymous?.status()).toBe(404)
     const html = await anonymous!.text()
     for (const secret of [title, published, internal]) expect(html).not.toContain(secret)
@@ -223,7 +222,7 @@ test(
     expect(await inbox(reader, 1)).toMatchObject([{ id: row.id, read: true }])
 
     await change('REVOKE', 2, member.memberId)
-    const revoked = await reader.reload()
+    const revoked = await refresh(reader)
     expect(revoked?.status()).toBe(404)
     const revokedHtml = await revoked!.text()
     for (const secret of [title, published, internal]) expect(revokedHtml).not.toContain(secret)
@@ -233,7 +232,7 @@ test(
     await assertDenied(reader, mark, { reference: row.readRef })
     await inbox(reader, 0)
     expect((await change('GRANT', 3)).memberId).not.toBe(member.memberId)
-    expect((await reader.goto(url))?.status()).toBe(200)
+    expect((await visit(reader, url))?.status()).toBe(200)
     await expect(reader.getByRole('heading', { name: title, exact: true })).toBeVisible()
     await expect(subscribe).toBeVisible()
     expect(await choice()).toEqual(empty)

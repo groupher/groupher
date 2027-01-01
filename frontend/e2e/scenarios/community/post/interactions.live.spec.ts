@@ -3,11 +3,18 @@ import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 
 import { UpdateDashboardLayoutDocument } from '../../../../core/lib/graphql/generated/graphql'
-import { visitSignedIn } from '../../../fixtures/account-menu'
 import { updateDashboard } from '../../../fixtures/dashboard'
-import { preparePostList, publish, publishPost } from '../../../fixtures/publisher'
+import { observe } from '../../../fixtures/observation'
 import { expect, test } from '../../../fixtures/users'
 import { voteRoundtrip } from '../../../fixtures/vote-roundtrip'
+import {
+  visit,
+  refresh,
+  visitSignedIn,
+  preparePostList,
+  publish,
+  publishPost,
+} from '../../browser-phase'
 
 test(
   'two users publish a Post, comment and reply through Publisher; a guest reads the thread',
@@ -25,22 +32,22 @@ test(
     const community = users.community
     const list = `${sites.community}/${community}/post`
     await preparePostList(author, sites.community, community)
-    const { detail, article } = await test.step('post.publish', async () => {
+    const { detail, article } = await observe('post.publish', async () => {
       const { title, markdown } = await publishPost(author, community)
-      await reader.goto(list)
+      await visit(reader, list)
       const link = reader.getByRole('link', { name: title, exact: true })
       const href = await link.getAttribute('href')
       expect(href).toMatch(/\/post\/\d+$/)
       const detail = new URL(href!, sites.community).href
-      await test.step('post.detail', async () => {
-        await reader.goto(detail)
+      await observe('post.detail', async () => {
+        await visit(reader, detail)
         await expect(reader.getByTestId('article-body')).toHaveText(markdown)
       })
       return { detail, article: { community, thread: 'POST', innerId: href!.split('/').pop()! } }
     })
     const question = `Reader question for ${community}`
     const answer = `Author reply for ${community}`
-    const parentId = await test.step('comment.create', async () => {
+    const parentId = await observe('comment.create', async () => {
       const result = await publish(reader, {
         action: 'comment.create',
         commandId: randomUUID(),
@@ -54,19 +61,19 @@ test(
       return id
     })
     const thread = guest.locator(`#comment-${parentId}`)
-    await test.step('comment.reply', async () => {
+    await observe('comment.reply', async () => {
       await publish(author, {
         action: 'comment.create',
         commandId: randomUUID(),
         target: { article, parentId },
         payload: { content: { format: 'markdown', markdown: answer } },
       })
-      await guest.goto(detail)
+      await visit(guest, detail)
       await expect(thread).toContainText(question)
       await thread.getByRole('button', { name: /展开回复|Expand replies/i }).click()
       await expect(thread).toContainText(answer)
     })
-    await test.step('comment.emotion', async () => {
+    await observe('comment.emotion', async () => {
       const comment = author.locator(`#comment-${parentId}`)
       await comment.getByTestId('emotion-picker').getByRole('button').click()
       await author.getByText('感谢', { exact: true }).click()
@@ -74,14 +81,14 @@ test(
       const guestHeart = thread.getByTestId('emotion-HEART')
       await expect(authorHeart).toHaveText('1')
       await expect(async () => {
-        await guest.reload()
+        await refresh(guest)
         await expect(guestHeart).toHaveText('1', { timeout: 1500 })
       }).toPass({ timeout: 20000 })
       await visitSignedIn(author, detail)
       await authorHeart.click()
       await expect(authorHeart).toHaveCount(0)
       await expect(async () => {
-        await guest.reload()
+        await refresh(guest)
         await expect(thread).toContainText(question)
         // Retry a fresh server-rendered page within the existing 20s observation budget.
         await expect(guestHeart).toHaveCount(0, { timeout: 1500 })
@@ -110,7 +117,7 @@ test(
     })
     const { title } = await publishPost(owner, users.community)
     await visitSignedIn(member, list)
-    await guest.goto(list)
+    await visit(guest, list)
     const voteForPost = (page: Page) =>
       page
         .getByRole('article')
