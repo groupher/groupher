@@ -53,11 +53,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Observe pnpm store after complete installation
-        if: github.event_name == 'pull_request' && github.event.pull_request.number == 789
-        continue-on-error: true
-        run: timeout 10s bash scripts/ci/observe-pnpm-store.sh
-
       - name: Build project
         run: pnpm run build:prod:apply
 
