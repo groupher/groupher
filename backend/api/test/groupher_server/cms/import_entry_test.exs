@@ -171,7 +171,7 @@ defmodule GroupherServer.CMS.ImportEntryTest do
         assert [%Event{type: "doc_import_requested"}] =
                  Repo.all_by(Event, operation_ref: stored.hash_id)
       after
-        assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(community.slug)
+        assert {:ok, :ok} = delete_committed_fixture(community)
       end
     end)
   end

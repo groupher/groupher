@@ -497,6 +497,8 @@ defmodule GroupherServer.EventHubQueueTest do
 
     start_supervised!({Oban, repo: Repo, testing: :manual, queues: false, plugins: false})
     context = %{context | registry: grouped([Slow, Search])}
+    consumers = from(j in Oban.Job, where: j.worker == "GroupherServer.Jobs.EventHubConsume")
+    existing = Repo.all(from(j in consumers, select: j.id))
     ids = for revision <- 1..11, do: publish(context, %{revision: revision})
     assert {:ok, 2} = Jobs.EventHubWake.wake(context.registry)
     assert {:ok, 0} = Jobs.EventHubWake.wake(context.registry)
@@ -506,7 +508,7 @@ defmodule GroupherServer.EventHubQueueTest do
              :count
            ) == 11
 
-    jobs = Repo.all(from(j in Oban.Job, where: j.worker == "GroupherServer.Jobs.EventHubConsume"))
+    jobs = Repo.all(from(j in consumers, where: j.id not in ^existing))
 
     assert Enum.sort(Enum.map(jobs, &{&1.args["listener"], &1.queue})) ==
              [{"search", "cms_outbox"}, {"slow", "event_hub_isolated"}]

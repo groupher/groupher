@@ -1,9 +1,12 @@
 defmodule GroupherServer.CMS.Import.FlowHelpers do
   @moduledoc "通过 CMS 登录入口与服务回调构造已核验清单和冻结计划。"
 
+  import Ecto.Query
   import ExUnit.Assertions
   alias GroupherServer.{CMS, Repo, Support}
   alias CMS.Import.Datasets
+  alias CMS.Import.Model.{CollectionMapping, ContentMapping, Job}
+  alias GroupherServer.EventHub.Model.{Event, WorkItem}
 
   def secret do
     previous = System.get_env("IMPORT_COMPLETION_SECRET")
@@ -46,6 +49,33 @@ defmodule GroupherServer.CMS.Import.FlowHelpers do
     after
       :telemetry.detach(id)
     end
+  end
+
+  def delete_committed_fixture(site) do
+    Repo.transact_result(fn ->
+      # 社区级联删除任务，但独立的派发事实只通过 operation_ref 关联任务。
+      job_ids = Repo.all(from(j in Job, where: j.community_id == ^site.id, select: j.hash_id))
+
+      events =
+        from(e in Event,
+          where: e.operation_ref in ^job_ids,
+          where: e.type in ["doc_import_requested", "doc_import_preview_requested"]
+        )
+
+      Repo.delete_all(
+        from(w in WorkItem, where: w.event_id in subquery(from(e in events, select: e.id)))
+      )
+
+      Repo.delete_all(events)
+      refute Repo.exists?(events)
+
+      # 导航映射和保留决定由数据库级联删除，先解除集合及正文对连接的引用。
+      for schema <- [CollectionMapping, ContentMapping] do
+        Repo.delete_all(from(m in schema, where: m.community_id == ^site.id))
+      end
+
+      CMS.Seeds.FullCommunity.delete(site.slug)
+    end)
   end
 
   def record_failure(_, _, %{result: {:error, error}, query: query}, owner)

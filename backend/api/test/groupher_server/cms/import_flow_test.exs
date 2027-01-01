@@ -8,7 +8,7 @@ defmodule GroupherServer.CMS.ImportFlowTest do
   alias CMS.DocTree.Publish.Queue
   alias CMS.DocTree.Workflows.Import
   alias CMS.Import.{Datasets, Staging}
-  alias CMS.Import.Model.{CollectionMapping, ContentMapping, Job, Plan}
+  alias CMS.Import.Model.{ContentMapping, Job, Plan}
   alias CMS.Import.Model.Job.{Attempt, Body, Item}
 
   alias CMS.Model.{
@@ -1067,17 +1067,6 @@ defmodule GroupherServer.CMS.ImportFlowTest do
       after
         assert {:ok, :ok} = delete_committed_fixture(site)
       end
-    end)
-  end
-
-  defp delete_committed_fixture(site) do
-    Repo.transact_result(fn ->
-      # 导航映射和保留决定由数据库级联删除，先解除集合及正文对连接的引用。
-      for schema <- [CollectionMapping, ContentMapping] do
-        Repo.delete_all(from(m in schema, where: m.community_id == ^site.id))
-      end
-
-      CMS.Seeds.FullCommunity.delete(site.slug)
     end)
   end
 
