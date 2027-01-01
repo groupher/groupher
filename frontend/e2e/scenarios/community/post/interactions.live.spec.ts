@@ -79,17 +79,22 @@ test(
       await author.getByText('感谢', { exact: true }).click()
       const authorHeart = comment.getByTestId('emotion-HEART')
       const guestHeart = thread.getByTestId('emotion-HEART')
+      // 访客刷新后先等评论挂载，避免把尚未渲染的按钮误判为撤销成功。
+      const refreshGuestComment = async () => {
+        await refresh(guest)
+        await expect(guest.locator('html')).toHaveAttribute('data-hydrated', 'true')
+        await expect(thread).toContainText(question)
+      }
       await expect(authorHeart).toHaveText('1')
       await expect(async () => {
-        await refresh(guest)
+        await refreshGuestComment()
         await expect(guestHeart).toHaveText('1', { timeout: 1500 })
       }).toPass({ timeout: 20000 })
       await visitSignedIn(author, detail)
       await authorHeart.click()
       await expect(authorHeart).toHaveCount(0)
       await expect(async () => {
-        await refresh(guest)
-        await expect(thread).toContainText(question)
+        await refreshGuestComment()
         // Retry a fresh server-rendered page within the existing 20s observation budget.
         await expect(guestHeart).toHaveCount(0, { timeout: 1500 })
       }).toPass({ timeout: 20000 })
