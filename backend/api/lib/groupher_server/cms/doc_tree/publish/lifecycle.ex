@@ -67,7 +67,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Lifecycle do
   end
 
   @doc "只推进实际选版的草稿，公开版本沿用原状态，数据库负责首次发布时间。"
-  def publish_many(lifecycles, ids, now) when is_map(lifecycles) and is_list(ids) do
+  def batch_publish(lifecycles, ids, now) when is_map(lifecycles) and is_list(ids) do
     ids = Enum.sort(Enum.uniq(ids))
     states = Map.take(lifecycles, ids)
 

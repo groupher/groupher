@@ -25,9 +25,9 @@ defmodule GroupherServer.EventHub.Handoff do
   end
 
   @doc "锁定全部来源并逐条核对登记路由，已交接的来源保持原时间和尝试次数。"
-  def settle_source_only_batch(_, []), do: {:ok, :dispatched}
+  def batch_settle_source_only(_, []), do: {:ok, :dispatched}
 
-  def settle_source_only_batch(registry, ids) when is_list(ids) do
+  def batch_settle_source_only(registry, ids) when is_list(ids) do
     with true <- Repo.in_transaction?(),
          events <-
            Repo.all(

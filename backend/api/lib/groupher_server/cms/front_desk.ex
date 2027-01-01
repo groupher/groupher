@@ -38,7 +38,7 @@ defmodule GroupherServer.CMS.FrontDesk do
 
   @doc "Reads one resource status by locator, or a bounded batch by resolved identities."
   def artiment_status(community, refs) when is_list(refs) and length(refs) <= @max_batch do
-    CMS.Artiment.Status.read_many(community, refs)
+    CMS.Artiment.Status.batch_read(community, refs)
   end
 
   def artiment_status(_community, refs) when is_list(refs) do

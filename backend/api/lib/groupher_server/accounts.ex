@@ -318,10 +318,10 @@ defmodule GroupherServer.Accounts do
     to: GroupherServer.Accounts.Mailbox,
     as: :invalidate_users
 
-  @doc "Delegates GroupherServer.Accounts.Mailbox.update_status_many_in_transaction/1 through the Accounts Context boundary."
-  defdelegate mailbox_update_status_many_in_transaction(arg1),
+  @doc "Delegates GroupherServer.Accounts.Mailbox.batch_update_status_in_transaction/1 through the Accounts Context boundary."
+  defdelegate batch_mailbox_update_status_in_transaction(arg1),
     to: GroupherServer.Accounts.Mailbox,
-    as: :update_status_many_in_transaction
+    as: :batch_update_status_in_transaction
 
   @doc "Delegates GroupherServer.Accounts.Model.Embeds.UserMeta.default_meta/0 through the Accounts Context boundary."
   defdelegate model_embeds_user_meta_default_meta(),

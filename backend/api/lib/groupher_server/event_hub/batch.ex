@@ -119,8 +119,8 @@ defmodule GroupherServer.EventHub.Batch do
 
     counts = Enum.frequencies(targets)
 
-    with {:ok, _} <- WorkItems.register_many(work, now),
-         {:ok, last} <- Progress.request_many(counts, now) do
+    with {:ok, _} <- WorkItems.batch_register(work, now),
+         {:ok, last} <- Progress.batch_request(counts, now) do
       starts = Map.new(last, fn {key, value} -> {key, value - Map.fetch!(counts, key)} end)
       {receipts, ^last} = Enum.map_reduce(plans, starts, &receipt/2)
       {:ok, receipts}

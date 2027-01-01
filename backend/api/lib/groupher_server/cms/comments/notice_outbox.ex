@@ -45,7 +45,7 @@ defmodule GroupherServer.CMS.Comments.NoticeOutbox do
     with {:ok, legacy} <- legacy_events(events, routes),
          {:ok, _} <- enqueue_batch(legacy),
          {:ok, _} <-
-           EventHub.settle_source_only_batch(
+           EventHub.batch_settle_source_only(
              EventHub.comment_outbox!(),
              Enum.map(legacy, & &1.id)
            ) do

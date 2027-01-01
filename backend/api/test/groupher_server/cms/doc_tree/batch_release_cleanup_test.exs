@@ -77,7 +77,7 @@ defmodule GroupherServer.CMS.DocTree.BatchReleaseCleanupTest do
   end
 
   test "发布复用已锁文章，拒绝缺失的文章或绑定，空批次可对齐", ctx do
-    assert {:ok, []} = AlignDefault.align_many(ctx.site, [], ctx.actor)
+    assert {:ok, []} = AlignDefault.batch_align(ctx.site, [], ctx.actor)
 
     assert {:ok, :checked} =
              Repo.transact_result(fn ->
@@ -185,7 +185,7 @@ defmodule GroupherServer.CMS.DocTree.BatchReleaseCleanupTest do
 
     assert {:error, :invalid_doc_lifecycle} =
              Repo.transact_result(fn ->
-               DefaultCopy.remove_many_if_unused(ctx.site, [first.default, stale])
+               DefaultCopy.batch_remove_if_unused(ctx.site, [first.default, stale])
              end)
 
     for row <- ctx.locked.rows do

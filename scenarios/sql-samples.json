@@ -105,7 +105,11 @@
   ],
   "doc.publish/queue-release": [
     { "attempt": "first", "identity": "owner", "size": 1 },
-    { "attempt": "replay", "identity": "owner", "size": 1 }
+    { "attempt": "replay", "identity": "owner", "size": 1 },
+    { "attempt": "first", "identity": "owner", "size": 10 },
+    { "attempt": "replay", "identity": "owner", "size": 10 },
+    { "attempt": "first", "identity": "owner", "size": 50 },
+    { "attempt": "replay", "identity": "owner", "size": 50 }
   ],
   "post.collect/duplicate": [{ "identity": "collector", "size": 1 }],
   "post.collect/first": [{ "identity": "collector", "size": 1 }],

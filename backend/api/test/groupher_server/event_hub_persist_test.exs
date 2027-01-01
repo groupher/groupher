@@ -115,7 +115,7 @@ defmodule GroupherServer.EventHubPersistTest do
 
     write = fn rows ->
       Repo.transact_result(fn ->
-        EventHub.Persist.persist_many(registry, :published, 1, rows)
+        EventHub.Persist.batch_persist(registry, :published, 1, rows)
       end)
     end
 
@@ -139,7 +139,7 @@ defmodule GroupherServer.EventHubPersistTest do
              write.([{fresh, retry}, {%{fresh | snapshot: "s2"}, retry}])
 
     assert {:error, :transaction_required} =
-             EventHub.Persist.persist_many(registry, :published, 1, rows)
+             EventHub.Persist.batch_persist(registry, :published, 1, rows)
 
     assert [^stored] =
              Repo.all(from(e in Model.Event, where: e.operation_ref == ^retry.operation_ref))

@@ -126,9 +126,9 @@ defmodule GroupherServer.CMS.DocTree.DefaultCopy do
   end
 
   @doc "清理已核对的 D，先复核所有版本及公开状态，再排除仍有引用的文章。"
-  def remove_many_if_unused(_, []), do: {:ok, %{deleted: [], retained: []}}
+  def batch_remove_if_unused(_, []), do: {:ok, %{deleted: [], retained: []}}
 
-  def remove_many_if_unused(community, works) do
+  def batch_remove_if_unused(community, works) do
     ids = Enum.sort(Enum.map(works, & &1.article_id))
 
     with true <- Repo.in_transaction?() and length(ids) == length(Enum.uniq(ids)),

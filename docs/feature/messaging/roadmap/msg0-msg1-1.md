@@ -23,7 +23,7 @@
 
 ## 读写和存储证据
 
-- GraphQL account_queries 的 pagedMentions、pagedNotifications 经 Accounts.Mailbox resolver → Messaging.page_messages → Inbox → Mentions.Query / Notices.Query。默认未读。User.mailbox 取当前登录者，读嵌入摘要。markRead、markReadAll 经 Inbox.Persist 按本人和分类更新。Accounts.Mailbox.Workflow.sync_one / sync_many 是显式重建入口。独立写命令和批量事务各自负责同步、提交后失效。
+- GraphQL account_queries 的 pagedMentions、pagedNotifications 经 Accounts.Mailbox resolver → Messaging.page_messages → Inbox → Mentions.Query / Notices.Query。默认未读。User.mailbox 取当前登录者，读嵌入摘要。markRead、markReadAll 经 Inbox.Persist 按本人和分类更新。Accounts.Mailbox.Workflow.sync_one / batch_sync 是显式重建入口。独立写命令和批量事务各自负责同步、提交后失效。
 - 隔离库当前有 messaging.mentions、notices、notice_actors、notice_dedup 四表。mentions_delivery_identity_index 按现行投递身份防重。notices_unread_group_uniq_idx、notices_request_dedup_index、notice_actors_notice_id_user_id_index、notice_dedup_key_index 分别约束聚合、请求、参与者、投递键。旧 notifications 索引名仍在，旧 page_notifications 读路径需退出。评论 schema_generation 也引用表名，切换时复核指纹。
 - [合同源](../../../../packages/contracts/notice.json)由 generate-notice-contract.mjs 生成 packages/contracts/src/notice.generated.ts 和 messaging/notice_contract.generated.ex。核对 Notice schema、数据库约束、GraphQL、生成物和前端消费。前端源码按现有操作名检索未见邮箱调用，外部客户端待核。support/factory 提供测试写入。旧接口、直接写入、维护任务须在切换时逐项重新核查。
 

@@ -129,4 +129,4 @@ Monitor.search(query, ctx, pagi)
 | AI / MCP    | 先发现有效能力，再执行同一查询。客服身份只访问允许的公开 Doc 和 Changelog，拒绝内部 Roadmap                                                   |
 | View / Deck | 保存无关键词的高优 Bug 筛选。两位成员各按自身身份执行。布局由 Workspace 保存，Search 不接受 deck_id                                           |
 
-普通检索可独立交付。后续 M1 仅向受控调用方提供 [Search.match/3 和 Search.match_many/3](query-contract.md#单资源匹配)。[Subs](../../subs/README.md) 管理社区、资源及话题规则、触发时机与首次命中，[Messaging](../../messaging/README.md) 处理消息与渠道。Analysis 负责历史趋势。实时 Deck、报表和 AI 推理不在本次范围。
+普通检索可独立交付。后续 M1 仅向受控调用方提供 [Search.match/3 和 Search.batch_match/3](query-contract.md#单资源匹配)。[Subs](../../subs/README.md) 管理社区、资源及话题规则、触发时机与首次命中，[Messaging](../../messaging/README.md) 处理消息与渠道。Analysis 负责历史趋势。实时 Deck、报表和 AI 推理不在本次范围。

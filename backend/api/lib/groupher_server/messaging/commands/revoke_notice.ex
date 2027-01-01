@@ -4,7 +4,7 @@ defmodule GroupherServer.Messaging.Commands.RevokeNotice do
 
       RevokeNotice
           -> Notices.Persist
-          -> Accounts.mailbox_update_status_many_in_transaction/1
+          -> Accounts.batch_mailbox_update_status_in_transaction/1
           -> commit -> Accounts.mailbox_invalidate_users/1
   """
 
@@ -24,7 +24,7 @@ defmodule GroupherServer.Messaging.Commands.RevokeNotice do
 
     change(fn %{notifications: notifications}, _operation_ref ->
       with {:ok, delivery} <- revoke(notifications, from_user),
-           {:ok, users} <- Accounts.mailbox_update_status_many_in_transaction(delivery.user_ids) do
+           {:ok, users} <- Accounts.batch_mailbox_update_status_in_transaction(delivery.user_ids) do
         {:ok, %{users: users}}
       end
     end)

@@ -101,13 +101,13 @@ defmodule GroupherServer.Search.MatchDirectTest do
 
       {{:ok, results}, capture} =
         SqlCapture.capture(article.id, "M1 批量", fn ->
-          Search.match_many(resource, batch, ctx)
+          Search.batch_match(resource, batch, ctx)
         end)
 
       counts = SqlCapture.counts(capture.queries)
       assert counts["sql-count"] == 1
       IO.inspect({size, counts["sql-count"], counts["query-us"]}, label: "M1 批量")
-      assert {:ok, ^results} = Search.match_many(resource, Enum.reverse(batch), ctx)
+      assert {:ok, ^results} = Search.batch_match(resource, Enum.reverse(batch), ctx)
       assert map_size(results) == size
 
       for entry <- batch do
@@ -121,7 +121,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
     end
 
     assert {:error, :invalid_match_request} =
-             Search.match_many(
+             Search.batch_match(
                resource,
                [%{key: "extra", query: hd(candidates).query} | candidates],
                ctx
@@ -155,8 +155,8 @@ defmodule GroupherServer.Search.MatchDirectTest do
       }
     ]
 
-    assert {:ok, results} = Search.match_many(resource, candidates, ctx)
-    assert {:ok, ^results} = Search.match_many(resource, Enum.reverse(candidates), ctx)
+    assert {:ok, results} = Search.batch_match(resource, candidates, ctx)
+    assert {:ok, ^results} = Search.batch_match(resource, Enum.reverse(candidates), ctx)
     assert {:ok, {:matched, %{anchor: first}}} = results["first"]
     assert first == ctx.anchor
     assert {:ok, {:matched, %{anchor: ^later}}} = results["later"]
@@ -192,7 +192,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
 
     assert {{:ok, results}, capture} =
              SqlCapture.capture(article.id, "Post match 多条件", fn ->
-               Search.match_many(resource, Enum.reverse(candidates), ctx)
+               Search.batch_match(resource, Enum.reverse(candidates), ctx)
              end)
 
     assert %{
@@ -219,7 +219,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
               "tagged" => {:ok, {:matched, after_tag}},
               "archived" => {:ok, {:not_matched, still_published}}
             }} =
-             Search.match_many(resource, candidates, ctx)
+             Search.batch_match(resource, candidates, ctx)
 
     assert after_tag.tag_digest != before_tag.tag_digest
     assert after_tag.lifecycle == before_tag.lifecycle
@@ -242,7 +242,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
               "archived" => {:ok, {:matched, after_state}},
               "tagged" => {:ok, {:matched, tag_same}}
             }} =
-             Search.match_many(resource, candidates, ctx)
+             Search.batch_match(resource, candidates, ctx)
 
     assert after_state.lifecycle == {:archived, lifecycle.version + 1}
     assert after_state.snapshot_id == resource.snapshot_id
@@ -253,7 +253,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
     assert_direct_key(archived, fixture, true)
 
     assert {:error, :invalid_candidate_key} =
-             Search.match_many(resource, List.duplicate(hd(candidates), 2), ctx)
+             Search.batch_match(resource, List.duplicate(hd(candidates), 2), ctx)
   end
 
   test "草稿创建快照未公开，编辑后首发不能证明草稿曾公开", fixture do
@@ -1327,7 +1327,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
   defp topic_match(fixture, resource, rule) do
     assert {{:ok, %{"topic" => {:ok, {outcome, proof}}}}, capture} =
              SqlCapture.capture(fixture.article.id, "MEH-09 Post match", fn ->
-               Search.match_many(resource, [%{key: "topic", query: rule}], fixture.ctx)
+               Search.batch_match(resource, [%{key: "topic", query: rule}], fixture.ctx)
              end)
 
     assert [%{verb: "SELECT", source: "articles"}] = capture.queries
@@ -1413,7 +1413,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
               "owner" => {:ok, {:matched, owner_proof}},
               "reviewer" => {:ok, {:matched, reviewer_proof}}
             }} =
-             Search.match_many(resource, candidates, ctx)
+             Search.batch_match(resource, candidates, ctx)
 
     assert owner_proof.recipient_id == owner.id
     assert reviewer_proof.recipient_id == reviewer.id
@@ -1427,7 +1427,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
     ]
 
     assert {:ok, %{"owner" => {:ok, {:matched, first}}, "reviewer" => {:ok, {:matched, second}}}} =
-             Search.match_many(resource, swapped, ctx)
+             Search.batch_match(resource, swapped, ctx)
 
     assert first.recipient_id == reviewer.id
     assert second.recipient_id == owner.id
@@ -1454,7 +1454,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
     assert_direct_key(rule, %{fixture | ctx: %{ctx | actor: nil}}, false)
 
     assert {:ok, %{"reviewer" => {:ok, :inaccessible}, "owner" => {:ok, :inaccessible}}} =
-             Search.match_many(resource, candidates, ctx)
+             Search.batch_match(resource, candidates, ctx)
 
     assert {:ok, _} =
              Test.PassportFixture.grant_community(reviewer, site.slug, %{"review.read" => false})
@@ -1462,7 +1462,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
     assert {{:ok, %{"owner" => {:ok, :inaccessible}, "reviewer" => {:ok, :inaccessible}}},
             capture} =
              SqlCapture.capture(article.id, "Post match 分读者", fn ->
-               Search.match_many(resource, candidates, ctx)
+               Search.batch_match(resource, candidates, ctx)
              end)
 
     assert Enum.map(capture.queries, &{&1.verb, &1.source}) ==
@@ -1479,13 +1479,13 @@ defmodule GroupherServer.Search.MatchDirectTest do
 
     {{:ok, results}, capture} =
       SqlCapture.capture(article.id, "M1 分读者批量", fn ->
-        Search.match_many(resource, batch, ctx)
+        Search.batch_match(resource, batch, ctx)
       end)
 
     counts = SqlCapture.counts(capture.queries)
     assert counts["sql-count"] == 2
     IO.inspect({counts["sql-count"], counts["query-us"]}, label: "M1 32 条分读者")
-    assert {:ok, ^results} = Search.match_many(resource, Enum.reverse(batch), ctx)
+    assert {:ok, ^results} = Search.batch_match(resource, Enum.reverse(batch), ctx)
     assert map_size(results) == 32
 
     for entry <- batch do
@@ -1496,7 +1496,7 @@ defmodule GroupherServer.Search.MatchDirectTest do
              Test.PassportFixture.grant_community(reviewer, site.slug, %{"review.read" => true})
 
     assert {:ok, %{"reviewer" => {:ok, :inaccessible}, "owner" => {:ok, :inaccessible}}} =
-             Search.match_many(resource, Enum.reverse(candidates), ctx)
+             Search.batch_match(resource, Enum.reverse(candidates), ctx)
   end
 
   defp publish_edit(article, site, work, owner, previous, title) do

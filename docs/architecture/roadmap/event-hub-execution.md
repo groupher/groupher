@@ -248,4 +248,4 @@ T1 matched   ---- T2 user cancels    ---- T3 scheduled email   => suppress send
 Index-only: T1 published ---- T2 index behind    ---- T3 revision ready    => evaluate
 ```
 
-社区内的 Resource Subscription 按资源事件匹配。Query Subscription 通过 Search.match_many 直接评估当前规范文档。依赖索引的条件须等对应索引正式接管并验证追平。运行中索引未就绪不能解释为未命中，须有可恢复的等待或就绪信号。索引重建不能伪造发布。Subs 决定编辑首次命中、避免重复打扰，Messaging 合并同一用户的直接提及与订阅提醒。撤权后重查 Gate，失败关闭，不能发送私有内容。EventHub 不维护订阅规则、搜索表达式或跨模块依赖图。这些是接入场景，尚未实现的产品功能不作为 EventHub 交付前置。
+社区内的 Resource Subscription 按资源事件匹配。Query Subscription 通过 Search.batch_match 直接评估当前规范文档。依赖索引的条件须等对应索引正式接管并验证追平。运行中索引未就绪不能解释为未命中，须有可恢复的等待或就绪信号。索引重建不能伪造发布。Subs 决定编辑首次命中、避免重复打扰，Messaging 合并同一用户的直接提及与订阅提醒。撤权后重查 Gate，失败关闭，不能发送私有内容。EventHub 不维护订阅规则、搜索表达式或跨模块依赖图。这些是接入场景，尚未实现的产品功能不作为 EventHub 交付前置。

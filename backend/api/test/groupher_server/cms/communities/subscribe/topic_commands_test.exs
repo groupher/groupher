@@ -494,7 +494,7 @@ defmodule GroupherServer.Test.Subs.TopicCommandsTest do
       candidate = %{key: "tag", actor: f.actor.id, query: topic.topic_query}
 
       assert {:ok, %{"tag" => {:ok, {status, proof}}}} =
-               GroupherServer.Search.match_many(resource, [candidate], ctx)
+               GroupherServer.Search.batch_match(resource, [candidate], ctx)
 
       {status, proof.tag_digest}
     end

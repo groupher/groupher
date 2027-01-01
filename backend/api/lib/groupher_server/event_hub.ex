@@ -47,7 +47,7 @@ defmodule GroupherServer.EventHub do
   defdelegate settle_source_only(registry, event_id), to: EventHub.Handoff
 
   @doc "在同一事务内批量确认已交给原传输的无监听原事实。"
-  defdelegate settle_source_only_batch(registry, ids), to: EventHub.Handoff
+  defdelegate batch_settle_source_only(registry, ids), to: EventHub.Handoff
 
   @doc "读取评论 Outbox 原事实的启动期装配。"
   defdelegate comment_outbox!(), to: Registry
@@ -83,9 +83,8 @@ defmodule GroupherServer.EventHub do
   defdelegate persist(registry, type, version, payload, meta), to: GroupherServer.EventHub.Persist
 
   @doc "在事实事务内批量登记同类事件，调用方须传播失败并回滚。"
-  defdelegate persist_batch(registry, type, version, rows),
-    to: GroupherServer.EventHub.Persist,
-    as: :persist_many
+  defdelegate batch_persist(registry, type, version, rows),
+    to: GroupherServer.EventHub.Persist
 
   @doc """
   按当前静态合同与路由核验已持久化的原事件，并恢复业务事件。
@@ -127,5 +126,5 @@ defmodule GroupherServer.EventHub do
   defdelegate sweep(registry), to: GroupherServer.EventHub.Schedule
 
   @doc "返回本批到期角色及需要继续补扫的标记。"
-  defdelegate sweep_batch(registry), to: GroupherServer.EventHub.Schedule
+  defdelegate batch_sweep(registry), to: GroupherServer.EventHub.Schedule
 end

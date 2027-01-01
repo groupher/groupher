@@ -632,7 +632,7 @@ defmodule GroupherServer.CMS.Articles.Trash do
       |> where([_tag, _assignment, binding], binding.article_id == ^article.id)
       |> Repo.all()
 
-    case Stats.update_many(article, Enum.map(tags, &{&1, delta})) do
+    case Stats.batch_update(article, Enum.map(tags, &{&1, delta})) do
       {:ok, _result} -> {:ok, :pass}
       {:error, _reason} = error -> error
     end

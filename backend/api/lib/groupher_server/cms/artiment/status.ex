@@ -33,7 +33,7 @@ defmodule GroupherServer.CMS.Artiment.Status do
   def read(community_slug, %{type: type} = locator) when is_binary(community_slug) do
     with %Community{} = community <- Repo.get_by(Community, slug: community_slug),
          {:ok, ref} <- resolve(community, type, locator),
-         {:ok, statuses} <- read_many(community, [ref]),
+         {:ok, statuses} <- batch_read(community, [ref]),
          %{status: status} = result <- Map.get(statuses, ref.key),
          true <- status != :destroy do
       {:ok, result}
@@ -45,9 +45,9 @@ defmodule GroupherServer.CMS.Artiment.Status do
   def read(_, _), do: {:error, CMS.ErrorCat.artiment_status_not_found()}
 
   @doc "Reads resource statuses in a bounded batch; refs carry key, type and stable identity."
-  def read_many(%Community{}, []), do: {:ok, %{}}
+  def batch_read(%Community{}, []), do: {:ok, %{}}
 
-  def read_many(%Community{} = community, refs) when is_list(refs) do
+  def batch_read(%Community{} = community, refs) when is_list(refs) do
     comments =
       refs
       |> Enum.filter(&(&1.type == :comment))

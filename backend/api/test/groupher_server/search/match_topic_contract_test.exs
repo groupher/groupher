@@ -179,7 +179,7 @@ defmodule GroupherServer.Search.MatchTopicContractTest do
 
     {{:ok, results}, capture} =
       SqlCapture.capture(article.id, "M1 Topic 逐字段", fn ->
-        Search.match_many(resource, candidates, ctx)
+        Search.batch_match(resource, candidates, ctx)
       end)
 
     assert [%{verb: "SELECT", source: "articles"}] = capture.queries
@@ -189,7 +189,7 @@ defmodule GroupherServer.Search.MatchTopicContractTest do
       label: "M1 Topic SQL"
     )
 
-    assert {:ok, ^results} = Search.match_many(resource, Enum.reverse(candidates), ctx)
+    assert {:ok, ^results} = Search.batch_match(resource, Enum.reverse(candidates), ctx)
 
     assert {:ok, registry} = Search.registry([CMS])
     search_ctx = %{ctx | registry: registry, entry: :global, purpose: :global_search}
@@ -227,7 +227,7 @@ defmodule GroupherServer.Search.MatchTopicContractTest do
         ] do
       {result, capture} =
         SqlCapture.capture(resource.article_id, "M1 拒绝含歧义键的信封", fn ->
-          Search.match_many(resource, [first, invalid], ctx)
+          Search.batch_match(resource, [first, invalid], ctx)
         end)
 
       assert result == {:error, :invalid_candidate_key}
@@ -239,7 +239,7 @@ defmodule GroupherServer.Search.MatchTopicContractTest do
     non_utc = %{ctx.anchor | utc_offset: 3600}
 
     assert {:ok, results} =
-             Search.match_many(
+             Search.batch_match(
                resource,
                [
                  first,

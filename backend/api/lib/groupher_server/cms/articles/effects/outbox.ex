@@ -25,7 +25,10 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
     BindingInstance,
     Community,
     CommunityAdmin,
-    DocsRelease
+    CommunityLifecycle,
+    DocsCollection,
+    DocsRelease,
+    DocsTreeNode
   }
 
   alias Accounts.Model.User
@@ -262,10 +265,94 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
       end)
 
     rows = publications ++ removals
-    if Enum.any?(rows, &is_nil/1), do: invalid_arguments(), else: CMS.Outbox.send_batch(rows)
+
+    if Enum.any?(rows, &is_nil/1) do
+      invalid_arguments()
+    else
+      with {:ok, events} <- CMS.Outbox.send_batch(rows),
+           {:ok, _} <- invalidate_public_peers(Enum.take(events, length(publications)), site) do
+        {:ok, events}
+      end
+    end
   end
 
   def enqueue_docs_release(_, _, _, _, _), do: invalid_arguments()
+
+  # 发布命令已持有文章锁。在同一事务冻结受众，投递时不再按可变目录重新查询。
+  defp invalidate_public_peers([], _site), do: {:ok, []}
+
+  defp invalidate_public_peers(events, site) do
+    ids = Enum.map(events, & &1.resource_id)
+    states = CMS.Communities.Lifecycle.readable_states(:public)
+
+    peers =
+      Repo.all(
+        from(node in DocsTreeNode,
+          join: collection in DocsCollection,
+          on:
+            collection.id == node.collection_id and collection.community_id == node.community_id,
+          join: binding in ArticleBinding,
+          on: binding.article_id == node.doc_id and binding.community_id == node.community_id,
+          join: community in Community,
+          on: community.id == binding.community_id,
+          join: lifecycle in CommunityLifecycle,
+          on: lifecycle.community_id == community.id and lifecycle.state in ^states,
+          where:
+            node.doc_id in ^ids and node.community_id != ^site and node.stage == :public and
+              node.type == :page and binding.thread == :doc and is_nil(collection.archived_at),
+          distinct: true,
+          order_by: [binding.article_id, community.id],
+          select:
+            {binding.article_id,
+             %{
+               community: community.slug,
+               community_id: community.id,
+               inner_id: binding.inner_id
+             }}
+        )
+      )
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+    events
+    |> Enum.flat_map(fn event ->
+      Enum.flat_map(Map.get(peers, event.resource_id, []), fn peer ->
+        key = DedupeKey.encode([event.id, peer.community_id])
+
+        scoped = %{
+          event
+          | data:
+              Map.merge(event.data, %{
+                "release_community_id" => site,
+                "community" => peer.community,
+                "community_id" => peer.community_id,
+                "inner_id" => peer.inner_id
+              })
+        }
+
+        [
+          %{
+            event: "press.cache_invalidation",
+            worker: Jobs.CMSOutboxPress,
+            resource_type: "community",
+            resource_id: peer.community_id,
+            operation_ref: event.operation_ref,
+            dedupe_key: key,
+            data: %{}
+          },
+          %{
+            event: "article.cdn_purge",
+            worker: Jobs.CMSOutboxCDN,
+            resource_type: event.resource_type,
+            resource_id: event.resource_id,
+            operation_ref: event.operation_ref,
+            dedupe_key: key,
+            data: child_data(scoped)
+          }
+        ]
+      end)
+    end)
+    |> CMS.Outbox.send_batch()
+  end
 
   @doc "首发通知使用选版阶段已锁定的绑定与实例，原始接收人只冻结一次。"
   def enqueue_first_publish_notifications(%Community{}, [], _, _, _) do
@@ -580,14 +667,21 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
   def payload_projection(event, data) do
     case event do
       "article.cdn_purge" ->
-        project_with_release(data, [
-          "source_event",
-          "community",
-          "community_id",
-          "thread",
-          "inner_id",
-          "snapshot_id"
-        ])
+        source =
+          if Map.has_key?(data, "release_community_id"), do: ["release_community_id"], else: []
+
+        project_with_release(
+          data,
+          source ++
+            [
+              "source_event",
+              "community",
+              "community_id",
+              "thread",
+              "inner_id",
+              "snapshot_id"
+            ]
+        )
 
       "article.inbox_delivery" ->
         CMS.Comments.NoticeOutbox.payload_projection(data)

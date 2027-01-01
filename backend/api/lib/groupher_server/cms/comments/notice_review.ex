@@ -72,7 +72,7 @@ defmodule GroupherServer.CMS.Comments.NoticeReview do
       end)
 
     with {:ok, events} <-
-           EventHub.persist_batch(NoticeFact.registry!(), :post_comment_review_page, 1, rows),
+           EventHub.batch_persist(NoticeFact.registry!(), :post_comment_review_page, 1, rows),
          {:ok, _} <- CMS.Comments.NoticeOutbox.handoff_batch(events) do
       {:ok, :checked}
     end

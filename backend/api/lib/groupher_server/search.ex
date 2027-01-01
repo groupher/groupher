@@ -33,7 +33,7 @@ defmodule GroupherServer.Search do
   defdelegate match(resource_ref, query, ctx), to: Match
 
   @doc "有界评估同一资源版本的候选，按独立候选键返回结果。"
-  defdelegate match_many(resource_ref, candidates, ctx), to: Match
+  defdelegate batch_match(resource_ref, candidates, ctx), to: Match
 
   @doc "按资源和持久化字段名核对直接匹配资格，只有显式永久下线可终止旧条件。"
   defdelegate match_field_status(resource, field), to: Match, as: :field_status

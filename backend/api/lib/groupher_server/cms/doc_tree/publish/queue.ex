@@ -31,7 +31,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue do
               to: Store
 
   @doc "Registers a checked batch of forked Doc members within the caller transaction."
-  defdelegate add_many(community, queue, revision, entries, actor, operation_ref), to: Members
+  defdelegate batch_add(community, queue, revision, entries, actor, operation_ref), to: Members
 
   @doc "Freezes, forks and registers an admitted batch of default Doc revisions."
   defdelegate enqueue(community, queue, revision, entries, actor, command_id, operation_ref),
@@ -59,7 +59,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue do
     as: :check
 
   @doc "Removes a checked batch of Queue members within the caller transaction."
-  defdelegate remove_many(
+  defdelegate batch_remove(
                 community,
                 queue,
                 revision,

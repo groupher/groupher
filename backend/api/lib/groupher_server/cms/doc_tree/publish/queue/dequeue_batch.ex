@@ -68,7 +68,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.DequeueBatch do
          {:ok, current} <- TargetTree.build(public, changes),
          {:ok, target} <- remove_dependencies(public, current, ids),
          {:ok, removed} <-
-           Queue.remove_many(
+           Queue.batch_remove(
              community,
              queue,
              revision,

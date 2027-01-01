@@ -81,11 +81,11 @@ defmodule GroupherServer.Test.Subs.TopicMatchingTest do
     for resource <- first_page ++ second_page do
       {{:ok, results}, capture} =
         SqlCapture.capture(resource.article_id, "S4 同目标多条件", fn ->
-          Search.match_many(resource, conditions, f.ctx)
+          Search.batch_match(resource, conditions, f.ctx)
         end)
 
       assert [%{verb: "SELECT", source: "articles"}] = capture.queries
-      assert {:ok, ^results} = Search.match_many(resource, Enum.reverse(conditions), f.ctx)
+      assert {:ok, ^results} = Search.batch_match(resource, Enum.reverse(conditions), f.ctx)
       expected = if resource == middle, do: :not_matched, else: :matched
       assert {:ok, {^expected, tag_proof}} = results["tag"]
       assert {:ok, {:matched, state_proof}} = results["state"]
@@ -121,12 +121,12 @@ defmodule GroupherServer.Test.Subs.TopicMatchingTest do
     assert {:ok, %{^user => %{status: :eligible}}} = verify(f, original.operation_ref, first.id)
 
     assert {:ok, %{"tag" => {:ok, {:matched, initial}}}} =
-             Search.match_many(resource, candidates(f.tag.slug), f.ctx)
+             Search.batch_match(resource, candidates(f.tag.slug), f.ctx)
 
     assert {:ok, 3} = assign(f, f.article, resource, :unset)
 
     assert {:ok, %{"tag" => {:ok, {:not_matched, _}}}} =
-             Search.match_many(resource, candidates(f.tag.slug), f.ctx)
+             Search.batch_match(resource, candidates(f.tag.slug), f.ctx)
 
     assert {:ok, _} = membership(f, 2, {:revoke, user, first.id})
     cancel = %{action: :cancel, subscription_id: old.subscription_id, revision: old.revision}
@@ -151,7 +151,7 @@ defmodule GroupherServer.Test.Subs.TopicMatchingTest do
     assert {:ok, ^renewed} = Subs.current_community(f.site, f.reader)
 
     assert {:ok, %{"tag" => {:ok, {:matched, ^initial}}}} =
-             Search.match_many(resource, candidates(f.tag.slug), f.ctx)
+             Search.batch_match(resource, candidates(f.tag.slug), f.ctx)
 
     assert {:ok, %{^user => %{status: :terminated}}} = verify(f, original.operation_ref, first.id)
 
@@ -197,7 +197,7 @@ defmodule GroupherServer.Test.Subs.TopicMatchingTest do
            )
 
     assert {:ok, %{"tag" => {:ok, {:not_matched, _}}}} =
-             Search.match_many(resource, candidates(f.tag.slug), f.ctx)
+             Search.batch_match(resource, candidates(f.tag.slug), f.ctx)
   end
 
   defp assign_occurrence(f, resource, boundary) do

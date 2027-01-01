@@ -259,7 +259,7 @@ defmodule GroupherServer.CMS.DocTree.WorkspaceDelete do
 
   defp remove_copies(community, queue, revision, plan, proof, operation_ref) do
     with {:ok, result} <-
-           Queue.remove_many(
+           Queue.batch_remove(
              community,
              queue,
              revision,

@@ -28,7 +28,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Members do
   }
 
   @doc "Registers an entire batch and advances the Queue revision exactly once."
-  def add_many(
+  def batch_add(
         %Community{} = community,
         %DocsPublishQueue{} = queue,
         revision,
@@ -60,7 +60,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Members do
     end
   end
 
-  def add_many(_community, _queue, _revision, _entries, _actor, _operation_ref) do
+  def batch_add(_community, _queue, _revision, _entries, _actor, _operation_ref) do
     {:error, :invalid_queue_members}
   end
 
