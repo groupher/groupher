@@ -269,22 +269,7 @@ describe('article query mutation helpers', () => {
     }
   })
 
-  it('recovers a lost upvote confirmation with the same identity and registers its preview once', async () => {
-    const client = setupClient()
-    browserGraphQLRequest
-      .mockRejectedValueOnce(new TypeError('fetch failed'))
-      .mockResolvedValueOnce({ upvotePost: { ...reactionResult(true), previewRequested: true } })
-
-    await executeArticleUpvote(client, article, true)
-    const [lost, recovered] = browserGraphQLRequest.mock.calls
-    expect(recovered[1]).toEqual(lost[1])
-    expect(recovered[2]).toEqual({ accountScope: 'alice' })
-    expect(
-      client.getQueryData(['reaction-member-preview-requests', 'alice', 'home:POST:42']),
-    ).toHaveLength(1)
-  })
-
-  it('reconciles a lost confirmation across loaded pages without changing another viewer', async () => {
+  it('recovers one lost confirmation with its preview across pages without changing another viewer', async () => {
     const client = setupClient()
     const firstPage = articleQueryKeys.statsBatch('home', THREAD.POST, ['7', '42'])
     const secondPage = articleQueryKeys.statsBatch('home', THREAD.POST, ['42', '73'])
@@ -298,12 +283,17 @@ describe('article query mutation helpers', () => {
 
     browserGraphQLRequest
       .mockRejectedValueOnce(new TypeError('fetch failed'))
-      .mockResolvedValueOnce({ upvotePost: reactionResult(true) })
+      .mockResolvedValueOnce({ upvotePost: { ...reactionResult(true), previewRequested: true } })
 
     await executeArticleUpvote(client, article, true)
 
     const [lost, retried] = browserGraphQLRequest.mock.calls
+    expect(browserGraphQLRequest).toHaveBeenCalledTimes(2)
     expect(retried[1]).toEqual(lost[1])
+    expect(retried[2]).toEqual({ accountScope: 'alice' })
+    expect(
+      client.getQueryData(['reaction-member-preview-requests', 'alice', 'home:POST:42']),
+    ).toHaveLength(1)
     const confirmed = client.getQueryData<typeof stats>(statsKey)
     expect(confirmed).toMatchObject({ upvotesCount: 4, interactionRevision: 1 })
     expect(client.getQueryData(firstPage)).toEqual([firstNeighbor, confirmed])
@@ -341,6 +331,9 @@ describe('article query mutation helpers', () => {
     await executeArticleUpvote(queryClient, article, true)
 
     expect(queryClient.getQueryData<typeof stats>(statsKey)?.upvotesCount).toBe(4)
+    expect(
+      queryClient.getQueryData(['reaction-member-preview-requests', 'alice', 'home:POST:42']),
+    ).toBeUndefined()
     expect(readArticleUpvoteReceipt('alice', 'home:POST:42')?.viewerState.viewerHasUpvoted).toBe(
       true,
     )
