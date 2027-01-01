@@ -178,7 +178,7 @@ esac
   }
 })
 
-test('仅首片发布 PG，BS2 与 BS3 同片执行并收集完整证据', () => {
+test('仅首片发布 PG，BS2 与 BS3 分别由第 1、3 片执行并留证', () => {
   const action = readFileSync('.github/actions/postgres-cache/action.yml', 'utf8')
   assert.match(action, /key: postgres-v1-pr-\$\{\{ github.event.pull_request.number \}/)
   assert.doesNotMatch(action, /actions\/cache\/save/)
@@ -189,10 +189,16 @@ test('仅首片发布 PG，BS2 与 BS3 同片执行并收集完整证据', () =>
   )
   const expressions = [...workflow.matchAll(/SCENARIO_BS[23]: \$\{\{ (.+) \}\}/g)]
   assert.equal(expressions.length, 2)
-  for (const [, expression] of expressions) {
+  for (const [index, [, expression]] of expressions.entries()) {
+    const owner = index === 0 ? '1' : '3'
     const enabled = new Function('matrix', 'inputs', `return (${expression})`)
+    const artifact = workflow
+      .split(`name: bs${index + 2}-`)[0]
+      .split('uses: actions/upload-artifact@v7')
+      .at(-1)
+    assert.ok(artifact.includes(`matrix.shard == 'single' || matrix.shard == '${owner}'`))
     for (const shard of ['1', '2', '3', 'single']) {
-      assert.equal(enabled({ shard }, {}), ['1', 'single'].includes(shard) ? '1' : '0')
+      assert.equal(enabled({ shard }, {}), [owner, 'single'].includes(shard) ? '1' : '0')
       assert.equal(enabled({ shard }, { ssr_only: true }), '0')
     }
   }

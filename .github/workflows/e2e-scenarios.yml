@@ -240,7 +240,7 @@ jobs:
           BROWSER_COMPARISON: ${{ github.event_name == 'workflow_dispatch' && !inputs.ssr_only && !inputs.load_only }}
           SCENARIO_BS2: ${{ !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '1') && '1' || '0' }}
           SCENARIO_INBOX: ${{ !inputs.ssr_only && '1' || '0' }}
-          SCENARIO_BS3: ${{ !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '1') && '1' || '0' }}
+          SCENARIO_BS3: ${{ !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '3') && '1' || '0' }}
           SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           # Bun test otherwise defaults NODE_ENV to test. The live services and
           # the read-only Seed database probe both use the disposable dev target.
@@ -298,7 +298,7 @@ jobs:
           path: .playwright/scenarios/bs2-ci
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
-        if: steps.docs.outputs.docs-only != 'true' && (always() && !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '1'))
+        if: steps.docs.outputs.docs-only != 'true' && (always() && !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '3'))
         with:
           name: bs3-post-evidence-${{ github.run_attempt }}
           path: .playwright/scenarios/bs3-ci
