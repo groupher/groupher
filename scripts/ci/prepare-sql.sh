@@ -6,7 +6,7 @@ phase() {
   bun scripts/scenarios/sql-ci.mjs phase .playwright/scenarios/sql-ci/timings.ndjson "$@"
 }
 postgres() {
-  phase postgres-image . docker build -t groupher-scenario-postgres -f ops/postgres/Dockerfile ops/postgres || return
+  phase postgres-image . bash scripts/ci/postgres-image.sh groupher-scenario-postgres || return
   phase postgres-start . docker run -d --name scenario-postgres -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=postgres groupher-scenario-postgres || return
   phase postgres-ready . timeout 60 bash -c 'until docker exec scenario-postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
 }

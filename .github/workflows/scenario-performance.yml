@@ -191,6 +191,8 @@ jobs:
         with:
           path: backend/api/_build/test/lib/groupher_server
           key: ${{ runner.os }}-${{ runner.arch }}-sql-candidate-app-v1-${{ steps.sql-app.outputs.candidate }}
+      - name: Restore the verified PostgreSQL image for this PR
+        uses: ./.github/actions/postgres-cache
       - name: Prepare both applications and isolated PostgreSQL
         id: prepare-sql
         env:

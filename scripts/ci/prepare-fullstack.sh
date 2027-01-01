@@ -29,7 +29,7 @@ prepare_backend() {
     printf 'Elixir application cache: recording failed, continuing validation.\n' >&2
 }
 
-run_task postgres docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres &
+run_task postgres bash "$script_dir/postgres-image.sh" groupher-e2e-db &
 image_pid=$!
 run_task frontend prepare_frontend &
 frontend_pid=$!

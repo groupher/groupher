@@ -20,7 +20,7 @@ prepare_application() {
 
 prepare_database() {
   cd ../.. || return
-  docker build -t groupher-postgres:15-roaringbitmap -f ops/postgres/Dockerfile ops/postgres || return
+  bash scripts/ci/postgres-image.sh groupher-postgres:15-roaringbitmap || return
   docker run --detach --name groupher-postgres --publish 5432:5432 \
     --env POSTGRES_USER=postgres \
     --env POSTGRES_PASSWORD=postgres \

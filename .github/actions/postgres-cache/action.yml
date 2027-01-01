@@ -1,0 +1,25 @@
+name: Restore verified PostgreSQL image
+description: 仅恢复本 PR 的 PostgreSQL 镜像，无法核对身份时完整构建
+runs:
+  using: composite
+  steps:
+    - name: Resolve the official PostgreSQL image and platform
+      id: identity
+      if: github.event_name == 'pull_request' && runner.os == 'Linux' && runner.arch == 'X64'
+      shell: bash
+      continue-on-error: true
+      run: timeout 12s python3 scripts/ci/postgres-cache.py identity
+    - name: Restore the exact image archive
+      id: archive
+      if: steps.identity.outputs.key != ''
+      uses: actions/cache/restore@v6
+      continue-on-error: true
+      with:
+        path: ${{ runner.temp }}/groupher-postgres
+        key: postgres-v1-pr-${{ github.event.pull_request.number }}-${{ steps.identity.outputs.key }}
+    - name: Configure the optional image cache
+      if: steps.identity.outputs.key != ''
+      shell: bash
+      run: |
+        echo "PG_CACHE_KEY=${{ steps.archive.outputs.cache-primary-key }}" >> "$GITHUB_ENV"
+        echo "PG_CACHE_HIT=${{ steps.archive.outputs.cache-hit }}" >> "$GITHUB_ENV"

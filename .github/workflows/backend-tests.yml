@@ -19,6 +19,8 @@ on:
       - 'frontend/core/unit/DsbThread/ThirdPart/ApiTokens/**'
       - 'frontend/core/unit/DsbThread/ThirdPart/Credentials/**'
       - 'ops/postgres/**'
+      - '.github/actions/postgres-cache/**'
+      - 'scripts/ci/postgres-*'
       - 'packages/**'
       - 'scripts/**'
       - 'package.json'
@@ -43,6 +45,8 @@ on:
       - 'frontend/core/unit/DsbThread/ThirdPart/ApiTokens/**'
       - 'frontend/core/unit/DsbThread/ThirdPart/Credentials/**'
       - 'ops/postgres/**'
+      - '.github/actions/postgres-cache/**'
+      - 'scripts/ci/postgres-*'
       - 'packages/**'
       - 'scripts/**'
       - 'package.json'
@@ -186,6 +190,9 @@ jobs:
           path: backend/api/_build/${{ env.APP_ENV }}/lib/groupher_server
           key: backend-app-v1-${{ env.APP_ENV }}-${{ steps.app_inputs.outputs.key }}
 
+      - &postgres_cache
+        uses: ./.github/actions/postgres-cache
+
       - &prepare
         name: Compile application and start PostgreSQL in parallel
         id: prepare
@@ -257,6 +264,7 @@ jobs:
       - *sync_deps
       - *app_key
       - *app_cache
+      - *postgres_cache
       - *prepare
 
       - name: Verify seed concurrency on a disposable database
@@ -307,6 +315,7 @@ jobs:
 
       - *app_key
       - *app_cache
+      - *postgres_cache
       - *prepare
 
       - name: Set isolated partition identity after compilation
