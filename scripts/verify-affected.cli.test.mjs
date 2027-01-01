@@ -1,13 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -139,4 +132,23 @@ test('Vitest failure survives a successful Mix run', (t) => {
 
 test('独立测试变更仍走原生 stale，不启动建档或重复执行', (t) => {
   setup(t, { change: 'test' })([], [mixCall(stale)])
+})
+
+test('连续模式拒绝空会话、隐式前端、孤立终态和 CI，不能退回其他执行路径', () => {
+  for (const [args, ci, message] of [
+    [['--continuous='], '', 'invalid-continuous-session'],
+    [['--testgraph', '--continuous', 'sample'], '', 'requires local'],
+    [['--finalize'], '', 'requires local'],
+    [['--backend', '--testgraph', '--finalize', '--no-continuous'], '', 'conflicts'],
+    [['--backend', '--testgraph', '--finalize'], 'true', 'requires local'],
+    [['--backend', '--testgraph', '--continuous', 'sample'], 'true', 'requires local'],
+  ]) {
+    const result = spawnSync(process.execPath, ['scripts/verify-affected.mjs', ...args], {
+      env: { ...process.env, CI: ci, GITHUB_ACTIONS: '' },
+      encoding: 'utf8',
+    })
+    assert.equal(result.status, 1)
+    assert.ok(result.stderr.includes(message), result.stderr)
+    assert.equal(result.stdout, '')
+  }
 })

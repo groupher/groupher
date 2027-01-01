@@ -67,10 +67,38 @@ async function main() {
       frontend: { type: 'boolean' },
       backend: { type: 'boolean' },
       testgraph: { type: 'boolean' },
+      continuous: { type: 'string' },
+      'no-continuous': { type: 'boolean' },
+      finalize: { type: 'boolean' },
     },
   })
   const args = ['--exclude', 'skip_ci', '--seed', '42', '--max-cases', '8']
-  if (values.testgraph && (values.frontend && !values.backend)) {
+  if (values.continuous === '') throw new Error('invalid-continuous-session')
+  const localBackend =
+    values.backend &&
+    !values.frontend &&
+    values.testgraph &&
+    !process.env.CI &&
+    !process.env.GITHUB_ACTIONS
+  const standalone = values['no-continuous']
+  if (standalone && (values.continuous || values.finalize)) {
+    throw new Error('--no-continuous conflicts with --continuous or --finalize')
+  }
+  if (values.finalize && !localBackend)
+    throw new Error('--finalize requires local --backend --testgraph')
+  if ((values.continuous || standalone) && !localBackend) {
+    throw new Error('--continuous requires local --backend --testgraph only')
+  }
+  const automatic =
+    localBackend && !standalone && !values.continuous && (!values.full || values.finalize)
+  if (automatic) values.continuous = 'default'
+  if (values.continuous) {
+    const { readContinuous } = await import('./testgraph/continuous.mjs')
+    const saved = readContinuous(path.resolve('.'), values.continuous)
+    // 会话父基线固定；显式更改基线由执行器拒绝。
+    if (saved && saved.status !== 'complete' && values.base === 'HEAD') values.base = saved.base
+  }
+  if (values.testgraph && values.frontend && !values.backend) {
     throw new Error('--testgraph 仅用于原生后端路径')
   }
   const base = execFileSync(
@@ -107,8 +135,25 @@ async function main() {
   if (be) {
     const start = performance.now()
     if (values.testgraph && !process.env.CI && !process.env.GITHUB_ACTIONS) {
-      const { runDaily } = await import('./testgraph/daily.mjs')
-      const result = await runDaily(args, Boolean(fullBackend), files, base)
+      const { runDaily, runContinuousFeedback } = await import('./testgraph/daily.mjs')
+      let result
+      if (values.continuous) {
+        const { runContinuous } = await import('./testgraph/continuous.mjs')
+        result = (
+          await runContinuous({
+            session: values.continuous,
+            automatic,
+            base,
+            args,
+            requiresFull: Boolean(fullBackend),
+            finalize: Boolean(values.finalize),
+            forceFull: Boolean(values.full),
+            runFeedback: runContinuousFeedback,
+            runFull: ({ args, changed, base }) =>
+              runDaily(args, true, changed, base, { details: true }),
+          })
+        ).exit
+      } else result = await runDaily(args, Boolean(fullBackend), files, base)
       status ||= result
     } else {
       const full = fullBackend

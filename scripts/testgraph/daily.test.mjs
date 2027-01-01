@@ -1,15 +1,16 @@
+import { tempDir } from '../verification/test-fixtures.mjs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
-import { realpathSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { digest } from '../verification/plan.mjs'
 import { monitor } from '../verification/monitor.mjs'
 import { openStore } from '../verification/store.mjs'
 import { inspectWorkspace } from '../verification/workspace.mjs'
 import { planFull } from '../verification/testgraph.mjs'
+import { domainModules } from './domains.mjs'
 import { daily } from './daily.mjs'
 import { pack, unpack, refresh, priorities, scan } from './archive.mjs'
 
@@ -26,8 +27,7 @@ const row = (file) => ({ file, module: 'Example', name: 'test read', status: 'pa
 const rows = [row(a), row(b)]
 const changed = ['backend/api/lib/a.ex', 'backend/api/' + a]
 function fixture(t) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'graph-')))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const root = tempDir(t, 'graph-')
   const api = join(root, 'backend/api')
   for (const path of ['lib', 'dev', 'test', 'config', 'priv', 'scripts'])
     mkdirSync(join(api, path), { recursive: true })
@@ -204,6 +204,22 @@ test('采集只关联直接命中，局部更新保留未改动关系，污染�
     ],
     unexecuted: [],
   }
+  const other = domainModules.messaging[0]
+  const joint = {
+    ...report,
+    targets: [...report.targets, ...Object.values(domainModules).flat()],
+    installed: [mfa, other + '.settings/3'],
+    counters: { [mfa]: 2, [other + '.settings/3']: 1 },
+    call_count: 3,
+    unattributed: 1,
+    unknown: [{ ...call, module: other, kind: 'unknown' }],
+  }
+  const readJoint = (data) => relations(data, rows, api, true, true)
+  assert.deepEqual([...readJoint(joint).values()], [[mfa], []])
+  assert.throws(() => readJoint({ ...joint, unattributed: 0 }))
+  assert.throws(() =>
+    readJoint({ ...joint, unknown: [{ ...call, kind: 'unknown' }], counters: { [mfa]: 3 } }),
+  )
   const hints = relations(report, rows)
   assert.deepEqual([...hints.values()], [[mfa], []])
   const { data } = refresh(scan(api), version, {}, () => rows)
@@ -286,6 +302,19 @@ test('历史基线发布已提交的变更，并独立保留候选提交和工�
   assert.equal(plan.workspaceDigest, expected.workspaceDigest)
   assert.deepEqual(plan.changes, expected.changes)
 
+  git('pack-refs', '--all')
+  const refs = await monitor(root, join(root, '.playwright/testgraph'), expected.baseCommit)
+  try {
+    git('branch', 'other', 'HEAD~1')
+    git('pack-refs', '--all')
+    assert.equal((await refs.checkpoint()).changed, false)
+    const branch = git('symbolic-ref', 'HEAD').toString().trim()
+    git('update-ref', branch, expected.baseCommit)
+    git('update-ref', branch, expected.candidateCommit)
+    assert.equal((await refs.checkpoint()).changed, true)
+  } finally {
+    await refs.close()
+  }
   const watcher = await monitor(root, join(root, '.playwright/testgraph'), expected.baseCommit)
   try {
     assert.deepEqual((await watcher.checkpoint()).version, expected)
@@ -336,8 +365,14 @@ test('缓存锁不可用时拒签，只有真实的原生失败才报告 runner-
     assert.equal(evidence.reports[0].reason, 'cache-unavailable')
     assert.equal(snapshot.counts.accepted, 0)
     assert.equal(snapshot.verdict, fail ? 'failed' : 'incomplete')
-    assert.equal(snapshot.failures.some((f) => f.code === 'runner-exit'), fail)
-    assert.equal(snapshot.failures.some((f) => f.code === 'execution'), fail)
+    assert.equal(
+      snapshot.failures.some((f) => f.code === 'runner-exit'),
+      fail,
+    )
+    assert.equal(
+      snapshot.failures.some((f) => f.code === 'execution'),
+      fail,
+    )
   }
 })
 
@@ -402,11 +437,34 @@ test('原生布尔断言识别常量方向，模糊值与异常文本不采集',
     )
 })
 
-test('Monitor 仅跟随全量实际批次，审计缺失不重试、不改变原生结论', async (t) => {
-  const context = { ...fixture(t), auditDomains: false }
-  const source = join(context.api, 'lib/groupher_server/monitor/findings')
+function auditFixture(t, auditDomains = true) {
+  const ctx = fixture(t)
+  const source = join(ctx.api, 'lib/groupher_server/monitor/findings')
   mkdirSync(source, { recursive: true })
   writeFileSync(join(source, 'api_query.ex'), 'fixture')
+  return { ...ctx, measureCost: auditDomains, auditDomains }
+}
+
+function prediction(domains = {}) {
+  return ({ id, version, snapshot }) => ({
+    runId: id,
+    head: snapshot.head,
+    version,
+    workspace,
+    files: [a],
+    requiredFiles: [a],
+    directFiles: [a],
+    unknown: [],
+    domains,
+    reasons: {},
+    feedbackOnly: true,
+    requiresFull: true,
+    scanMs: 1,
+  })
+}
+
+test('Monitor 仅跟随全量实际批次，审计缺失不重试、不改变原生结论', async (t) => {
+  const context = auditFixture(t, false)
   const calls = []
   const tracked = []
   const run = (req) => {
@@ -483,26 +541,9 @@ test('成本采集只观察原生执行，失败保留身份，合同缺失和�
 })
 
 test('正常全量发现前冻结，每个实际批次只执行一次，拒绝事后改写或丢失的预测', async (t) => {
-  const ctx = { ...fixture(t), measureCost: true, auditDomains: true }
-  const source = join(ctx.api, 'lib/groupher_server/monitor/findings')
-  mkdirSync(source, { recursive: true })
-  writeFileSync(join(source, 'api_query.ex'), 'fixture')
+  const ctx = auditFixture(t)
   const calls = []
-  const predict = ({ id, version, snapshot }) => ({
-    runId: id,
-    head: snapshot.head,
-    version,
-    workspace,
-    files: [a],
-    requiredFiles: [a],
-    directFiles: [a],
-    unknown: [],
-    domains: {},
-    reasons: {},
-    feedbackOnly: true,
-    requiresFull: true,
-    scanMs: 1,
-  })
+  const predict = prediction()
   const run = (req) => {
     const path = join(req.path, '..', 'shadow.json')
     const frozen = JSON.parse(readFileSync(path, 'utf8'))
@@ -539,13 +580,17 @@ test('正常全量发现前冻结，每个实际批次只执行一次，拒绝�
 })
 
 test('三域随同一原生批次核对，冻结预测之外的真实身份触发漏选报警', async (t) => {
-  const ctx = fixture(t)
-  const source = join(ctx.api, 'lib/groupher_server/monitor/findings')
-  mkdirSync(source, { recursive: true })
-  writeFileSync(join(source, 'api_query.ex'), 'fixture')
-  const { domainModules } = await import('./relations.mjs')
+  const ctx = auditFixture(t)
   const tool = spawnSync('elixir', ['--version'], { encoding: 'utf8' }).stdout
-  const targets = Object.values(domainModules).flat()
+  const targets = [
+    'GroupherServer.Monitor.Findings.ApiQuery',
+    'GroupherServer.Messaging.DeliveryWindow',
+    'GroupherServer.Messaging.DeliverySchedule',
+    'GroupherServer.Messaging.DeliveryAttempt',
+    'GroupherServer.CMS.Interactions.Projection.Query',
+    'GroupherServer.CMS.Interactions.Projection.AsyncRead',
+    'GroupherServer.CMS.Interactions.DefaultViewerState',
+  ]
   const installed = [
     ...targets.map((m) => m + '.read/1'),
     ...['detect/3', 'evidence/3', 'candidate/4', 'evidence_record/2'].map(
@@ -553,23 +598,11 @@ test('三域随同一原生批次核对，冻结预测之外的真实身份触�
     ),
   ]
   const calls = []
-  const predict = ({ id, version, snapshot }) => ({
-    runId: id,
-    head: snapshot.head,
-    version,
-    workspace,
-    files: [a],
-    requiredFiles: [a],
-    directFiles: [a],
-    unknown: [],
-    domains: Object.fromEntries(
-      Object.keys(domainModules).map((d) => [d, { files: [a], rawFiles: [a] }]),
+  const predict = prediction(
+    Object.fromEntries(
+      ['monitor', 'messaging', 'interactions'].map((d) => [d, { files: [a], rawFiles: [a] }]),
     ),
-    reasons: {},
-    feedbackOnly: true,
-    requiresFull: true,
-    scanMs: 1,
-  })
+  )
   const run = (req) => {
     if (!req.dry) {
       assert.equal(req.audit.allDomains, true)
@@ -607,7 +640,7 @@ test('三域随同一原生批次核对，冻结预测之外的真实身份触�
     }
     return runner(calls)(req)
   }
-  const result = await daily({ ...ctx, measureCost: true, auditDomains: true, predict, run })
+  const result = await daily({ ...ctx, predict, run })
   assert.deepEqual(calls, ['discover', []])
   assert.equal(result.exit, 0)
   assert.equal(result.monitorAudit.complete, true)

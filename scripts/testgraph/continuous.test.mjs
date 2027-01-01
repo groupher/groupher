@@ -1,0 +1,277 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
+import { tempDir } from '../verification/test-fixtures.mjs'
+import { join } from 'node:path'
+import {
+  runContinuous,
+  continuousPath,
+  readContinuous,
+  feedbackFiles,
+  continuousStatus,
+  finalReceiptDigest,
+} from './continuous.mjs'
+
+function fixture(t) {
+  const environment = { CI: process.env.CI, GITHUB_ACTIONS: process.env.GITHUB_ACTIONS }
+  delete process.env.CI
+  delete process.env.GITHUB_ACTIONS
+  t.after(() => {
+    for (const [name, value] of Object.entries(environment)) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+  })
+  const root = tempDir(t, 'testgraph-continuous-')
+  mkdirSync(join(root, 'backend/api/test'), { recursive: true })
+  for (const file of ['a', 'b'])
+    writeFileSync(join(root, 'backend/api/test', file + '_test.exs'), '')
+  const folder = join(root, '.playwright/testgraph/00000000-0000-0000-0000-000000000000')
+  mkdirSync(folder, { recursive: true })
+  const receipt = join(folder, 'result.json')
+  writeFileSync(receipt, JSON.stringify({ exit: 0, full: true, reconciled: 2, issues: [] }))
+  return {
+    root,
+    session: 'series',
+    base: 'base',
+    args: ['--seed', '42'],
+    input: () => ({ digest: 'version', files: ['backend/api/test/a_test.exs'] }),
+    runFeedback: async () => ({ exit: 0, failures: [] }),
+    runFull: async () => ({ exit: 0, failures: [], complete: true, receipt }),
+  }
+}
+
+test('反馈不能签收，任意次数后最终完整验证才兑现义务', async (t) => {
+  const options = fixture(t)
+  for (let i = 0; i < 5; i++) {
+    const result = await runContinuous({ ...options, requiresFull: true })
+    assert.equal(result.exit, 0)
+    assert.equal(result.state.status, 'pending')
+    assert.equal(result.state.final, null)
+  }
+  let full = 0
+  const final = await runContinuous({
+    ...options,
+    finalize: true,
+    runFull: async () => {
+      full++
+      return options.runFull()
+    },
+  })
+  assert.equal(full, 1)
+  assert.equal(final.state.steps.length, 6)
+  assert.equal(final.state.requiresFull, true)
+  assert.equal(final.state.status, 'complete')
+  await assert.rejects(runContinuous(options), /session-complete/)
+})
+
+test('最终查询检查输入及受限收据摘要，缺失或篡改不能延续签收', async (t) => {
+  const options = fixture(t)
+  const result = await runContinuous({ ...options, finalize: true })
+  assert.equal(continuousStatus(options.root, options.session, options.input).acceptedCurrent, true)
+  assert.equal(
+    continuousStatus(options.root, options.session, () => ({ digest: 'new' })).acceptedCurrent,
+    false,
+  )
+  assert.throws(() => finalReceiptDigest(options.root, '/etc/passwd'), /receipt-path/)
+  writeFileSync(
+    result.state.final.receipt,
+    JSON.stringify({ exit: 0, full: true, reconciled: 3, issues: [] }),
+  )
+  assert.equal(continuousStatus(options.root, options.session, options.input).receiptCurrent, false)
+  rmSync(result.state.final.receipt)
+  assert.equal(
+    continuousStatus(options.root, options.session, options.input).acceptedCurrent,
+    false,
+  )
+})
+
+test('合法 seed 测试失败可回放', (t) => {
+  const options = fixture(t)
+  const file = 'dev/seed/cases/__test__/seed_test.exs'
+  mkdirSync(join(options.root, 'backend/api/dev/seed/cases/__test__'), { recursive: true })
+  writeFileSync(join(options.root, 'backend/api', file), '')
+  assert.deepEqual(feedbackFiles(options.root, [], [file]), [file])
+})
+
+test('失败优先回放并保留；反馈通过后仍待最终核对', async (t) => {
+  const options = fixture(t)
+  await runContinuous({
+    ...options,
+    runFeedback: async () => ({ exit: 2, failures: ['test/b_test.exs'] }),
+  })
+  let selected
+  const result = await runContinuous({
+    ...options,
+    runFeedback: async ({ files }) => {
+      selected = files
+      return { exit: 0, failures: [] }
+    },
+  })
+  assert.deepEqual(selected, ['test/b_test.exs', 'test/a_test.exs'])
+  assert.deepEqual(result.state.pendingFailures, [])
+  assert.equal(result.state.status, 'pending')
+})
+
+test('首次反馈加入已核对历史 Resolver 模块命中，最终仍必须完整核销', async (t) => {
+  const options = fixture(t)
+  let feedback = 0
+  let full = 0
+  const result = await runContinuous({
+    ...options,
+    input: () => ({
+      digest: 'resolver-edit',
+      files: ['backend/api/lib/groupher_server_web/resolvers/widgets.ex'],
+    }),
+    resolveHints: () => ({
+      scope: 'resolver-module',
+      reason: 'verified-historical-calls',
+      files: ['test/b_test.exs'],
+      hits: 1,
+      archiveDigest: 'verified-archive',
+    }),
+    runFeedback: async ({ files }) => {
+      feedback++
+      assert.deepEqual(files, ['test/b_test.exs'])
+      return { exit: 0, failures: [] }
+    },
+    runFull: async () => {
+      full++
+      return options.runFull()
+    },
+  })
+  assert.equal(feedback, 1)
+  assert.equal(full, 0)
+  assert.equal(result.state.status, 'pending')
+  assert.equal(result.state.steps[0].resolver.scope, 'resolver-module')
+  const final = await runContinuous({
+    ...options,
+    finalize: true,
+    resolveHints: () => {
+      assert.fail('final must not use feedback hints')
+    },
+    runFull: async () => {
+      full++
+      return options.runFull()
+    },
+  })
+  assert.equal(full, 1)
+  assert.equal(final.state.status, 'complete')
+})
+
+test('历史关系不可用时无候选扩大，已有失败回放仍先反馈', async (t) => {
+  const options = fixture(t)
+  const unavailable = () => ({ scope: 'resolver-module', reason: 'version', files: [], hits: 0 })
+  let full = 0
+  const first = await runContinuous({
+    ...options,
+    input: () => ({
+      digest: 'resolver-edit',
+      files: ['backend/api/lib/groupher_server_web/resolvers/widgets.ex'],
+    }),
+    resolveHints: unavailable,
+    runFull: async () => {
+      full++
+      return { exit: 2, failures: ['test/b_test.exs'] }
+    },
+  })
+  assert.equal(full, 1)
+  assert.equal(first.state.steps[0].execution, 'full')
+  const second = await runContinuous({
+    ...options,
+    input: () => ({
+      digest: 'resolver-edit',
+      files: ['backend/api/lib/groupher_server_web/resolvers/widgets.ex'],
+    }),
+    resolveHints: unavailable,
+    runFeedback: async ({ priorityFiles }) => {
+      assert.deepEqual(priorityFiles, ['test/b_test.exs'])
+      return { exit: 0, failures: [] }
+    },
+  })
+  assert.equal(second.state.steps[1].execution, 'feedback')
+  assert.equal(second.state.status, 'pending')
+})
+
+test('中断保留先前批次的失败和收据，下次可以回放', async (t) => {
+  const options = fixture(t)
+  const result = await runContinuous({
+    ...options,
+    runFeedback: async ({ onProgress }) => {
+      onProgress({ failures: ['test/b_test.exs'], receipt: 'partial' })
+      throw new Error('incomplete-suite')
+    },
+  })
+  assert.equal(result.exit, 1)
+  assert.deepEqual(readContinuous(options.root, options.session).pendingFailures, [
+    'test/b_test.exs',
+  ])
+  assert.equal(result.state.steps[0].receipt, 'partial')
+  assert.equal(result.state.steps[0].status, 'interrupted')
+  assert.equal(existsSync(continuousPath(options.root, options.session) + '.lock'), false)
+})
+
+test('最终缺收据、失败和输入漂移均拒绝签收', async (t) => {
+  for (const mode of ['missing', 'failure', 'drift']) {
+    const options = fixture(t)
+    let reads = 0
+    const result = await runContinuous({
+      ...options,
+      finalize: true,
+      input: () => ({ digest: mode === 'drift' ? String(reads++) : 'same', files: [] }),
+      runFull: async () => ({
+        exit: mode === 'failure' ? 2 : 0,
+        failures: [],
+        complete: mode !== 'missing',
+      }),
+    })
+    assert.notEqual(result.exit, 0)
+    assert.equal(result.state.status, 'pending')
+    assert.equal(result.state.final, null)
+  }
+})
+
+test('空反馈回退全量，显式 full 也执行全量但不提前签收', async (t) => {
+  const options = fixture(t)
+  options.runFeedback = async () => {
+    throw new Error('must not narrow')
+  }
+  for (const extra of [{ forceFull: true }, { input: () => ({ digest: 'same', files: [] }) }]) {
+    const result = await runContinuous({ ...options, ...extra })
+    assert.equal(result.exit, 0)
+    assert.equal(result.state.status, 'pending')
+    assert.equal(result.state.steps.at(-1).execution, 'full')
+  }
+})
+
+test('拒绝路径逃逸、CI、合同漂移及并发会话，不移除其他锁', async (t) => {
+  const options = fixture(t)
+  assert.throws(() => continuousPath(options.root, '../escape'), /invalid-continuous-session/)
+  assert.throws(() => feedbackFiles(options.root, [], ['test/../bad_test.exs']), /failure-path/)
+  await runContinuous(options)
+  await assert.rejects(runContinuous({ ...options, args: ['--seed', '43'] }), /contract-changed/)
+  const previous = process.env.CI
+  process.env.CI = 'true'
+  try {
+    await assert.rejects(runContinuous(options), /local-only/)
+  } finally {
+    if (previous === undefined) delete process.env.CI
+    else process.env.CI = previous
+  }
+  const lock = continuousPath(options.root, options.session) + '.lock'
+  writeFileSync(lock, 'other owner')
+  await assert.rejects(runContinuous(options), /EEXIST/)
+  assert.equal(existsSync(lock), true)
+})
+
+test('默认周期完成后保留旧收据，新一轮从当前基线重新验证', async (t) => {
+  const options = { ...fixture(t), automatic: true, session: 'default' }
+  const first = await runContinuous({ ...options, finalize: true })
+  assert.equal(first.state.status, 'complete')
+  const next = await runContinuous({ ...options, base: 'new' })
+  assert.equal(next.state.base, 'new')
+  assert.equal(next.state.status, 'pending')
+  assert.equal(next.state.steps.length, 1)
+  assert.equal(next.state.requiresFull, true)
+  assert.ok(existsSync(first.state.final.receipt))
+})
