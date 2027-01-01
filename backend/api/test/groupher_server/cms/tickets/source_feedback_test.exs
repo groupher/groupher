@@ -40,16 +40,43 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     {:ok, %{community: community, lin: lin, wu: wu, admin: admin}}
   end
 
+  defp prepare_fixture(:linked, community, p1, _) do
+    admin = ticket_admin(community)
+    {:ok, wu} = db_insert(:user)
+    {^community, p2, _attrs, ^wu} = mock_article(:post, community, wu)
+    {:ok, create_linked_tickets(community, p1, admin, p2)}
+  end
+
+  defp prepare_fixture(:sources, community, p1, lin) do
+    {:ok, prepare_sources(community, p1, lin, source_users())}
+  end
+
   defp prepare_fixture(nil, community, p1, lin) do
+    users = source_users()
+    admin = ticket_admin(community)
+    sources = prepare_sources(community, p1, lin, users)
+    tickets = create_linked_tickets(community, p1, admin, sources.p2)
+    {:ok, Map.merge(sources, tickets)}
+  end
+
+  defp ticket_admin(community) do
+    {:ok, admin} = db_insert(:user)
+    grant_community_permissions(community, admin, ticket_permissions())
+    admin
+  end
+
+  defp source_users do
     {:ok, zhou} = db_insert(:user)
     {:ok, wu} = db_insert(:user)
     {:ok, chen} = db_insert(:user)
     {:ok, ye} = db_insert(:user)
     {:ok, zhao} = db_insert(:user)
-    {:ok, admin} = db_insert(:user)
 
-    grant_community_permissions(community, admin, ticket_permissions())
+    %{zhou: zhou, wu: wu, chen: chen, ye: ye, zhao: zhao}
+  end
 
+  defp prepare_sources(community, p1, lin, users) do
+    %{zhou: zhou, wu: wu, chen: chen, ye: ye, zhao: zhao} = users
     {^community, p2, _attrs, ^wu} = mock_article(:post, community, wu)
 
     root1 = create_root(p1, zhou)
@@ -77,7 +104,17 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     set_views(p1, 90)
     set_views(p2, 60)
 
+    Map.merge(users, %{community: community, root1: root1, p1: p1, p2: p2, lin: lin})
+  end
+
+  defp create_linked_tickets(community, p1, admin, p2) do
     ticket_a = create_and_publish_ticket(community, p1, admin)
+    link_second_source(community, ticket_a, p2, admin)
+    ticket_b = create_and_publish_ticket(community, p1, admin)
+    %{community: community, p1: p1, admin: admin, ticket_a: ticket_a, ticket_b: ticket_b}
+  end
+
+  defp link_second_source(community, ticket_a, p2, admin) do
     state = Repo.get!(TicketState, ticket_a.id)
 
     {:ok, _} =
@@ -90,25 +127,6 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
         admin,
         uuid()
       )
-
-    ticket_b = create_and_publish_ticket(community, p1, admin)
-
-    {:ok,
-     %{
-       community: community,
-       root1: root1,
-       p1: p1,
-       p2: p2,
-       lin: lin,
-       zhou: zhou,
-       wu: wu,
-       chen: chen,
-       ye: ye,
-       zhao: zhao,
-       admin: admin,
-       ticket_a: ticket_a,
-       ticket_b: ticket_b
-     }}
   end
 
   test "a new Post commenter stays pending through the handoff and changes only linked Tickets",
@@ -162,6 +180,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     assert_metrics(ctx.community, ticket, {0, 1, 17, 1})
   end
 
+  @tag fixture: :sources
   test "P1 counts only commenters, replies, upvotes and emotions", %{
     community: community,
     p1: p1,
@@ -188,6 +207,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     refute Map.has_key?(reasons, zhao.id)
   end
 
+  @tag fixture: :sources
   test "P2 excludes authors without a public interaction", %{
     community: community,
     p2: p2,
@@ -241,6 +261,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     refute Map.has_key?(b_reasons, ye.id)
   end
 
+  @tag fixture: :linked
   test "the same Post is discoverable from both Tickets", %{
     community: community,
     p1: p1,
