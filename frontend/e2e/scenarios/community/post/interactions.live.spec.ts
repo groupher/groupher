@@ -87,12 +87,37 @@ test(
         await expect(thread).toContainText(question)
       }
       await expect(authorHeart).toHaveText('1')
-      await isolatedReads(
-        expect(async () => {
-          await refreshGuestComment()
-          await expect(guestHeart).toHaveText('1', { timeout: 1500 })
-        }).toPass({ timeout: 20000 }),
+      await expect(async () => {
+        await refreshGuestComment()
+        await expect(guestHeart).toHaveText('1', { timeout: 1500 })
+      }).toPass({ timeout: 20000 })
+
+      // 公开计数确认后才重载作者页，撤销依赖本次加载的私有 viewer 状态。
+      const [viewer] = await Promise.all([
+        author.waitForResponse((response) => {
+          const request = response.request()
+          if (request.method() !== 'POST' || new URL(response.url()).pathname !== '/graphql')
+            return false
+          const body = request.postDataJSON()
+          return (
+            body?.query?.includes('query CommentViewerStates') &&
+            body.variables?.article?.community === community &&
+            String(body.variables.article.innerId) === article.innerId &&
+            body.variables.commentInnerIds?.includes(parentId)
+          )
+        }),
         visitSignedIn(author, detail),
+      ])
+      expect(viewer.ok()).toBe(true)
+      const payload = await viewer.json()
+      expect(payload.errors).toBeUndefined()
+      expect(payload.data.commentViewerStates).toContainEqual(
+        expect.objectContaining({
+          innerId: parentId,
+          emotions: expect.arrayContaining([
+            expect.objectContaining({ type: 'HEART', viewerHasReacted: true }),
+          ]),
+        }),
       )
       await authorHeart.click()
       await expect(authorHeart).toHaveCount(0)
