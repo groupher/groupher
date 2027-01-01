@@ -314,6 +314,7 @@ jobs:
     name: Run tests (partition ${{ matrix.partition }}/8)
     outputs:
       probe: ${{ steps.probe.outputs.mode }}
+      balance: ${{ steps.probe.outputs.balance }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -337,8 +338,11 @@ jobs:
         run: |
           test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
           echo 'mode=' >> "$GITHUB_OUTPUT"
+          echo 'balance=false' >> "$GITHUB_OUTPUT"
           subject="$(git show -s --format=%s "$PR_HEAD")"
-          if [[ "$subject" == *'[testgraph-credentials-v1]'* ]]; then
+          if [[ "$subject" == *'[backend-balance-v1]'* ]]; then
+            echo 'balance=true' >> "$GITHUB_OUTPUT"
+          elif [[ "$subject" == *'[testgraph-credentials-v1]'* ]]; then
             echo 'mode=credentials' >> "$GITHUB_OUTPUT"
           elif [[ "$EVENTHUB_LABEL" == true ]]; then
             echo 'mode=eventhub' >> "$GITHUB_OUTPUT"
@@ -396,11 +400,32 @@ jobs:
 
       - name: Run tests
         id: native_tests
+        if: steps.probe.outputs.balance != 'true'
         env: &timing_context
           MIX_ENV: test
           TESTGRAPH_API: ${{ github.workspace }}/backend/api
           TESTGRAPH_EVENTS: ${{ runner.temp }}/backend-events.jsonl
         run: elixir -r ../../scripts/testgraph/formatter.exs -S mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1 --formatter ExUnit.CLIFormatter --formatter TestGraph.Formatter
+
+      - name: Run balanced native full suite
+        id: balanced_tests
+        if: steps.probe.outputs.balance == 'true'
+        env:
+          MIX_ENV: test
+          TESTGRAPH_API: ${{ github.workspace }}/backend/api
+          TESTGRAPH_EVENTS: ${{ runner.temp }}/backend-events.jsonl
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node ../../scripts/ci/backend-balance.mjs
+
+      - name: Upload full-suite partition evidence
+        if: ${{ !cancelled() && steps.probe.outputs.balance == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-balance-${{ github.run_attempt }}-${{ matrix.partition }}
+          path: ${{ runner.temp }}/backend-balance-report.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Record native completion time
         if: ${{ !cancelled() && steps.probe.outputs.mode != '' }}
@@ -430,7 +455,7 @@ jobs:
 
       - name: Summarize file timings
         id: timing
-        if: ${{ !cancelled() && steps.native_tests.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.native_tests.outcome == 'success' || steps.balanced_tests.outcome == 'success') }}
         continue-on-error: true
         env: *timing_context
         run: node ../../scripts/ci/backend-timing.mjs
@@ -509,7 +534,7 @@ jobs:
   compare:
     name: Compare business TestGraph selection with native ExUnit
     needs: test
-    if: ${{ !cancelled() && needs.test.outputs.probe != '' }}
+    if: ${{ !cancelled() && (needs.test.outputs.probe != '' || needs.test.outputs.balance == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -517,19 +542,37 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v8
+        if: needs.test.outputs.probe != ''
         with:
           pattern: testgraph-native-${{ github.run_attempt }}-*
           path: ${{ runner.temp }}/testgraph
       - uses: actions/download-artifact@v8
+        if: needs.test.outputs.probe != ''
         with:
           name: testgraph-probe-${{ github.run_attempt }}
           path: ${{ runner.temp }}/testgraph
       - name: Reconcile same-run case identities and statuses
+        if: needs.test.outputs.probe != ''
         run: node scripts/testgraph/backend-probe.mjs verify "$RUNNER_TEMP/testgraph"
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.test.outputs.probe != '' }}
         with:
           name: testgraph-comparison-${{ github.run_attempt }}
           path: ${{ runner.temp }}/testgraph-comparison.json
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/download-artifact@v8
+        if: needs.test.outputs.balance == 'true'
+        with:
+          pattern: backend-balance-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/backend-balance
+      - name: Verify complete native execution across all eight partitions
+        if: ${{ !cancelled() && needs.test.outputs.balance == 'true' }}
+        run: node scripts/ci/backend-balance-verify.mjs "$RUNNER_TEMP/backend-balance"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && needs.test.outputs.balance == 'true' }}
+        with:
+          name: backend-balance-comparison-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/backend-balance/backend-balance-comparison.json
           if-no-files-found: error
           retention-days: 7
