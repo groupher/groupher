@@ -125,33 +125,6 @@ describe('useOptimisticToggle', () => {
     expect(mocks.toast).not.toHaveBeenCalled()
   })
 
-  it('does not show the previous target pending state after switching targets', () => {
-    const queryClient = new QueryClient()
-    const operation: TOptimisticToggleOperation<{ id: string }, boolean> = {
-      name: 'test.toggle.target-scope',
-      entityKey: (target) => target.id,
-      read: () => false,
-      queriesToCancel: () => [],
-      authorityTargets: () => [],
-      prepare: () => emptyPlan,
-      execute: async (_context, _target, state) => state,
-      reconcile: () => undefined,
-    }
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    )
-    const hook = renderHook(({ id }) => useOptimisticToggle(operation, { id }), {
-      initialProps: { id: 'first' },
-      wrapper,
-    })
-
-    act(() => hook.result.current.toggle(true))
-    expect(hook.result.current.visibleState).toBe(true)
-
-    hook.rerender({ id: 'second' })
-    expect(hook.result.current.visibleState).toBe(false)
-  })
-
   it('does not revive a pending value after leaving and returning to its scope', async () => {
     const queryClient = new QueryClient()
     let settle: ((value: boolean) => void) | undefined
@@ -179,6 +152,7 @@ describe('useOptimisticToggle', () => {
     act(() => hook.result.current.toggle(true))
     expect(hook.result.current.visibleState).toBe(true)
     hook.rerender({ id: 'second' })
+    expect(hook.result.current.visibleState).toBe(false)
     hook.rerender({ id: 'first' })
     expect(hook.result.current.visibleState).toBe(false)
 
