@@ -6,20 +6,16 @@ defmodule TestGraph.MonitorRun do
     path = System.fetch_env!("TESTGRAPH_MONITOR_REPORT")
     binding = System.fetch_env!("TESTGRAPH_MONITOR_BINDING")
     resolver_dir = System.get_env("RESOLVER_TRACE_DIR")
-    targets =
+    domains = Path.join(__DIR__, "domains.json") |> File.read!() |> JSON.decode!()
+
+    selected =
       if System.get_env("TESTGRAPH_DOMAIN_AUDIT") == "1" do
-        [
-          GroupherServer.Monitor.Findings.ApiQuery,
-          GroupherServer.Messaging.DeliveryWindow,
-          GroupherServer.Messaging.DeliverySchedule,
-          GroupherServer.Messaging.DeliveryAttempt,
-          GroupherServer.CMS.Interactions.Projection.Query,
-          GroupherServer.CMS.Interactions.Projection.AsyncRead,
-          GroupherServer.CMS.Interactions.DefaultViewerState
-        ]
+        Map.values(domains)
       else
-        [GroupherServer.Monitor.Findings.ApiQuery]
+        [Map.fetch!(domains, "monitor")]
       end
+
+    targets = selected |> List.flatten() |> Enum.map(&Module.concat([&1]))
 
     modules =
       if resolver_dir do

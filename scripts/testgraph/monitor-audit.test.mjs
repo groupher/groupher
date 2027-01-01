@@ -1,7 +1,7 @@
+import { tempDir } from '../verification/test-fixtures.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, realpathSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { runMix, collect } from './daily.mjs'
@@ -14,8 +14,7 @@ test('隔离最小 Mix 样本核对 Monitor 采集、联合 Resolver 归属、�
     if (prior === undefined) delete process.env.TESTGRAPH_DOMAIN_AUDIT
     else process.env.TESTGRAPH_DOMAIN_AUDIT = prior
   })
-  const api = realpathSync(mkdtempSync(join(tmpdir(), 'tg-probe-')))
-  t.after(() => rmSync(api, { recursive: true, force: true }))
+  const api = tempDir(t, 'tg-probe-')
   for (const sub of ['lib', 'test']) mkdirSync(join(api, sub))
   const put = (p, s) => writeFileSync(join(api, p), s)
   put(
