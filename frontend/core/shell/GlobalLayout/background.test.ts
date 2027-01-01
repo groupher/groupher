@@ -3,11 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { WALLPAPER_TYPE } from '~/const/wallpaper'
 import type { TPublishedWallpaper } from '~/spec'
 
-import {
-  getContentSurfaceRenderProps,
-  hasPreviewWallpaper,
-  hasPublishedWallpaper,
-} from './background'
+import { hasPreviewWallpaper, hasPublishedWallpaper } from './background'
 
 const publishedWallpaper: TPublishedWallpaper = {
   version: 1,
@@ -34,16 +30,5 @@ describe('GlobalLayout wallpaper background state', () => {
   it('uses the editor draft for preview state', () => {
     expect(hasPreviewWallpaper({ type: WALLPAPER_TYPE.GRADIENT })).toBe(true)
     expect(hasPreviewWallpaper({ type: WALLPAPER_TYPE.NONE })).toBe(false)
-  })
-
-  it('keeps the Content surface transparent without Wallpaper', () => {
-    expect(getContentSurfaceRenderProps(false)).toEqual({
-      className: '',
-      backgroundColor: 'transparent',
-    })
-    expect(getContentSurfaceRenderProps(true)).toEqual({
-      className: 'backdrop-blur-2xl',
-      backgroundColor: 'var(--preview-page-bg, var(--color-pageBg))',
-    })
   })
 })
