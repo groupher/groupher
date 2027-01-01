@@ -1,50 +1,24 @@
 import { afterEach, test, expect } from 'bun:test'
 import fs from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
+import { bunTempDir, planInput, sqlProducer } from './test-fixtures.mjs'
 import { freezePlan } from './plan.mjs'
 import { openStore } from './store.mjs'
 
-const roots = []
+const tempDir = bunTempDir(afterEach)
+
 function setup(options) {
-  const root = fs.mkdtempSync(path.join(fs.realpathSync(tmpdir()), 'verification-'))
-  roots.push(root)
+  const root = tempDir('store-')
   return { root, store: openStore(root, options) }
 }
 
-afterEach(() => {
-  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
-})
-
 function plan(overrides = {}) {
   return freezePlan({
-    version: 1,
+    ...planInput(),
     workspaceId: 'ws',
-    mode: 'workspace',
-    source: 'local',
     scope: 'targeted',
-    baseCommit: 'a'.repeat(40),
-    candidateCommit: 'b'.repeat(40),
-    workspaceDigest: 'c'.repeat(64),
-    tools: {},
-    policy: {},
-    environment: {},
-    sampling: {},
-    resources: [],
-    producers: [
-      {
-        producerId: 'sql',
-        runner: 'sql',
-        shard: 1,
-        side: 'candidate',
-        native: { workflow: 'local', run: 'local', job: 'sql', attempt: 1 },
-        required: true,
-        maxRetries: 0,
-        cleanupRequired: true,
-        items: [],
-      },
-    ],
+    producers: [sqlProducer()],
     ...overrides,
   })
 }

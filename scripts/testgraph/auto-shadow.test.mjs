@@ -1,16 +1,15 @@
+import { tempDir } from '../verification/test-fixtures.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { buildShadow } from './auto-shadow.mjs'
 
 const sha = (data) => createHash('sha256').update(data).digest('hex')
 function fixture(t) {
-  const root = mkdtempSync(join(tmpdir(), 'shadow-protocol-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const root = tempDir(t, 'shadow-protocol-')
   const api = join(root, 'backend/api')
   for (const dir of ['lib', 'test/groupher_server/monitor', 'dev'])
     mkdirSync(join(api, dir), { recursive: true })

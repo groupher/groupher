@@ -1,3 +1,4 @@
+import { domainModules as groups } from './domains.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -18,22 +19,7 @@ import { shadowScope, shadowMetrics } from './shadow-scope.mjs'
 import { digest } from '../verification/plan.mjs'
 
 const toolDir = fileURLToPath(new URL('.', import.meta.url))
-const groups = {
-  monitor: ['Monitor.Findings.ApiQuery'],
-  messaging: [
-    'Messaging.DeliveryWindow',
-    'Messaging.DeliverySchedule',
-    'Messaging.DeliveryAttempt',
-  ],
-  interactions: [
-    'CMS.Interactions.Projection.Query',
-    'CMS.Interactions.Projection.AsyncRead',
-    'CMS.Interactions.DefaultViewerState',
-  ],
-}
-const targets = Object.values(groups)
-  .flat()
-  .map((name) => `GroupherServer.${name}`)
+const targets = Object.values(groups).flat()
 const unique = (values) => [...new Set(values)].sort()
 const sha = (value) => createHash('sha256').update(value).digest('hex')
 const safe = (value) =>
@@ -58,6 +44,8 @@ function toolHash() {
     Object.fromEntries(
       [
         'auto-shadow.mjs',
+        'domains.mjs',
+        'domains.json',
         'shadow-cache.mjs',
         'shadow-scope.mjs',
         'consumers.exs',
@@ -312,8 +300,7 @@ export function buildShadow({
           .map((p) => p.slice(12))
           .filter((p) => known.has(p)),
       )
-      for (const [domain, names] of Object.entries(groups)) {
-        const selected = names.map((name) => `GroupherServer.${name}`)
+      for (const [domain, selected] of Object.entries(groups)) {
         const oldReports = Object.fromEntries(selected.map((t) => [t, before.results[t]]))
         const newReports = Object.fromEntries(selected.map((t) => [t, after.results[t]]))
         const consumers = [...Object.values(oldReports), ...Object.values(newReports)]

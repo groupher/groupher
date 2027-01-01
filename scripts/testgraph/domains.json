@@ -1,0 +1,13 @@
+{
+  "monitor": ["GroupherServer.Monitor.Findings.ApiQuery"],
+  "messaging": [
+    "GroupherServer.Messaging.DeliveryWindow",
+    "GroupherServer.Messaging.DeliverySchedule",
+    "GroupherServer.Messaging.DeliveryAttempt"
+  ],
+  "interactions": [
+    "GroupherServer.CMS.Interactions.Projection.Query",
+    "GroupherServer.CMS.Interactions.Projection.AsyncRead",
+    "GroupherServer.CMS.Interactions.DefaultViewerState"
+  ]
+}

@@ -1,16 +1,10 @@
 import { test, expect, beforeEach, afterEach } from 'bun:test'
-import {
-  mkdtempSync,
-  rmSync,
-  appendFileSync,
-  readFileSync,
-  writeFileSync,
-  symlinkSync,
-  linkSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { rmSync, appendFileSync, readFileSync, writeFileSync, symlinkSync, linkSync } from 'node:fs'
+import { bunTempDir } from './test-fixtures.mjs'
 import { join } from 'node:path'
 import { appendEvent, readEvents } from './events.mjs'
+
+const tempDir = bunTempDir(afterEach)
 
 const bind = {
   workspaceId: 'workspace',
@@ -23,10 +17,9 @@ const bind = {
 }
 let root, streams
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'events-'))
+  root = tempDir('events-')
   streams = ['a', 'b'].map((producerId) => ({ producerId, path: join(root, producerId) }))
 })
-afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 function add(index, sequence, fields = {}) {
   const { producerId, path } = streams[index]

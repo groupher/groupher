@@ -87,7 +87,8 @@ Hub 的 Web 启动、开发 API 和桌面端冷启动共用一套准备流程。
 
 ## Agent 日常验证与只读查询
 
-- 先确认当前工作树和验证要求。已提供 `verify:affected`、`--testgraph` 和对应实现时，获授权的日常后端验证使用 `pnpm verify:affected --backend --testgraph`。只有原任务需要全量才使用 `pnpm verify:affected --backend --full --testgraph`。共享变更、历史基线或 Mix 清单失效可能自动扩大范围，不为采样额外执行验证。
+- 先查本树已有证据。已接入 TestGraph V1 时，获授权的本地后端日常验证默认使用 `pnpm verify:affected --backend --testgraph`，每次复用本树默认周期。用 `node scripts/testgraph/continuous.mjs` 查默认周期，命名周期用 `node scripts/testgraph/continuous.mjs <名称>`。只读查看失败、回放与时效。局部通过仍待验证，不为查状态重跑。
+- 最终交付使用 `pnpm verify:affected --backend --testgraph --finalize`。核对 `acceptedCurrent: true`，另外完成任务要求的 SQL、场景和正式 CI。独立任务可在每次命令使用同一个 `--continuous <名称>`，命名周期完成后换新名称。单次退出连续反馈加 `--no-continuous`，原生回退去掉全部 TestGraph 参数，保留范围及未决失败。独立全量 `--full` 不关闭周期。
 - 查询实时进度时，使用启动时打印的 `verificationId` 和 `attempt`，或用 `node scripts/testgraph/read.mjs active` 确认本树对应的 `id` 和 `attempt`。用 `node scripts/testgraph/read.mjs <verificationId> <attempt> summary` 查摘要，按需将末项换为 `impact` 或 `diagnostics`。重试后重新核对，运行目录名不能当作 verificationId。
 - 验证结束后再查本树 `.playwright/testgraph/<运行 ID>/result.json`。stale 或规划回退可能没有 V3 计划，此时以本地终态收据为准。
 - 通过 Dev Hub MCP 查询时先用 `tools/list` 确认工具。`devhub_status` 查服务和活动验证，`devhub_impact` 查范围、优先原因与回退，`devhub_verification` 查进度、首败和时效，`devhub_diagnostics` 查断言预期和实际值。按需用游标或首败 errorId 展开。函数关系用 CodeGraph，业务数据用获授权的产品 MCP。

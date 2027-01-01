@@ -98,16 +98,17 @@ defmodule GroupherServer.Test.Query.Accounts.InboxCutoverTest do
   end
 
   test "邀请仅随时间到期后，首页和摘要仍返回同批关注", ctx do
+    # 先投递关注，让邀请成为首页记录，旧游标才绑定邀请的到期时间。
+    _ = deliver(ctx)
     {:ok, community} = mock_community(ctx.actor)
     request = create_admin_invite(community, ctx)
     expires = DateTime.add(DateTime.utc_now(:second), 4)
     Repo.update!(Ecto.Changeset.change(request, expires_at: expires))
     event = Repo.get_by!(Event, resource_id: request.id, event: "community.admin_request")
     assert {:ok, :created} = Messaging.notify(:community_admin_request, event)
-    _ = deliver(ctx)
     args = %{pagi: %{cursor: %{first: 10}}}
 
-    assert %{"entries" => [_], "continuation" => cursor} =
+    assert %{"entries" => [%{"activityType" => nil}], "continuation" => cursor} =
              gq_query(ctx.conn, @list, %{pagi: %{cursor: %{first: 1}}})
 
     assert is_binary(cursor)

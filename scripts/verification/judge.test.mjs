@@ -1,49 +1,11 @@
 import { test, expect } from 'bun:test'
 import { judge } from './judge.mjs'
 import { freezePlan, binding, digest } from './plan.mjs'
+import { item, producer, record, planInput } from './test-fixtures.mjs'
 
-const item = (key = 'case-1', options = {}) => ({
-  key,
-  targets: [],
-  sampleRequired: false,
-  ...options,
-})
-const producer = (options = {}) => ({
-  producerId: 'unit',
-  runner: 'exunit',
-  side: 'candidate',
-  shard: 1,
-  required: true,
-  cleanupRequired: false,
-  maxRetries: 0,
-  native: { workflow: 'local', run: 'local', job: 'unit', attempt: 1 },
-  items: [item()],
-  ...options,
-})
-const record = (options = {}) => ({
-  key: 'case-1',
-  status: 'passed',
-  retry: 0,
-  durationMs: 1,
-  steps: [],
-  sampleValid: true,
-  ...options,
-})
 function fixture(producers = [producer()], options = {}) {
   const plan = freezePlan({
-    version: 1,
-    workspaceId: 'work',
-    mode: 'workspace',
-    source: 'local',
-    scope: 'affected',
-    baseCommit: 'a'.repeat(40),
-    candidateCommit: 'b'.repeat(40),
-    workspaceDigest: 'c'.repeat(64),
-    policy: {},
-    environment: {},
-    tools: {},
-    sampling: {},
-    resources: [],
+    ...planInput(),
     producers,
     ...options,
   })

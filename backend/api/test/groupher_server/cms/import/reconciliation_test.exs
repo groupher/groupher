@@ -44,7 +44,7 @@ defmodule GroupherServer.CMS.Import.ReconciliationTest do
 
         on_exit(fn ->
           Sandbox.unboxed_run(Repo, fn ->
-            assert {:ok, :ok} = CMS.Seeds.FullCommunity.delete(site.slug)
+            assert {:ok, :ok} = FlowHelpers.delete_committed_fixture(site)
           end)
         end)
 

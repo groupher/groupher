@@ -1,14 +1,13 @@
+import { tempDir } from '../verification/test-fixtures.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beginCost, finishCost, reviewCost } from './dev-cost.mjs'
 import { key } from './archive.mjs'
 
 function fixture(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'testgraph-cost-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = tempDir(t, 'testgraph-cost-')
   const api = join(dir, 'api'),
     mix = join(api, '_build/test/lib/groupher_server/.mix')
   mkdirSync(mix, { recursive: true })

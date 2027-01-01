@@ -1,8 +1,8 @@
+import { tempDir } from './test-fixtures.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { seal } from '../testgraph/core.mjs'
@@ -13,7 +13,11 @@ import { feedbackTestGraph, planTestGraph } from './testgraph.mjs'
 import { scope } from '../verify-affected.mjs'
 
 const row = (name, env = 'local', params = null) => ({
-  env, file: 'test/' + name + '_test.exs', module: 'Case', name: 'test read', params,
+  env,
+  file: 'test/' + name + '_test.exs',
+  module: 'Case',
+  name: 'test read',
+  params,
 })
 const a = row('a')
 const sibling = row('a', 'local', { id: 1 })
@@ -27,8 +31,11 @@ function fixture(modify = () => {}) {
   const tests = [a, sibling, b, c, d, other]
   const paths = ['lib/a.ex', 'lib/b.ex'].map((path) => ({ before: path, after: path }))
   const input = {
-    base: digest('base'), head: digest('head'), step: 2,
-    tests, paths,
+    base: digest('base'),
+    head: digest('head'),
+    step: 2,
+    tests,
+    paths,
     changes: paths.map((path) => ({ ...path, nodes: [path.before], complete: true })),
     before: [['query', paths[0].before]],
     after: [['query', paths[1].before]],
@@ -44,7 +51,9 @@ function fixture(modify = () => {}) {
     tests: structuredClone(input.tests),
     required: structuredClone(input.required),
     workspace: {
-      workspaceId: 'work', baseCommit: 'a'.repeat(40), candidateCommit: 'b'.repeat(40),
+      workspaceId: 'work',
+      baseCommit: 'a'.repeat(40),
+      candidateCommit: 'b'.repeat(40),
       workspaceDigest: digest('workspace'),
     },
   }
@@ -64,9 +73,13 @@ test('双文件 xref 旧新边、原生 stale 与必测并集按环境整文件�
   assert.ok(decision.reasons[identity(a)].includes('static:query'))
   assert.ok(decision.reasons[identity(b)].includes('native'))
   assert.ok(decision.reasons[identity(c)].includes('required'))
-  assert.equal(plan.producers[0].items[0].key, nativeKey('exunit', {
-    ...a, file: 'backend/api/' + a.file,
-  }))
+  assert.equal(
+    plan.producers[0].items[0].key,
+    nativeKey('exunit', {
+      ...a,
+      file: 'backend/api/' + a.file,
+    }),
+  )
   assert.equal(new Set(plan.producers[0].selection.adopted).size, 4)
   const both = fixture((input) => input.required.push(other))
   const multi = planTestGraph(both.envelope, both.current)
@@ -79,7 +92,15 @@ test('历史正命中只影响首批，失效历史不缩小原生范围', () =>
   const initial = planTestGraph(baseline.envelope, baseline.current)
   for (const step of [1, 2]) {
     const { envelope, current } = fixture((input) => {
-      input.history = { base: input.base, step, complete: true, hits: [{ test: a, nodes: ['query'] }, { test: d, nodes: ['query'] }] }
+      input.history = {
+        base: input.base,
+        step,
+        complete: true,
+        hits: [
+          { test: a, nodes: ['query'] },
+          { test: d, nodes: ['query'] },
+        ],
+      }
     })
     const { decision } = planTestGraph(envelope, current)
     assert.deepEqual(decision.tests, initial.decision.tests)
@@ -90,10 +111,18 @@ test('历史正命中只影响首批，失效历史不缩小原生范围', () =>
 
 test('缺原生范围、混合未知及失效封套均回退当前完整清单', () => {
   for (const modify of [
-    (input) => { delete input.native },
-    (input) => { input.changes[1].unknown = true },
-    (input) => { input.proof.bindings = false },
-    (input) => { input.native.head = digest('old') },
+    (input) => {
+      delete input.native
+    },
+    (input) => {
+      input.changes[1].unknown = true
+    },
+    (input) => {
+      input.proof.bindings = false
+    },
+    (input) => {
+      input.native.head = digest('old')
+    },
   ]) {
     const { envelope, current } = fixture(modify)
     const { decision, plan } = planTestGraph(envelope, current)
@@ -127,10 +156,23 @@ test('首批即使全部通过也只报告进度，保留额外失败及失效',
   const [producer] = plan.producers
   const { producerId, runner, shard, side, native } = producer
   const report = {
-    ...binding(plan, 'run'), producerId, runner, shard, side, native,
-    status: 'finished', exitCode: 0, cleanup: 'passed', artifactDigest: digest('report'),
+    ...binding(plan, 'run'),
+    producerId,
+    runner,
+    shard,
+    side,
+    native,
+    status: 'finished',
+    exitCode: 0,
+    cleanup: 'passed',
+    artifactDigest: digest('report'),
     records: producer.items.map(({ key }) => ({
-      key, status: 'passed', retry: 0, durationMs: 1, steps: [], sampleValid: true,
+      key,
+      status: 'passed',
+      retry: 0,
+      durationMs: 1,
+      steps: [],
+      sampleValid: true,
     })),
   }
   const read = () => feedbackTestGraph(plan, current, 'run', [report])
@@ -154,13 +196,15 @@ test('首批即使全部通过也只报告进度，保留额外失败及失效',
 test('显式入口独立，默认 verify:affected 仍使用原生范围', (t) => {
   const { envelope, current } = fixture()
   const script = fileURLToPath(new URL('./testgraph.mjs', import.meta.url))
-  const dir = mkdtempSync(join(tmpdir(), 'testgraph-planner-'))
-  t.after(() => rmSync(dir, { recursive: true }))
-  const args = ['plan', ...[envelope, current].map((value, index) => {
-    const path = join(dir, index + '.json')
-    writeFileSync(path, JSON.stringify(value))
-    return path
-  })]
+  const dir = tempDir(t, 'testgraph-planner-')
+  const args = [
+    'plan',
+    ...[envelope, current].map((value, index) => {
+      const path = join(dir, index + '.json')
+      writeFileSync(path, JSON.stringify(value))
+      return path
+    }),
+  ]
   const output = execFileSync(process.execPath, [script, ...args], { encoding: 'utf8' })
   assert.deepEqual(JSON.parse(output), planTestGraph(envelope, current))
   assert.deepEqual(scope(['backend/api/lib/a.ex']), { frontend: false, backend: 'stale' })

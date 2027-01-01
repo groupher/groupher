@@ -80,8 +80,10 @@ defmodule ResolverPrecision.Late do
   end
 end
 
-result = ExUnit.run()
-report = stop.()
+# 用例可以临时切换整个 BEAM 的工作目录，身份必须仍以采集启动位置为准。
+expected_file = Path.relative_to_cwd(__ENV__.file)
+{result, report} = File.cd!(__DIR__, fn -> {ExUnit.run(), stop.()} end)
+true = Enum.all?(report.tests, &(&1.file == expected_file))
 42 = report.call_count
 35 = report.counters["ResolverPrecision.Fixture.hit/0"]
 1 = report.counters["ResolverPrecision.Fixture.shared/0"]
