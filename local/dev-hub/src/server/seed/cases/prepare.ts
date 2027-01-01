@@ -1,6 +1,9 @@
-import { runBusinessOperation } from '../graphql.ts'
 import { SeedCaseError } from '../../local-test-error.ts'
+import { runBusinessOperation } from '../graphql.ts'
 import { themeSeedRoles } from './roles.ts'
+
+export type ThemeSession = { login: string; accessToken: string; accessExpiresAt: string }
+export type ThemeLogin = (alias: string, session: ThemeSession) => void
 
 async function atPhase<T>(phase: SeedCaseError['phase'], operation: () => Promise<T>) {
   try {
@@ -18,11 +21,13 @@ export async function prepareCase(
   phoenix: URL,
   local: (input: Record<string, unknown>) => Promise<any>,
   roles?: string,
+  onLogin?: ThemeLogin,
 ) {
   const selectedRoles = themeSeedRoles(roles)
   const user = async (alias: string) => {
     const profile = await atPhase('create-user', () => local({ command: 'user.create', alias }))
     const session = await atPhase('login-user', () => local({ command: 'user.login', alias }))
+    if (type === 'case.theme-edit-permission') onLogin?.(alias, session)
     return { profile, token: session.accessToken }
   }
   const owner = await user('owner')

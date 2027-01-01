@@ -3,6 +3,8 @@ import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 import type { MonitorAlias } from '../../../local/dev-hub/src/server/seed/cases/monitor'
+import type { ThemeSession } from '../../../local/dev-hub/src/server/seed/cases/prepare'
+import type { ThemeSeedRole } from '../../../local/dev-hub/src/server/seed/cases/roles'
 
 export const repoRoot = resolve(__dirname, '../../..')
 
@@ -23,10 +25,15 @@ export async function seedAs<T>(run: string, token: string, ...args: string[]): 
 }
 
 export async function monitorCase(run: string) {
+  const response = await privateSeed(['local/dev-hub/src/server/seed/cases/monitor.ts', run])
+  return monitorSessions(run, response)
+}
+
+async function privateSeed(command: string[]) {
   // 专用 fd 仅向当前 worker 交付会话。普通日志和子进程错误都不得进入报告。
-  const response = await new Promise<string>((resolve, reject) => {
-    const fail = () => reject(new Error('Monitor seed preparation failed'))
-    const child = spawn('bun', ['local/dev-hub/src/server/seed/cases/monitor.ts', run], {
+  return new Promise<string>((resolve, reject) => {
+    const fail = () => reject(new Error('Private seed preparation failed'))
+    const child = spawn('bun', command, {
       cwd: repoRoot,
       stdio: ['ignore', 'ignore', 'ignore', 'pipe'],
     })
@@ -47,7 +54,45 @@ export async function monitorCase(run: string) {
       else fail()
     })
   })
-  return monitorSessions(run, response)
+}
+
+export async function themeCase(run: string, roles: ThemeSeedRole[]) {
+  const aliases = ['owner', ...roles]
+  const response = await privateSeed([
+    'local/dev-hub/src/server/cli.ts',
+    'seed-theme-worker',
+    run,
+    aliases.join(','),
+  ])
+  return themeSessions(run, aliases, response)
+}
+
+export function themeSessions(run: string, aliases: string[], response: string) {
+  const result = seedResponse<unknown>(run, response)
+  const sessions = new Map<string, ThemeSession>()
+  if (!Array.isArray(result) || result.length !== aliases.length)
+    throw new Error('Invalid theme seed sessions')
+  for (const entry of result) {
+    if (!Array.isArray(entry) || entry.length !== 2) throw new Error('Invalid theme seed session')
+    const [alias, session] = entry
+    if (
+      !aliases.includes(alias) ||
+      sessions.has(alias) ||
+      typeof session?.login !== 'string' ||
+      !session.login ||
+      typeof session.accessToken !== 'string' ||
+      !session.accessToken ||
+      /\s/.test(session.accessToken) ||
+      typeof session.accessExpiresAt !== 'string' ||
+      !Number.isFinite(Date.parse(session.accessExpiresAt)) ||
+      [...sessions.values()].some(
+        ({ accessToken, login }) => accessToken === session.accessToken || login === session.login,
+      )
+    )
+      throw new Error('Invalid theme seed session')
+    sessions.set(alias, session)
+  }
+  return sessions
 }
 
 export function monitorSessions(run: string, response: string) {

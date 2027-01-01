@@ -13,7 +13,7 @@ import {
 } from '../../../packages/contracts/src/auth'
 import { flushNotifications } from './notification-diagnostics'
 import { observe } from './observation'
-import { hub, seed } from './seed'
+import { hub, seed, themeCase } from './seed'
 
 type Sites = { community: string; workspace: string }
 type Role = 'owner' | 'editor' | 'limited' | 'member'
@@ -50,40 +50,32 @@ export const test = base.extend<{ users: Users; seedRoles: ThemeSeedRole[] }, { 
     const contexts: BrowserContext[] = []
     let member: MemberIdentity | undefined
     try {
-      await observe('fixture.seed', () =>
-        seed(
-          run,
-          'case',
-          'theme-edit-permission',
-          '--community',
-          run,
-          '--roles',
-          ['owner', ...seedRoles].join(','),
-        ),
-      )
+      const sessions = await observe('fixture.seed', () => themeCase(run, seedRoles))
       const signIn = async (page: Page, role: Role, sharedAuth = false) => {
         assertPreparedRole(role, seedRoles)
         const context = page.context()
         if (!contexts.includes(context)) throw new Error('Cannot sign in outside the Seed run')
         if (sharedAuth) ciSeedDatabase()
-        const accessToken = (
-          await observe('fixture.login', () =>
-            seed<{ accessToken: string }>(run, 'user', 'login', '--as', role),
-          )
-        ).accessToken
+        const prepared = sessions.get(role)
+        sessions.delete(role)
+        const { accessToken } = await observe('fixture.login', () =>
+          prepared && Date.parse(prepared.accessExpiresAt) > Date.now()
+            ? Promise.resolve(prepared)
+            : seed<{ accessToken: string }>(run, 'user', 'login', '--as', role),
+        )
         if (sharedAuth) {
           const scope = { domain: '.groupher.localhost', path: '/' }
           await context.addCookies([
             { ...scope, name: GROUPHER_AUTH_TOKEN_COOKIE, value: accessToken, httpOnly: true },
             { ...scope, name: GROUPHER_AUTH_SIGNED_IN_COOKIE, value: '1' },
           ])
-          return
-        }
-        for (const url of Object.values(sites)) {
-          await context.addCookies([
-            { name: GROUPHER_AUTH_TOKEN_COOKIE, value: accessToken, url, httpOnly: true },
-            { name: GROUPHER_AUTH_SIGNED_IN_COOKIE, value: '1', url },
-          ])
+        } else {
+          for (const url of Object.values(sites)) {
+            await context.addCookies([
+              { name: GROUPHER_AUTH_TOKEN_COOKIE, value: accessToken, url, httpOnly: true },
+              { name: GROUPHER_AUTH_SIGNED_IN_COOKIE, value: '1', url },
+            ])
+          }
         }
       }
       await use({
@@ -95,6 +87,7 @@ export const test = base.extend<{ users: Users; seedRoles: ThemeSeedRole[] }, { 
         signIn,
         grantGlobal: async (role, permission) => {
           assertPreparedRole(role, seedRoles)
+          sessions.delete(role)
           await seed(
             run,
             'user',

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import test from 'node:test'
 
+import { repoRoot, themeSessions } from '../../../../../../../frontend/e2e/fixtures/seed.ts'
 import { parseLocalTestCommand, runLocalTestCommand } from '../../../local-test-command.ts'
 import { mapSeedCommand } from '../../cli.ts'
 import { prepareCase } from '../prepare.ts'
@@ -72,6 +74,7 @@ test('minimal cases skip unused users, logins and invitations without returning 
   try {
     for (const roles of ['owner', 'owner,limited', undefined]) {
       const calls: Record<string, unknown>[] = []
+      const sessions: string[] = []
       const result = await prepareCase(
         'case.theme-edit-permission',
         'demo',
@@ -86,8 +89,13 @@ test('minimal cases skip unused users, logins and invitations without returning 
           return {}
         },
         roles,
+        (alias, session) => {
+          assert.equal(session.accessToken, `${alias}-token`)
+          sessions.push(alias)
+        },
       )
       const expected = ['owner', ...themeSeedRoles(roles)]
+      assert.deepEqual(sessions, expected)
       assert.deepEqual(
         calls.filter((call) => call.command === 'user.create').map((call) => call.alias),
         expected,
@@ -158,4 +166,47 @@ test('legacy runner rejects role selection before Hub work while default and SDK
       else process.env[key] = saved[index]
     })
   }
+})
+
+test('private theme delivery verifies the exact run, checkout, roles and session identities', () => {
+  const run = 'e2e-12345678-abc'
+  const roles = ['owner', 'limited']
+  const result = roles.map((login) => [
+    login,
+    {
+      login,
+      accessToken: 'private-' + login,
+      accessExpiresAt: '2030-01-01T00:00:00Z',
+    },
+  ])
+  const envelope = { environment: repoRoot, run, result }
+  assert.deepEqual([...themeSessions(run, roles, JSON.stringify(envelope))], result)
+  for (const invalid of [
+    { ...envelope, environment: '/foreign' },
+    { ...envelope, run: 'other' },
+    { ...envelope, result: result.slice(1) },
+    { ...envelope, result: [result[0], result[0]] },
+    { ...envelope, result: [result[0], ['editor', result[1][1]]] },
+    { ...envelope, result: [result[0], ['limited', result[0][1]]] },
+    {
+      ...envelope,
+      result: [result[0], ['limited', { login: 'limited', accessToken: 'private-limited' }]],
+    },
+  ]) {
+    assert.throws(
+      () => themeSessions(run, roles, JSON.stringify(invalid)),
+      (error: Error) => !error.message.includes('private'),
+    )
+  }
+})
+
+test('theme worker refuses execution without the private channel and emits no credentials', () => {
+  const child = spawnSync(
+    process.execPath,
+    ['local/dev-hub/src/server/cli.ts', 'seed-theme-worker', 'e2e-12345678-abc', 'owner'],
+    { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe', 'ignore'], encoding: 'utf8' },
+  )
+  assert.equal(child.status, 1)
+  assert.equal(child.stdout, '')
+  assert.equal(child.stderr, '')
 })

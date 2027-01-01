@@ -16,7 +16,7 @@ import {
 } from './local-test-browser.ts'
 import { articleDispatchError, LocalFixtureError } from './local-test-error.ts'
 import { beginArticleDispatch, createLocalArticle } from './seed/article.ts'
-import { prepareCase } from './seed/cases/prepare.ts'
+import { prepareCase, type ThemeLogin } from './seed/cases/prepare.ts'
 import { themeSeedRoles } from './seed/cases/roles.ts'
 import { ciSeedDatabase } from './seed/ci.ts'
 import { createLocalComment } from './seed/comment.ts'
@@ -436,6 +436,7 @@ export const runLocalTestCommand = async (
   checkHub: () => Promise<unknown>,
   origin: string,
   sdk = false,
+  onThemeLogin?: ThemeLogin,
 ): Promise<unknown> => {
   const ciSeed = sdk && process.env.CI === 'true'
   if (ciSeed) ciSeedDatabase()
@@ -527,6 +528,7 @@ export const runLocalTestCommand = async (
       phoenix,
       call,
       options.roles as string | undefined,
+      onThemeLogin,
     )
   if (sdk && isBusinessOperation(command)) {
     const input: Record<string, unknown> = { ...options }
