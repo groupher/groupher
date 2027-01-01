@@ -337,8 +337,11 @@ jobs:
         run: |
           test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
           echo 'mode=' >> "$GITHUB_OUTPUT"
+          echo 'mixed=false' >> "$GITHUB_OUTPUT"
           subject="$(git show -s --format=%s "$PR_HEAD")"
-          if [[ "$subject" == *'[testgraph-credentials-v1]'* ]]; then
+          if [[ "$subject" == *'[mixed-interaction-probe-v1]'* ]]; then
+            echo 'mixed=true' >> "$GITHUB_OUTPUT"
+          elif [[ "$subject" == *'[testgraph-credentials-v1]'* ]]; then
             echo 'mode=credentials' >> "$GITHUB_OUTPUT"
           elif [[ "$EVENTHUB_LABEL" == true ]]; then
             echo 'mode=eventhub' >> "$GITHUB_OUTPUT"
@@ -395,11 +398,32 @@ jobs:
 
       - name: Run tests
         id: native_tests
+        if: steps.probe.outputs.mixed != 'true' || matrix.partition != 8
         env: &timing_context
           MIX_ENV: test
           TESTGRAPH_API: ${{ github.workspace }}/backend/api
           TESTGRAPH_EVENTS: ${{ runner.temp }}/backend-events.jsonl
         run: elixir -r ../../scripts/testgraph/formatter.exs -S mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1 --formatter ExUnit.CLIFormatter --formatter TestGraph.Formatter
+
+      - name: Run native partition with temporary mixed-case observation
+        id: native_mixed_tests
+        if: steps.probe.outputs.mixed == 'true' && matrix.partition == 8
+        env:
+          MIX_ENV: test
+          TESTGRAPH_API: ${{ github.workspace }}/backend/api
+          TESTGRAPH_EVENTS: ${{ runner.temp }}/backend-events.jsonl
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node ../../scripts/ci/mixed-interaction-probe.mjs native
+
+      - name: Upload native mixed-case observation
+        if: ${{ !cancelled() && steps.probe.outputs.mixed == 'true' && matrix.partition == 8 }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mixed-diag-native-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mixed-diag-native/result.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Record native completion time
         if: ${{ !cancelled() && steps.probe.outputs.mode != '' }}
@@ -407,6 +431,7 @@ jobs:
         run: echo "NATIVE_MS=$(($(date +%s%3N) - TESTGRAPH_STARTED_MS))" >> "$GITHUB_ENV"
 
       - name: Verify Search cutover on a disposable database
+        id: search_cutover
         if: matrix.partition == 7
         env:
           MIX_ENV: test
@@ -417,6 +442,25 @@ jobs:
           result_log="$(mktemp)"
           mix test test/groupher_server/search/switch_proof_test.exs test/groupher_server/search/comment_index_test.exs --only search_cutover --exclude skip_ci --max-cases 1 --max-failures 1 --no-color | tee "$result_log"
           grep -Eq '^Result: 2 passed(, [0-9]+ excluded)?$' "$result_log"
+
+      - name: Reproduce mixed interaction on a fresh independent database
+        id: mixed_probe
+        if: ${{ success() && steps.probe.outputs.mixed == 'true' && matrix.partition == 7 && steps.native_tests.outcome == 'success' && steps.search_cutover.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          MIX_ENV: test
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node ../../scripts/ci/mixed-interaction-probe.mjs isolated
+
+      - name: Upload isolated mixed-case observation
+        if: ${{ !cancelled() && steps.probe.outputs.mixed == 'true' && matrix.partition == 7 && steps.mixed_probe.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mixed-diag-isolated-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mixed-diag-isolated/result.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Record native comparison evidence
         if: ${{ !cancelled() && steps.probe.outputs.mode != '' && (steps.native_tests.outcome == 'success' || steps.native_tests.outcome == 'failure') }}
@@ -429,7 +473,7 @@ jobs:
 
       - name: Summarize file timings
         id: timing
-        if: ${{ !cancelled() && steps.native_tests.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.native_tests.outcome == 'success' || steps.native_mixed_tests.outcome == 'success') }}
         continue-on-error: true
         env: *timing_context
         run: node ../../scripts/ci/backend-timing.mjs
@@ -488,11 +532,11 @@ jobs:
 
       - name: TestGraph shadow discovery
         id: testgraph
-        if: ${{ !cancelled() && vars.TESTGRAPH_SHADOW == 'true' && (steps.native_tests.outcome == 'success' || steps.native_tests.outcome == 'failure') }}
+        if: ${{ !cancelled() && vars.TESTGRAPH_SHADOW == 'true' && (steps.native_tests.outcome == 'success' || steps.native_tests.outcome == 'failure' || steps.native_mixed_tests.outcome == 'success' || steps.native_mixed_tests.outcome == 'failure') }}
         continue-on-error: true
         timeout-minutes: 5
         env:
-          NATIVE_OUTCOME: ${{ steps.native_tests.outcome }}
+          NATIVE_OUTCOME: ${{ steps.probe.outputs.mixed == 'true' && matrix.partition == 8 && steps.native_mixed_tests.outcome || steps.native_tests.outcome }}
         run: node ../../scripts/testgraph/ci.mjs
 
       - name: Upload TestGraph shadow plan

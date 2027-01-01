@@ -79,7 +79,11 @@ test('仅指定 PR 在原生和 Search 后独立执行，按 attempt 隔离上�
       yaml.indexOf('Execute independent business TestGraph probe'),
   )
   assert.ok(yaml.includes("steps.probe.outputs.mode != '' && matrix.partition == 7"))
-  assert.ok(yaml.includes("if: ${{ !cancelled() && steps.native_tests.outcome == 'success' }}"))
+  assert.ok(
+    yaml.includes(
+      "if: ${{ !cancelled() && (steps.native_tests.outcome == 'success' || steps.native_mixed_tests.outcome == 'success') }}",
+    ),
+  )
   assert.ok(yaml.includes("if: ${{ !cancelled() && steps.timing.outcome == 'success' }}"))
   assert.match(yaml, /TEST_DB_NAME: groupher_server_testgraph_probe/)
   assert.match(yaml, /pattern: testgraph-native-\$\{\{ github.run_attempt \}\}-\*/)
