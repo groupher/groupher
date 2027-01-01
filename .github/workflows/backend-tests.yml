@@ -129,7 +129,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && '2' || '0' }}
+      - name: Verify the exact review base for SQL and formatting
+        id: review-base
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          base="$BASE_SHA"
+          if [[ "$GITHUB_EVENT_NAME" == push && ( -z "$base" || "$base" =~ ^0+$ ) ]]; then
+            base="$(git rev-parse "$GITHUB_SHA^")"
+          fi
+          [[ "$base" =~ ^[0-9a-f]{40}$ && ! "$base" =~ ^0+$ ]]
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$base"
+          fi
+          test "$(git rev-parse --verify "$base^{commit}")" = "$base"
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
 
       - &pnpm
         uses: pnpm/setup@v3
@@ -137,8 +155,7 @@ jobs:
           install: false
       - &bun
         uses: ./.github/actions/setup-bun-runtime
-      - &install_js
-        name: Install JavaScript dependencies
+      - name: Install JavaScript dependencies
         working-directory: ${{ github.workspace }}
         run: pnpm install --frozen-lockfile
 
@@ -202,25 +219,25 @@ jobs:
 
       - name: Check backend source style
         env:
-          RAW_SQL_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if [[ -z "$RAW_SQL_BASE" || "$RAW_SQL_BASE" =~ ^0+$ ]]; then export RAW_SQL_BASE=HEAD^; fi
-          mix lint.style
+          RAW_SQL_BASE: ${{ steps.review-base.outputs.sha }}
+        run: mix lint.style
 
       - name: Check Backend context layout
         run: mix lint.context
 
       - name: Check formatting for changed Elixir files
         env:
-          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ steps.review-base.outputs.sha }}
         run: |
-          base_sha="$BASE_SHA"
-          if [ -z "$base_sha" ] || [ "$base_sha" = "0000000000000000000000000000000000000000" ]; then
-            base_sha="$(git rev-parse "$GITHUB_SHA^")"
-          fi
-          files="$(git diff --diff-filter=ACMRT --name-only "$base_sha" "$GITHUB_SHA" -- 'backend/api/**/*.ex' 'backend/api/**/*.exs' | sed 's#^backend/api/##')"
-          if [ -n "$files" ]; then
-            mix format --check-formatted $files
+          set -euo pipefail
+          list="$(mktemp "$RUNNER_TEMP/backend-format.XXXXXX")"
+          trap 'rm -f "$list"' EXIT
+          git diff --relative=backend/api --diff-filter=ACMRT --name-only -z "$BASE_SHA" "$GITHUB_SHA" -- \
+            ':(top)backend/api/**/*.ex' ':(top)backend/api/**/*.exs' > "$list"
+          if [ -s "$list" ]; then
+            files=()
+            while IFS= read -r -d '' file; do files+=("$file"); done < "$list"
+            mix format --check-formatted "${files[@]}"
           fi
 
       - name: Check CMS pipeline and Command inventories
@@ -253,7 +270,6 @@ jobs:
       - uses: actions/checkout@v7
       - *pnpm
       - *bun
-      - *install_js
       - *setup_beam
       - *restore_deps
       - &restore_test_deps
@@ -269,7 +285,11 @@ jobs:
       - *app_key
       - *app_cache
       - *postgres_cache
-      - *prepare
+      - name: Prepare JavaScript, compile application and start PostgreSQL in parallel
+        id: prepare
+        env:
+          PREPARE_JS: 'true'
+        run: bash ../../scripts/ci/prepare-backend.sh
 
       - name: Verify seed concurrency on a disposable database
         env:

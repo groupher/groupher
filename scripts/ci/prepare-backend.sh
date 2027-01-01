@@ -2,8 +2,8 @@
 set -uo pipefail
 
 # 在分片、Seed 和 Workspace 注入各自数据库参数前统一编译环境。
-export MIX_ENV="${APP_ENV:?missing APP_ENV}"
 prepare_application() {
+  export MIX_ENV="${APP_ENV:?missing APP_ENV}"
   local cache=../../scripts/ci/elixir-app-cache.mjs
   node "$cache" restore || return
   case "$MIX_ENV" in
@@ -29,9 +29,15 @@ prepare_database() {
   timeout 60 bash -c 'until docker exec groupher-postgres pg_isready -U postgres -d groupher_server_test; do sleep 1; done'
 }
 
+javascript_pid=''
+if [ "${PREPARE_JS:-false}" = true ]; then
+  (cd ../.. && pnpm install --frozen-lockfile) &
+  javascript_pid=$!
+fi
 prepare_database &
 database_pid=$!
 status=0
 prepare_application || status=$?
 wait "$database_pid" || status=$?
+if [ -n "$javascript_pid" ]; then wait "$javascript_pid" || status=$?; fi
 exit "$status"
