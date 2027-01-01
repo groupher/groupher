@@ -6,7 +6,8 @@ import { nativeKey } from '../verification/native.mjs'
 
 /** 将 API 相对路径的 ExUnit 行转换为共享原生测试身份。 */
 export const key = (row) => nativeKey('exunit', { ...row, file: 'backend/api/' + row.file })
-const testPath = (path) =>
+/** 与原生 Mix 共用的测试路径范围，排除归档实验。 */
+export const testPath = (path) =>
   /^(test|dev\/seed\/(cases\/)?__test__)\/.+_test\.exs$/.test(path) &&
   !path.startsWith('test/performance/interaction_a0/')
 
