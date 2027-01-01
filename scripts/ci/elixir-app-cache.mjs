@@ -1,4 +1,5 @@
-// 应用缓存核对编译输入、工具链与环境。test 仅排除普通运行时测试脚本，Mix 编译照常执行。
+// 应用缓存核对编译输入、工具链与环境。dev/test 排除普通运行时测试脚本，Mix 编译照常执行。
+// dev 的未知脚本加载链保留全部输入；test v2 身份保持不变。
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -47,25 +48,61 @@ export function inputs(root, env = process.env, toolchain) {
     'GITHUB_ACTIONS',
     'GROUPHER_E2E_SEED',
   ])
-  let includeTests = mixEnv !== 'test'
+  let includeTests = false
+  const scriptInputs = []
+  const scriptFiles = []
   const allEntries = files.map((file) => {
     const target = path.join(root, file)
     if (!lstatSync(target).isFile()) throw new Error(`缓存输入必须为普通文件：${file}`)
     const content = readFileSync(target)
+    const hash = digest(content)
     // 编译模块或配置显式引用测试脚本时，保守保留全部脚本身份。
     if (
       !includeTests &&
-      /^(?:backend\/api\/(?:lib|test)\/.*\.ex|backend\/api\/config\/.*\.exs|backend\/api\/mix\.exs)$/.test(file) &&
+      /^(?:backend\/api\/(?:lib|test)\/.*\.ex|backend\/api\/config\/.*\.exs|backend\/api\/mix\.exs)$/.test(
+        file,
+      ) &&
       /(?:[a-zA-Z0-9*]\w*_test\.exs|\*\.exs)/.test(content.toString())
     )
       includeTests = true
+    if (
+      mixEnv === 'dev' &&
+      /^(?:backend\/api\/(?:lib|test\/support|dev)\/.*\.ex|backend\/api\/config\/.*\.exs|backend\/api\/mix\.exs)$/.test(
+        file,
+      ) &&
+      /(?:external_resource|require_file|compile_file|eval_file|\b(?:File|Path|Code)\b|:file\b|elixirc_exts)/.test(
+        content.toString(),
+      )
+    )
+      scriptInputs.push({ file, content: content.toString() })
+    if (mixEnv === 'dev' && /\.exs?$/.test(file) && !runtimeTest(file)) {
+      scriptFiles.push({ file, hash })
+    }
     // DB_NAME 和运行 ID 只用于隔离运行时配置，不参与编译缓存身份。
     for (const match of content
       .toString()
       .matchAll(/System\.(?:get_env|fetch_env!)\s*\(\s*"([A-Z][A-Z0-9_]*)"/g))
       variables.add(match[1])
-    return { file, hash: digest(content) }
+    return { file, hash }
   })
+  if (mixEnv === 'dev' && !includeTests && scriptInputs.length) {
+    try {
+      const result = JSON.parse(
+        execFileSync('elixir', [path.join(import.meta.dirname, 'elixir-script-inputs.exs')], {
+          input: Buffer.from(
+            JSON.stringify({ root, sources: scriptInputs, scripts: scriptFiles }),
+            'utf8',
+          ),
+          encoding: 'utf8',
+          maxBuffer: 1024 * 1024,
+        }),
+      )
+      includeTests = result.safe !== true
+    } catch {
+      // 无法解析或确认脚本依赖时保留全部输入，不签收排除。
+      includeTests = true
+    }
+  }
   const entries = includeTests ? allEntries : allEntries.filter(({ file }) => !runtimeTest(file))
   variables.delete('DB_NAME')
   variables.delete('GITHUB_RUN_ID')
@@ -73,7 +110,7 @@ export function inputs(root, env = process.env, toolchain) {
     [...variables].sort().map((key) => [key, env[key] ?? null]),
   )
   const identity = {
-    version: mixEnv === 'test' ? 2 : 1,
+    version: 2,
     root,
     platform: process.platform,
     arch: process.arch,
@@ -94,7 +131,7 @@ export function inputs(root, env = process.env, toolchain) {
   }
   return {
     mixEnv,
-    ...(mixEnv === 'test' ? { version: identity.version } : {}),
+    version: identity.version,
     entries,
     key: digest(JSON.stringify(identity)),
   }
