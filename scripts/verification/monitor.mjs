@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { watch } from 'node:fs/promises'
 import { lstatSync, writeFileSync, unlinkSync } from 'node:fs'
-import { resolve, relative, dirname, join, basename } from 'node:path'
+import { resolve, relative, dirname, join, basename, sep } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
 import { inspectWorkspace } from './workspace.mjs'
@@ -53,7 +53,7 @@ export async function monitor(root, dir, base = 'HEAD') {
           continue
         }
         if (file === marker) flushed = true
-        const name = relative(root, file)
+        const name = relative(root, file).split(sep).join('/')
         if (/^\.git\/(?:(?:logs\/)?refs\/|packed-refs\.(?:new|lock)$)/.test(name)) continue
         if (!name || name.startsWith('../')) gap = true
         else if (!name.startsWith('.playwright/')) {
@@ -70,8 +70,12 @@ export async function monitor(root, dir, base = 'HEAD') {
   const watches = [start(root, true)]
   for (const parent of new Set([...refPaths].map((file) => dirname(file)))) {
     // 非递归祖先不能覆盖以后创建的嵌套引用。缺少直接父目录时本轮不得签收。
-    if (!lstatSync(parent, { throwIfNoEntry: false })?.isDirectory()) gap = true
-    else watches.push(start(parent, false))
+    try {
+      if (!lstatSync(parent, { throwIfNoEntry: false })?.isDirectory()) gap = true
+      else watches.push(start(parent, false))
+    } catch {
+      gap = true
+    }
   }
   async function flush() {
     marker = join(dir, randomUUID())

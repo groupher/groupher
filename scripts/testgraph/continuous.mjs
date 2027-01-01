@@ -68,7 +68,7 @@ const safeTest = (file) =>
   !file.includes('\\')
 
 /** 最终收据只允许本树 UUID 运行目录，读取前拒绝逃逸和软链接。 */
-export function finalReceiptDigest(root, receipt) {
+export function finalReceiptDigest(root, receipt, execution) {
   if (typeof receipt !== 'string') throw new Error('continuous-final-receipt-missing')
   const path = resolve(receipt)
   const local = relative(resolve(root), path).replaceAll('\\', '/')
@@ -85,6 +85,15 @@ export function finalReceiptDigest(root, receipt) {
   const contents = readFileSync(path)
   const result = JSON.parse(contents)
   if (
+    result.id !== local.split('/')[2] ||
+    result.id !== execution?.id ||
+    result.publication === 'unavailable' ||
+    typeof result.bind?.verificationId !== 'string' ||
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(result.bind.verificationId) ||
+    !Number.isSafeInteger(result.bind.attempt) ||
+    result.bind.attempt < 1 ||
+    !execution.bind ||
+    digest(result.bind) !== digest(execution.bind) ||
     result.exit !== 0 ||
     result.full !== true ||
     !(result.reconciled > 0) ||
@@ -106,7 +115,8 @@ export function continuousStatus(root, session, input = continuousInput) {
     const bound = state.final?.input ?? state.steps.at(-1)?.input
     freshness = current.digest === bound?.digest ? 'current' : 'stale'
     if (state.final)
-      receiptCurrent = finalReceiptDigest(root, state.final.receipt) === state.final.receiptDigest
+      receiptCurrent =
+        finalReceiptDigest(root, state.final.receipt, state.final) === state.final.receiptDigest
   } catch {
     /* 输入或收据缺失不能签收。 */
   }
@@ -141,6 +151,20 @@ export function feedbackFiles(root, changed, pendingFailures) {
   return selected
 }
 
+function lockOwner() {
+  let startedAt = null
+  try {
+    const start = execFileSync('ps', ['-o', 'lstart=', '-p', String(process.pid)], {
+      encoding: 'utf8',
+      env: { ...process.env, TZ: 'UTC', LC_ALL: 'C' },
+    })
+    startedAt = new Date(start.trim() + ' UTC').toISOString()
+  } catch {
+    // 无法核验启动身份时禁止按 PID 回收遗留锁。
+  }
+  return JSON.stringify({ pid: process.pid, startedAt, token: randomUUID() })
+}
+
 /** 本地反馈周期；只有最终完整验证、输入稳定且无执行缺口才能结束会话。 */
 export async function runContinuous({
   root = resolve('.'),
@@ -162,7 +186,8 @@ export async function runContinuous({
   const file = continuousPath(root, session)
   mkdirSync(join(root, '.playwright/testgraph/continuous'), { recursive: true })
   const lock = file + '.lock'
-  writeFileSync(lock, String(process.pid), { flag: 'wx' })
+  const owner = lockOwner()
+  writeFileSync(lock, owner, { flag: 'wx' })
   let state
   const save = () => {
     const temp = file + '.' + randomUUID()
@@ -308,9 +333,11 @@ export async function runContinuous({
       step.status = !step.stable ? 'drifted' : step.exit === 0 ? 'passed' : 'failed'
       state.status = complete ? 'complete' : 'pending'
       if (complete) {
-        const receiptDigest = finalReceiptDigest(root, step.receipt)
+        const receiptDigest = finalReceiptDigest(root, step.receipt, result)
         state.pendingFailures = []
         state.final = {
+          id: result.id,
+          bind: result.bind,
           attempt: step.attempt,
           input: before,
           receipt: step.receipt,
@@ -347,7 +374,7 @@ export async function runContinuous({
     )
     return { exit: step.exit, state }
   } finally {
-    rmSync(lock, { force: true })
+    if (existsSync(lock) && readFileSync(lock, 'utf8') === owner) rmSync(lock)
   }
 }
 

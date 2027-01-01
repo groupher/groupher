@@ -740,6 +740,8 @@ export async function runDaily(args, full, changed, base, { details = false, onP
       ? {
           exit: result.exit,
           inputDigest: digest(workspace),
+          id: result.id,
+          bind: result.bind,
           failures: result.failureFiles ?? [],
           complete: result.exit === 0 && result.reconciled > 0 && !result.issues.length,
           receipt: join(dir, result.id, 'result.json'),

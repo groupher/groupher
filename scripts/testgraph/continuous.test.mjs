@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { tempDir } from '../verification/test-fixtures.mjs'
 import { join } from 'node:path'
 import {
@@ -29,7 +29,12 @@ function fixture(t) {
   const folder = join(root, '.playwright/testgraph/00000000-0000-0000-0000-000000000000')
   mkdirSync(folder, { recursive: true })
   const receipt = join(folder, 'result.json')
-  writeFileSync(receipt, JSON.stringify({ exit: 0, full: true, reconciled: 2, issues: [] }))
+  const id = '00000000-0000-0000-0000-000000000000'
+  const bind = { verificationId: '12345678-1234-4234-8234-123456789abc', attempt: 1 }
+  writeFileSync(
+    receipt,
+    JSON.stringify({ id, bind, exit: 0, full: true, reconciled: 2, issues: [] }),
+  )
   return {
     root,
     session: 'series',
@@ -42,6 +47,8 @@ function fixture(t) {
       failures: [],
       complete: true,
       inputDigest: 'version',
+      id,
+      bind,
       receipt,
     }),
   }
@@ -228,9 +235,12 @@ test('最终缺收据、失败和输入漂移均拒绝签收', async (t) => {
       runFull: async () => ({
         exit: mode === 'failure' ? 2 : 0,
         failures: [],
-        complete: mode !== 'missing',
+        complete: true,
+        inputDigest: 'same',
       }),
     })
+    if (mode === 'missing')
+      assert.equal(result.state.steps[0].error, 'continuous-final-receipt-missing')
     assert.notEqual(result.exit, 0)
     assert.equal(result.state.status, 'pending')
     assert.equal(result.state.final, null)
@@ -339,4 +349,40 @@ test('运行后读取输入失败仍保留刚返回的失败', async (t) => {
     runFull: async () => ({ exit: 2, failures: ['test/b_test.exs'] }),
   })
   assert.deepEqual(result.state.pendingFailures, ['test/b_test.exs'])
+})
+
+test('最终收据必须匹配本次全量的运行目录和发布身份', async (t) => {
+  for (const patch of [
+    { id: '11111111-1111-4111-8111-111111111111' },
+    { bind: null },
+    { bind: { verificationId: '12345678-1234-4234-8234-123456789abc', attempt: 2 } },
+    { bind: { verificationId: '11111111-1111-4111-8111-111111111111', attempt: 1 } },
+    { publication: 'unavailable' },
+  ]) {
+    const options = fixture(t)
+    const { receipt } = await options.runFull()
+    const data = JSON.parse(readFileSync(receipt, 'utf8'))
+    writeFileSync(receipt, JSON.stringify({ ...data, ...patch }))
+    const result = await runContinuous({ ...options, finalize: true })
+    assert.equal(result.exit, 1)
+    assert.equal(result.state.status, 'pending')
+    assert.equal(result.state.final, null)
+  }
+})
+
+test('独占锁记录进程身份，退出时保留其他持有者替换的锁', async (t) => {
+  const options = fixture(t)
+  const lock = continuousPath(options.root, options.session) + '.lock'
+  let owner
+  await runContinuous({
+    ...options,
+    runFeedback: async () => {
+      owner = JSON.parse(readFileSync(lock, 'utf8'))
+      writeFileSync(lock, 'other owner')
+      return { exit: 0, failures: [] }
+    },
+  })
+  assert.equal(owner.pid, process.pid)
+  assert.ok(owner.startedAt === null || Number.isFinite(Date.parse(owner.startedAt)))
+  assert.equal(readFileSync(lock, 'utf8'), 'other owner')
 })
