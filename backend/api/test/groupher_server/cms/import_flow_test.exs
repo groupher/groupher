@@ -8,7 +8,7 @@ defmodule GroupherServer.CMS.ImportFlowTest do
   alias CMS.DocTree.Publish.Queue
   alias CMS.DocTree.Workflows.Import
   alias CMS.Import.{Datasets, Staging}
-  alias CMS.Import.Model.{CollectionMapping, ContentMapping, Job, Plan}
+  alias CMS.Import.Model.{ContentMapping, Job, Plan}
   alias CMS.Import.Model.Job.{Attempt, Body, Item}
 
   alias CMS.Model.{
@@ -1067,35 +1067,6 @@ defmodule GroupherServer.CMS.ImportFlowTest do
       after
         assert {:ok, :ok} = delete_committed_fixture(site)
       end
-    end)
-  end
-
-  defp delete_committed_fixture(site) do
-    Repo.transact_result(fn ->
-      operations = Repo.all(from(j in Job, where: j.community_id == ^site.id, select: j.hash_id))
-
-      sources =
-        from(e in GroupherServer.EventHub.Model.Event,
-          where:
-            e.operation_ref in ^operations and
-              e.type in ["doc_import_requested", "doc_import_preview_requested"]
-        )
-
-      ids = Repo.all(from(e in sources, select: e.id))
-
-      # 已提交的导入提示不随社区级联删除；先按本夹具 Job 归属删除子项及来源。
-      Repo.delete_all(
-        from(w in GroupherServer.EventHub.Model.WorkItem, where: w.event_id in ^ids)
-      )
-
-      Repo.delete_all(sources)
-
-      # 导航映射和保留决定由数据库级联删除，先解除集合及正文对连接的引用。
-      for schema <- [CollectionMapping, ContentMapping] do
-        Repo.delete_all(from(m in schema, where: m.community_id == ^site.id))
-      end
-
-      CMS.Seeds.FullCommunity.delete(site.slug)
     end)
   end
 
