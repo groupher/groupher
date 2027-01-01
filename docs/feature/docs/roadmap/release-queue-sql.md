@@ -2,7 +2,7 @@
 
 > 2026-12-18，设计待实施。当前合同见 [Docs](../README.md)。本文覆盖从 Dash 点击发布到公开读回、命令重放及后台交付。
 
-后续实施批次与验收统一见 [Docs 架构重构方案](architecture-refactor.md)。本文保留单篇 GraphQL 样本及原始优化建议。
+后续实施批次与验收统一见 [Docs 架构重构方案](architecture-refactor.md)。本文保留历史单篇 GraphQL 样本、1/10/50 篇采样入口及原始优化建议。
 
 ## 一篇文档为什么执行 276 条 SQL
 
@@ -44,4 +44,28 @@
 
 ## 可执行验收
 
-按[场景验收指南](../../../infra/tooling/acceptance/scenarios.md)准备隔离测试库，运行 `pnpm scenario:run doc.publish --check sql`。当前[单文档用例](../../../../backend/api/test/performance/docs/release_test.exs)核对首次、重放、唯一封存记录和游客读回。[发布副作用测试](../../../../backend/api/test/groupher_server/cms/doc_tree/release_effects_test.exs)覆盖发布与回滚。[SQL 预算](../../../../scenarios/budgets/sql.json)对首次和重放分别比较目标分支。10、50 篇及浏览器整次点击采样待补。
+按[场景验收指南](../../../infra/tooling/acceptance/scenarios.md)使用当前 checkout 经 Dev Hub 核验并迁移的托管测试库，或 CI 专用隔离库，在仓库根目录运行 `pnpm scenario:run doc.publish --check sql`。普通本地库会被采样保护拒绝。查看命令输出目录的 `sql/sql.ndjson` 和 `sql/report.json`。
+
+[场景用例](../../../../backend/api/test/performance/docs/release_test.exs)和[样本清单](../../../../scenarios/sql-samples.json)保留单篇，并依次覆盖 1、10、50 篇。各规模独立创建站点及默认 collection，先保存正文，再一次整队入队。站点所有者通过当前 `ReleaseDocsQueue` GraphQL 合同携带 `collectionId` 首次发布含目录变更的草稿，再用同一 `commandId` 和原始 `queueRevision` 重放。核对返回值相同、唯一封存记录、全部公开标题和最后一篇的游客正文。游客目录查询同样显式指定该 collection。
+
+### 报告口径与可比性
+
+- 每组输出首次、重放两条样本，维度为 `identity: owner`、`size: 1/10/50`、`attempt: first/replay`，共六条。首次和重放的 SQL、SELECT、查询耗时、排队耗时和请求窗口 `elapsedUs` 由现有采样器记录。
+- 首次样本额外记录 `pre-tx-sql`、`tx-sql`、`tx-select`、`post-tx-sql`。`tx-sql` 包含 BEGIN、COMMIT；通用 `sql-count` 不含事务控制。用例核对只有一对事务边界。
+- 10、50 篇按相邻规模差分报告 `tx-from-size`、`tx-sql-per-page` 和 `tx-fixed-estimate`。截距只是估算，不是空队列实测，也不是预算。
+- 游客目录和最后一篇详情独立采样，次数记录为 `guest-tree-sql`、`guest-doc-sql`，请求耗时记录为 `guest-tree-us`、`guest-doc-us`。夹具准备、独立断言、游客读回、浏览器刷新及后台交付均不计入首次 Mutation 窗口。
+- 沿用[单篇观察策略](../../../../scenarios/budgets/sql.json)，不增加严格预算或多篇数值上限。新增规模在缺少可比目标样本时标为不可比。比较必须固定数据库、工具链、夹具、执行顺序和采样窗口；场景用例摘要或 GraphQL 文档变化时，以报告的可比性判定为准。
+
+### 本地三轮采样
+
+基于 `61456c955` 和本批未提交改动（场景 revision `740f6d68127d`），采用 PostgreSQL 14.23 独立测试库、Elixir 1.20.5、OTP 29 和 Bun 1.5.0。三轮均按 1、10、50 篇顺序执行。下表的 SQL 次数三轮一致，耗时为请求窗口中位数。
+
+| 篇数 | 首次 sql-count | 首次 tx-sql | 重放 sql-count | 首次耗时 ms | 重放耗时 ms |
+| ---: | -------------: | ----------: | -------------: | ----------: | ----------: |
+|    1 |            214 |         203 |             16 |     296.198 |       9.530 |
+|   10 |            214 |         203 |             16 |     130.024 |       4.343 |
+|   50 |            220 |         209 |             16 |     574.169 |       9.805 |
+
+单篇排在每轮首位，可能包含冷启动开销。多篇样本沿用 `42a3f8cac` 的分段思路，使用现行集合合同。旧版 GraphQL 参数、夹具与本轮不同，不与历史数据直接相减。以上数据只供本地观察，不能推断生产 p95。
+
+[发布副作用测试](../../../../backend/api/test/groupher_server/cms/doc_tree/release_effects_test.exs)另行覆盖发布与回滚。浏览器整次点击、审批通过及其他混合目录变更仍按各自验收入口取证。
