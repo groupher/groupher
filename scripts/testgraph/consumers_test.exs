@@ -68,9 +68,11 @@ defmodule TestGraph.ConsumersTest do
     File.write!(src, "defmodule Broken do")
     assert_raise TokenMissingError, fn -> TestGraph.Consumers.analyze([src], "Broken") end
   end
+
   @tag :tmp_dir
   test "类型声明不会把无关函数和同名模块拉入调用链", %{tmp_dir: tmp} do
     src = Path.join(tmp, "src.ex")
+
     File.write!(src, """
     defmodule Alpha.Query do
       def read(x), do: x
@@ -82,11 +84,37 @@ defmodule TestGraph.ConsumersTest do
       def leave(x), do: x
     end
     """)
+
     hit = Path.join(tmp, "hit_test.exs")
     other = Path.join(tmp, "other_test.exs")
     File.write!(hit, "defmodule HitTest do; Bridge.read(1); end")
     File.write!(other, "defmodule OtherTest do; Bridge.leave(1); Beta.Query.read(1); end")
     result = TestGraph.Consumers.analyze([src, hit, other], "Alpha.Query")
     assert Map.keys(result.consumers) == [hit]
+  end
+
+  @tag :tmp_dir
+  test "指定函数根保留同模块间接边和捕获函数引用，不被模块最短路径遮蔽", %{tmp_dir: tmp} do
+    src = Path.join(tmp, "src.ex")
+    hit = Path.join(tmp, "hit_test.exs")
+
+    File.write!(src, """
+    defmodule Cost do
+      def size(x), do: x
+      def calculate(x), do: size(x)
+    end
+    defmodule Bridge do
+      def callback(), do: &Cost.calculate/1
+    end
+    """)
+
+    File.write!(hit, "defmodule HitTest do; Bridge.callback(); end")
+    result = TestGraph.Consumers.analyze([src, hit], "Cost.size/1")
+    assert result.consumers[hit] == [["Bridge.callback/0", "Cost.calculate/1", "Cost.size/1"]]
+    absent = TestGraph.Consumers.analyze([src, hit], "Cost.missing/1")
+    assert absent.consumers == %{}
+    assert absent.rootStatus == "signature-absent"
+    assert absent.roots == []
+    assert absent.requiresFull and not absent.verified
   end
 end

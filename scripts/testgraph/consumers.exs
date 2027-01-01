@@ -162,9 +162,25 @@ defmodule TestGraph.Consumers do
   end
 
   defp explain(nodes, index, callbacks, target) do
-    unless {:module, target} in nodes, do: raise("target absent: #{target}")
-    initial = for {:function, {^target, _, _} = key, kind} <- nodes, kind != :defp, do: key
-    keys = Enum.sort(Enum.uniq([{target, :__struct__, 0} | initial]))
+    {owner, signature} =
+      case Regex.run(~r/^(.+)\.([a-zA-Z_][a-zA-Z0-9_!?]*)\/(\d+)$/, target) do
+        [_, module, name, arity] ->
+          {module, "#{module}.#{name}/#{String.to_integer(arity)}"}
+
+        nil ->
+          {target, nil}
+      end
+
+    unless {:module, owner} in nodes, do: raise("target absent: #{owner}")
+
+    initial =
+      for {:function, {^owner, _, _} = key, kind} <- nodes,
+          (signature && label(key) == signature) || (!signature && kind != :defp),
+          do: key
+
+    keys =
+      Enum.sort(Enum.uniq(if(signature, do: initial, else: [{owner, :__struct__, 0} | initial])))
+
     paths = visit(:queue.from_list(keys), Map.new(keys, &{&1, [label(&1)]}), index)
 
     lookup =
@@ -195,6 +211,8 @@ defmodule TestGraph.Consumers do
 
     %{
       target: target,
+      roots: Enum.map(keys, &label/1),
+      rootStatus: if(signature && initial == [], do: "signature-absent", else: "present"),
       feedbackOnly: true,
       requiresFull: true,
       verified: false,
