@@ -19,6 +19,9 @@ on:
 
 jobs:
   build:
+    concurrency:
+      group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 789 && format('ci-short-app-landing-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || format('ci-short-app-run-{0}-{1}', github.run_id, github.run_attempt) }}
+      queue: max
     name: Build landing
     runs-on: ubuntu-latest
 

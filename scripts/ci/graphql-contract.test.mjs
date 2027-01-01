@@ -74,3 +74,33 @@ test('GraphQL 使用后端相同的 test 依赖键，隔离 dev 与 test 应用�
   assert.ok(graphql.includes('mix graphql.check_pagi_complexity'))
   assert.ok(graphql.includes('contracts/graphql/scripts/graphql-complexity.test.mjs'))
 })
+
+
+test('仅 #789 同一 head 的六项检查按应用配对，其他事件按 run/attempt 独立', () => {
+  for (const app of ['apply', 'landing', 'workspace']) {
+    for (const [file, job] of [[`build-${app}`, 'build'], [`deploy-${app}-worker`, 'validate']]) {
+      const source = workflow(file)
+      const block = source.split(`\n  ${job}:\n`)[1].split(/\n  [\w-]+:/)[0]
+      const key = `format('ci-short-app-${app}-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha)`
+      const fallback = "format('ci-short-app-run-{0}-{1}', github.run_id, github.run_attempt)"
+      assert.ok(block.includes(`group: \${{ github.event_name == 'pull_request' && github.event.pull_request.number == 789 && ${key} || ${fallback} }}`))
+      assert.ok(block.includes('      queue: max'))
+      assert.doesNotMatch(block, /cancel-in-progress:|^    (?:if|needs|continue-on-error):/m)
+      assert.ok(block.includes(`    name: ${job === 'build' ? 'Build' : 'Validate'} `))
+      assert.ok(block.includes('pnpm install --frozen-lockfile'))
+      if (job === 'build') {
+        assert.ok(block.includes(`pnpm run build:prod:${app}`))
+        if (app === 'workspace') assert.ok(block.includes('frontend/workspace/build-auth-endpoint.test.ts'))
+        if (app === 'apply') assert.ok(block.includes('Verify Site icon license'))
+      } else {
+        for (const command of ['run type-check', 'run lint', app === 'landing' ? 'run deploy:worker:dry-run' : 'run deploy:dry-run']) assert.ok(block.includes(command))
+        assert.ok(source.includes(`group: deploy-${app}-worker-\${{ github.ref }}`))
+        const deploy = source.split('\n  deploy:\n')[1]
+        assert.doesNotMatch(deploy, /ci-short-|concurrency:/)
+        assert.ok(deploy.includes('    needs: validate'))
+        const push = app === 'apply' ? "github.event_name == 'push'" : "(github.event_name == 'push' && vars.WORKSPACE_PRODUCTION_ENABLED == 'true')"
+        assert.ok(deploy.includes(`    if: github.ref == 'refs/heads/dev' && (${push} || (github.event_name == 'workflow_dispatch' && inputs.confirm_production_release))`))
+      }
+    }
+  }
+})
