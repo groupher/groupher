@@ -15,14 +15,24 @@ function prepare({ fail = '', loadOnly = false, database = false, marker = 'grou
 name="$(basename "$0")"
 if [ "$name" = timeout ]; then shift; exec "$@"; fi
 if [ "$name" = node ]; then set -- "scripts/ci/$(basename "$1")" "$2"; fi
-printf '%s %s\\n' "$name" "$*" >> "$MOCK_ROOT/calls"
+command="$name $*"
+case "$command" in
+  'mix run --no-start'*) command='mix run --no-start' ;;
+  'docker run '*) command='docker run' ;;
+  'docker exec -i scenarios-db psql'*) command='mark database' ;;
+  'docker exec scenarios-db psql'*) command='read marker' ;;
+  'git diff --exit-code -- mix.lock')
+    if grep -qx 'done read marker' "$MOCK_ROOT/events"; then command='verify migration lock'; fi
+    ;;
+esac
+printf 'start %s\\n' "$command" >> "$MOCK_ROOT/events"
 case "$name $*" in
   'docker exec scenarios-db psql'*)
-    printf '%s\n' "$MOCK_MARKER"
+    printf '%s\\n' "$MOCK_MARKER"
     ;;
   'pnpm exec playwright install'*)
     if [ "$PREPARE_E2E_DATABASE" = true ] && [ -z "$MOCK_FAIL" ] && [ "$MOCK_MARKER" = "groupher-scenarios:groupher_e2e_123" ]; then
-      until grep -q 'mix ecto.migrate' "$MOCK_ROOT/done"; do sleep 0.01; done
+      until grep -qx 'done mix ecto.migrate' "$MOCK_ROOT/events"; do sleep 0.01; done
     fi
     ;;
   'docker build'*|'pnpm install'*|'mix deps.get')
@@ -36,8 +46,8 @@ case "$name $*" in
 esac
 # 完成标记用于核对任一路失败后其余后台任务仍已被收取。
 sleep 0.02
-printf '%s %s\\n' "$name" "$*" >> "$MOCK_ROOT/done"
-if [ "$name $*" = "$MOCK_FAIL" ]; then exit 17; fi
+printf 'done %s\\n' "$command" >> "$MOCK_ROOT/events"
+if [ "$command" = "$MOCK_FAIL" ]; then exit 17; fi
 `
     for (const command of ['docker', 'pnpm', 'mix', 'git', 'node', 'timeout']) {
       writeFileSync(join(root, 'bin', command), stub, { mode: 0o755 })
@@ -51,9 +61,22 @@ if [ "$name $*" = "$MOCK_FAIL" ]; then exit 17; fi
         DB_HOST: '127.0.0.1', DB_NAME: 'groupher_e2e_123', MIX_ENV: 'dev' },
     })
     assert.equal(result.error, undefined)
-    return { status: result.status, calls: readFileSync(join(root, 'calls'), 'utf8'), done: readFileSync(join(root, 'done'), 'utf8'), output: result.stdout }
+    const events = readFileSync(join(root, 'events'), 'utf8').trim().split('\n')
+    const trace = (phase) => events.filter((event) => event.startsWith(phase)).join('\n')
+    return { status: result.status, events, calls: trace('start '), done: trace('done '), output: result.stdout }
   } finally {
     rmSync(root, { recursive: true, force: true })
+  }
+}
+
+function assertOrder(events, ...steps) {
+  let previous = -1
+  for (const step of steps) {
+    const at = events.indexOf(step)
+    assert.notEqual(at, -1, `缺少事件 ${step}`)
+    assert.equal(events.lastIndexOf(step), at, `重复事件 ${step}`)
+    assert.ok(at > previous, `事件顺序错误 ${step}`)
+    previous = at
   }
 }
 
@@ -62,8 +85,7 @@ test('三路准备同时开始，deps 和锁文件核对成功后才编译，不
   assert.equal(result.status, 0)
   assert.match(result.done, /mix compile/)
   assert.match(result.done, /pnpm exec playwright install --with-deps chromium/)
-  assert.ok(result.calls.indexOf('mix deps.get') < result.calls.indexOf('git diff --exit-code -- mix.lock'))
-  assert.ok(result.calls.indexOf('git diff --exit-code -- mix.lock') < result.calls.indexOf('mix compile'))
+  assertOrder(result.events, 'done mix deps.get', 'start git diff --exit-code -- mix.lock', 'done git diff --exit-code -- mix.lock', 'start mix compile')
   assert.doesNotMatch(result.calls, /docker run|ecto|mix run|phx.server/)
   for (const task of ['postgres', 'frontend', 'backend']) assert.match(result.output, new RegExp(`${task}: .*exit=0`))
 })
@@ -96,11 +118,15 @@ test('load-only 保留原准备范围', () => {
 test('隔离库只在镜像与编译完成后迁移，与前端准备重叠', () => {
   const result = prepare({ database: true })
   assert.equal(result.status, 0)
-  for (const command of ['docker build', 'mix compile']) {
-    assert.ok(result.done.indexOf(command) < result.done.indexOf('docker run'))
-  }
-  assert.ok(result.done.indexOf('mix run --no-start') < result.done.indexOf('mix ecto.migrate'))
-  assert.ok(result.done.indexOf('mix ecto.migrate') < result.done.indexOf('pnpm exec playwright install'))
+  assertOrder(result.events, 'start docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres', 'done docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres', 'start docker run')
+  assertOrder(result.events, 'start mix compile', 'done mix compile', 'start docker run', 'done docker run',
+    'start docker exec scenarios-db pg_isready -h 127.0.0.1 -U postgres -d groupher_e2e_123',
+    'done docker exec scenarios-db pg_isready -h 127.0.0.1 -U postgres -d groupher_e2e_123',
+    'start mark database', 'done mark database', 'start read marker', 'done read marker',
+    'start verify migration lock', 'done verify migration lock', 'start mix run --no-start', 'done mix run --no-start',
+    'start mix ecto.migrate', 'done mix ecto.migrate')
+  assertOrder(result.events, 'start pnpm exec playwright install --with-deps chromium',
+    'start mix ecto.migrate', 'done mix ecto.migrate', 'done pnpm exec playwright install --with-deps chromium')
   assert.match(result.output, /database-migrate: .*exit=0/)
 })
 
@@ -110,5 +136,16 @@ test('标记异常或编译失败阻止迁移，仍等待前端收尾', () => {
     assert.notEqual(result.status, 0)
     assert.doesNotMatch(result.calls, /mix ecto.migrate/)
     assert.match(result.done, /pnpm exec playwright install/)
+  }
+})
+
+test('隔离库准备失败原样传播，阻断后续步骤并等待前端收尾', () => {
+  for (const fail of ['docker run', 'mark database', 'read marker', 'verify migration lock', 'mix run --no-start', 'mix ecto.migrate']) {
+    const result = prepare({ database: true, fail })
+    assert.equal(result.status, 17, fail)
+    assertOrder(result.events, 'start ' + fail, 'done ' + fail)
+    assertOrder(result.events, 'start pnpm exec playwright install --with-deps chromium',
+      'done pnpm exec playwright install --with-deps chromium')
+    if (fail !== 'mix ecto.migrate') assert.doesNotMatch(result.calls, /mix ecto.migrate/)
   }
 })
