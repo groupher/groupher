@@ -59,7 +59,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # 缓存预热独立进行。消费者在缓存缺失时仍执行完整的依赖安装和 Mix 编译。
+  # 八个分片立即启动。两项验证等待预热释放并发槽，预热失败时仍各自安装和编译。
   setup:
     name: Setup environment
     runs-on: ubuntu-latest
@@ -117,6 +117,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   validate:
+    needs: setup
+    if: ${{ !cancelled() }}
     name: Validate backend
     runs-on: ubuntu-latest
     env:
@@ -238,6 +240,8 @@ jobs:
           key: ${{ steps.app_cache.outputs.cache-primary-key }}
 
   integration:
+    needs: setup
+    if: ${{ !cancelled() }}
     name: Verify Seed and Workspace access
     runs-on: ubuntu-latest
     env:

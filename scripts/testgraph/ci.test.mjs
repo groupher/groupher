@@ -26,11 +26,28 @@ test('CI 只发布分片发现计划，不把失败、未测或原始文本变�
   assert.throws(() => shadow(rows, [], { ...env, MIX_TEST_PARTITION: '9' }))
   assert.throws(() => shadow([...rows, ...rows], [], env))
 })
-test('分片原生参数保持不变，影子步骤后置、默认关闭、错误隔离', () => {
-  const yaml = readFileSync(
-    new URL('../../.github/workflows/backend-tests.yml', import.meta.url),
-    'utf8',
+const yaml = readFileSync(
+  new URL('../../.github/workflows/backend-tests.yml', import.meta.url),
+  'utf8',
+)
+
+test('只有验证任务等待缓存预热，预热失败仍执行，取消时停止', () => {
+  const jobs = Object.fromEntries(
+    yaml
+      .split(/^  (?=\w+:\n)/m)
+      .slice(1)
+      .map((job) => [job.split(':', 1)[0], job]),
   )
+  for (const job of [jobs.validate, jobs.integration]) {
+    assert.match(job, /^    needs: setup$/m)
+    assert.match(job, /^    if: \$\{\{ !cancelled\(\) \}\}$/m)
+  }
+  assert.doesNotMatch(jobs.setup, /continue-on-error:/)
+  assert.doesNotMatch(jobs.test, /^    (needs|if):/m)
+  assert.match(jobs.test, /^        partition: \[1, 2, 3, 4, 5, 6, 7, 8\]$/m)
+})
+
+test('分片原生参数保持不变，影子步骤后置、默认关闭、错误隔离', () => {
   const [native, shadow] = yaml.split('- name: TestGraph shadow discovery')
   assert.match(
     native,
