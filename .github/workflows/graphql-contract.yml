@@ -53,6 +53,9 @@ jobs:
           install: false
       - uses: ./.github/actions/setup-bun-runtime
 
+      - name: Check GraphQL workflow cache contracts
+        run: bun test scripts/ci/graphql-contract.test.mjs
+
       - name: Install JavaScript dependencies
         run: pnpm install --frozen-lockfile
 

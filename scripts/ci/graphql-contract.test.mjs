@@ -6,6 +6,18 @@ const workflow = (name) => readFileSync(`.github/workflows/${name}.yml`, 'utf8')
 const backend = workflow('backend-tests')
 const graphql = workflow('graphql-contract')
 
+test('PR 和推送都覆盖工作流及测试变更，CI 在生成 SDL 前执行缓存契约检查', () => {
+  const events = graphql.split('permissions:')[0]
+  for (const event of ['pull_request', 'push']) {
+    const paths = events.split(`  ${event}:\n`)[1].split(/\n  \w+:/)[0]
+    assert.ok(paths.includes("- 'scripts/**'"))
+    assert.ok(paths.includes("- '.github/workflows/**'"))
+  }
+  const command = '        run: bun test scripts/ci/graphql-contract.test.mjs'
+  assert.equal(graphql.split(command).length, 2)
+  assert.ok(graphql.indexOf(command) < graphql.indexOf('make be.gen.schema'))
+})
+
 test('GraphQL 使用后端相同的 test 依赖键，隔离 dev 与 test 应用并验证输入', () => {
   const dependencyKey = backend.split('      - &restore_test_deps')[1].match(/key: .*backend-beam-deps-v2-.*/)[0]
   assert.ok(graphql.includes(dependencyKey))
