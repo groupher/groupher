@@ -11,114 +11,6 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
 
   require RoaringBitmap
 
-  @diagnostic_key {__MODULE__, :diagnostic}
-
-  setup tags do
-    if Application.get_env(:groupher_server, :mixed_interaction_diagnostics, false) do
-      owner = self()
-      counters = :atomics.new(5, signed: false)
-      handler = {__MODULE__, make_ref()}
-      started = System.monotonic_time()
-      Process.put(@diagnostic_key, counters)
-
-      identity = %{
-        test: Atom.to_string(tags.test),
-        database: Repo.config()[:database],
-        system_pid: System.pid()
-      }
-
-      IO.puts("MIXED_DIAG_START " <> JSON.encode!(identity))
-
-      :ok =
-        :telemetry.attach(
-          handler,
-          Repo.config()[:telemetry_prefix] ++ [:query],
-          &__MODULE__.record_diagnostic_sql/4,
-          {owner, counters}
-        )
-
-      on_exit(fn ->
-        :telemetry.detach(handler)
-
-        summary =
-          diagnostic_snapshot(counters)
-          |> Map.merge(identity)
-          |> Map.put(
-            :wall_us,
-            System.convert_time_unit(System.monotonic_time() - started, :native, :microsecond)
-          )
-
-        IO.puts("MIXED_DIAG_CASE " <> JSON.encode!(summary))
-      end)
-    end
-
-    :ok
-  end
-
-  @doc false
-  def record_diagnostic_sql(_event, times, _metadata, {owner, counters}) do
-    if self() == owner do
-      :atomics.add(counters, 1, 1)
-
-      for {key, index} <- [query_time: 2, queue_time: 3, decode_time: 4] do
-        value = Map.get(times, key)
-        if is_integer(value) and value >= 0, do: :atomics.add(counters, index, value)
-      end
-
-      value = Map.get(times, :query_time, 0) || 0
-
-      if is_integer(value) and value >= 0 do
-        :atomics.put(counters, 5, max(value, :atomics.get(counters, 5)))
-      end
-    end
-  end
-
-  defp diagnostic_snapshot(counters) do
-    micros = fn index ->
-      System.convert_time_unit(:atomics.get(counters, index), :native, :microsecond)
-    end
-
-    %{
-      sql_count: :atomics.get(counters, 1),
-      query_us: micros.(2),
-      queue_us: micros.(3),
-      decode_us: micros.(4),
-      max_query_us: micros.(5)
-    }
-  end
-
-  defp diagnostic_phase(phase, run) do
-    case Process.get(@diagnostic_key) do
-      nil ->
-        run.()
-
-      counters ->
-        before = diagnostic_snapshot(counters)
-        started = System.monotonic_time()
-        IO.puts("MIXED_DIAG_PHASE " <> JSON.encode!(%{phase: phase, event: :start}))
-
-        try do
-          run.()
-        after
-          current = diagnostic_snapshot(counters)
-
-          summary =
-            Map.new(
-              [:sql_count, :query_us, :queue_us, :decode_us],
-              &{&1, current[&1] - before[&1]}
-            )
-            |> Map.merge(%{
-              phase: phase,
-              event: :finish,
-              wall_us:
-                System.convert_time_unit(System.monotonic_time() - started, :native, :microsecond)
-            })
-
-          IO.puts("MIXED_DIAG_PHASE " <> JSON.encode!(summary))
-        end
-    end
-  end
-
   test "a Post and a Doc comment share current users across two cards and enforce each source's roster grant" do
     {community, post, _, post_author} = mock_article(:post)
     # mock_article 为发布夹具授予全局权限，本用例需要普通文章作者。
@@ -251,12 +143,6 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
   end
 
   defp publish_sources(community, post, comment_path, admin, keep_post?) do
-    diagnostic_phase(:publish_sources, fn ->
-      do_publish_sources(community, post, comment_path, admin, keep_post?)
-    end)
-  end
-
-  defp do_publish_sources(community, post, comment_path, admin, keep_post?) do
     assert {:ok, ticket} =
              CMS.Tickets.create_from_post(
                community,
@@ -327,11 +213,7 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
     assert count == MapSet.size(expected_ids)
     assert size == count
     assert contains == MapSet.member?(expected_ids, checked_user.id)
-
-    assert {:ok, summaries} =
-             diagnostic_phase(:card_metrics, fn ->
-               CMS.Tickets.feedback_summaries(community, [card.id])
-             end)
+    assert {:ok, summaries} = CMS.Tickets.feedback_summaries(community, [card.id])
 
     assert %{state: :ready, participants_count: ^count, preview_users: users} =
              summaries[card.id].participation
@@ -340,10 +222,6 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
   end
 
   defp drain(community) do
-    diagnostic_phase(:drain, fn -> do_drain(community) end)
-  end
-
-  defp do_drain(community) do
     PostUpvoteFixture.project!(community)
 
     from(c in InteractionIntent,
