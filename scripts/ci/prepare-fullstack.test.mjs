@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 import test from 'node:test'
 
 const script = resolve('scripts/ci/prepare-fullstack.sh')
-function prepare({ fail = '', loadOnly = false, database = false, early = false, contracts = false, marker = 'groupher-scenarios:groupher_e2e_123' } = {}) {
+function prepare({ fail = '', loadOnly = false, database = false, early = false, badCache = false, contracts = false, marker = 'groupher-scenarios:groupher_e2e_123' } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'fullstack-preparation-'))
   try {
     mkdirSync(join(root, 'backend/api'), { recursive: true })
@@ -22,6 +22,7 @@ fi
 if [ "$name" = python3 ]; then
   if [[ "$1" = */postgres-cache.py ]]; then
     test -z "\${GITHUB_OUTPUT:-}" && test "$PG_CACHE_WRITE" = false || exit 18
+    test "$PG_CACHE_RESTORE_ONLY" = true || exit 18
     touch "$MOCK_ROOT/docker.started"
     set -- "image restore"
   else
@@ -67,6 +68,7 @@ esac
 # 完成标记用于核对任一路失败后其余后台任务仍已被收取。
 sleep 0.02
 printf 'done %s\\n' "$command" >> "$MOCK_ROOT/events"
+if [ "$command" = "python3 image restore" ] && [ "$MOCK_BAD_CACHE" = true ]; then exit 75; fi
 if [ "$command" = "$MOCK_FAIL" ]; then exit 17; fi
 `
     for (const command of ['docker', 'pnpm', 'mix', 'git', 'node', 'timeout', 'setsid', 'python3', 'contract-node']) {
@@ -76,7 +78,7 @@ if [ "$command" = "$MOCK_FAIL" ]; then exit 17; fi
       cwd: root,
       timeout: 5000,
       encoding: 'utf8',
-      env: { ...process.env, PATH: `${join(root, 'bin')}:${process.env.PATH}`, MOCK_ROOT: root, MOCK_FAIL: fail, LOAD_ONLY: String(loadOnly), PREPARE_E2E_DATABASE: String(database), MOCK_MARKER: marker,
+      env: { ...process.env, PATH: `${join(root, 'bin')}:${process.env.PATH}`, MOCK_ROOT: root, MOCK_FAIL: fail, MOCK_BAD_CACHE: String(badCache), LOAD_ONLY: String(loadOnly), PREPARE_E2E_DATABASE: String(database), MOCK_MARKER: marker,
         GITHUB_ACTIONS: 'true', GITHUB_JOB: 'scenarios', GITHUB_RUN_ID: '123', RUNNER_ENVIRONMENT: 'github-hosted',
         DB_HOST: '127.0.0.1', DB_NAME: 'groupher_e2e_123', MIX_ENV: 'dev',
         RUNNER_TEMP: root, GITHUB_OUTPUT: join(root, 'output'), PG_CACHE_KEY: early ? 'test' : '',
@@ -185,6 +187,19 @@ test('热镜像提前启动，合约检查使用独立 Node 与环境，编译�
   assertOrder(result.events, 'done mix compile', 'start mix run --no-start')
   assertOrder(result.events, 'start contract-node contracts', 'done contract-node contracts', 'start python3 contract cache')
   assert.doesNotMatch(result.calls, /docker build/)
+})
+
+test('坏归档只尝试一次恢复，常规构建成功后再启动并迁移，构建失败仍阻断', () => {
+  const build = 'docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres'
+  for (const fail of ['', build]) {
+    const result = prepare({ early: true, database: true, badCache: true, fail })
+    assert.equal(result.status, fail ? 17 : 0)
+    assertOrder(result.events, 'start python3 image restore', 'done python3 image restore',
+      'start ' + build, 'done ' + build)
+    if (fail) assert.doesNotMatch(result.calls, /docker run|mix ecto.migrate/)
+    else assertOrder(result.events, 'done ' + build, 'start docker run', 'done read marker',
+      'start mix ecto.migrate', 'done mix ecto.migrate')
+  }
 })
 
 test('提前启动失败保留错误码，禁止迁移并等待其他准备结束', () => {

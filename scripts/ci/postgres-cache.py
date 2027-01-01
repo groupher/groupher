@@ -97,6 +97,9 @@ def build(tag):
             return
         except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as error:
             print(f"PostgreSQL image: cold fallback ({error})", flush=True)
+            # 提前启动只负责恢复。失效时由常规准备执行完整构建，避免受提前启动超时限制。
+            if os.environ.get("PG_CACHE_RESTORE_ONLY") == "true":
+                raise SystemExit(75) from error
     subprocess.run(["docker", "build", "-t", tag, "-f", DOCKERFILE, "ops/postgres"], check=True)
     print(f"PostgreSQL image: cold in {time.monotonic() - start:.1f}s", flush=True)
     if not hit and os.environ.get("PG_CACHE_WRITE") == "true":

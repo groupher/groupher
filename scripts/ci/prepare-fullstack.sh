@@ -89,13 +89,18 @@ case "${1:-}" in
     test "${PG_CACHE_HIT:-}" = true
     test -n "$RUNNER_TEMP"
     mkdir -m 700 "$state"
-    env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH PG_CACHE_WRITE=false \
+    env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH PG_CACHE_WRITE=false PG_CACHE_RESTORE_ONLY=true \
       setsid timeout -k 5 120 bash "$0" image-start </dev/null >"$state/log" 2>&1 &
     echo "$!" > "$state/pid"
     exit 0 ;;
   image-start)
     trap 'echo "$?" > "$state/result"' EXIT
-    run_task postgres bash "$script_dir/postgres-image.sh" groupher-e2e-db || exit $?
+    run_task postgres bash "$script_dir/postgres-image.sh" groupher-e2e-db || {
+      status=$?
+      if [ "$status" != 75 ]; then exit "$status"; fi
+      touch "$state/cold" || exit 1
+      exit 0
+    }
     start_database
     exit 0 ;;
   cleanup)
@@ -107,7 +112,7 @@ case "${1:-}" in
         kill -TERM -- "-$pid" || true
       fi
     fi
-    rm -f "$state/pid" "$state/log" "$state/result"
+    rm -f "$state/pid" "$state/log" "$state/result" "$state/cold"
     rmdir "$state" 2>/dev/null || true
     exit 0 ;;
 esac
@@ -125,7 +130,11 @@ wait_for_image() {
   done
   cat "$state/log" || return
   read -r result < "$state/result" || return
-  return "$result"
+  if [ "$result" != 0 ]; then return "$result"; fi
+  if [ -f "$state/cold" ]; then
+    # 同一不可变缓存键不能覆盖，直接走 Dockerfile，避免再次恢复坏归档。
+    PG_CACHE_KEY='' run_task postgres bash "$script_dir/postgres-image.sh" groupher-e2e-db
+  fi
 }
 
 contracts_pid=''
@@ -152,7 +161,7 @@ status=0
 wait "$image_pid" || status=$?
 if [ -n "$backend_pid" ]; then wait "$backend_pid" || status=$?; fi
 if [ "$status" = 0 ] && [ -n "$backend_pid" ] && [ "${PREPARE_E2E_DATABASE:-false}" = true ]; then
-  if [ "${EARLY_POSTGRES:-false}" != true ]; then
+  if [ "${EARLY_POSTGRES:-false}" != true ] || [ -f "$state/cold" ]; then
     start_database &
     database_pid=$!
     wait "$database_pid" || status=$?

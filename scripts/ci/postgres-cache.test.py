@@ -66,6 +66,15 @@ elif args[0] == 'build' and os.getenv('FAIL'):
         self.assertNotIn("image load", self.log.read_text())
         self.assertIn("build -t", self.log.read_text())
 
+    def test_early_invalid_archive_defers_build(self):
+        self.assertEqual(self.build().returncode, 0)
+        self.output.unlink()
+        (self.root / "groupher-postgres/image.tar").write_bytes(b"corrupt")
+        result = self.build(PG_CACHE_HIT="true", PG_CACHE_RESTORE_ONLY="true")
+        self.assertEqual(result.returncode, 75)
+        self.assertFalse(self.log.exists())
+        self.assertFalse(self.output.exists())
+
     def test_wrong_platform_falls_back(self):
         self.assertEqual(self.build().returncode, 0)
         self.assertEqual(self.build(PG_CACHE_HIT="true", ARCH="arm64").returncode, 0)
