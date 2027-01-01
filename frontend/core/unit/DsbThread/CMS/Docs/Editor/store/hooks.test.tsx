@@ -66,8 +66,8 @@ const session: TDocDraftSession = {
 }
 
 describe('useDocsEditor derived read model', () => {
-  it('derives Article and publish views from the session and current SideTree', async () => {
-    const { result } = renderHook(
+  it('derives Article and publish views and starts a fresh session on remount', async () => {
+    const { result, unmount } = renderHook(
       () => ({ editor: useDocsEditor(), store: useDocsEditorStore() }),
       { wrapper },
     )
@@ -98,5 +98,12 @@ describe('useDocsEditor derived read model', () => {
     await waitFor(() => expect(result.current.editor.docDraftInfo.title).toBe('Local title'))
     expect(result.current.editor.saveStatus).toBe('dirty')
     expect(result.current.editor.publishView.isDirty).toBe(true)
+    expect(result.current.store.draft.title).toBe('Local title')
+    unmount()
+
+    const reopened = renderHook(() => useDocsEditorStore(), { wrapper: Provider })
+    expect(reopened.result.current.draft.docId).toBe('')
+    expect(reopened.result.current.draft.title).toBe('')
+    expect(reopened.result.current.savedDraft.docId).toBe('')
   })
 })

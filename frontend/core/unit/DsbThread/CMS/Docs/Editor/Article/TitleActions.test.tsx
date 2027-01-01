@@ -32,7 +32,7 @@ vi.mock('../../../ArticleCoAuthors', () => ({
 }))
 
 describe('Docs Article title actions', () => {
-  it('passes the active Article identity and current title to co-author management', () => {
+  it('keeps co-author state for title edits and resets it when the active page changes', () => {
     const { rerender } = render(
       <TitleActions coverVisible={false} docId='doc-id' title='Current title' />,
     )
@@ -43,23 +43,24 @@ describe('Docs Article title actions', () => {
       title: 'Current title',
     })
 
-    rerender(<TitleActions coverVisible={false} docId='doc-id' title='Updated editor title' />)
-    expect(mocks.articleProps).toHaveBeenLastCalledWith({
-      id: 'doc-id',
-      title: 'Updated editor title',
-    })
-  })
-
-  it('resets local co-author panel state when the active Doc page changes', () => {
-    const { rerender } = render(<TitleActions coverVisible={false} docId='doc-a' title='A' />)
-
     fireEvent.click(screen.getByRole('button', { name: 'change local panel state' }))
     expect(screen.getByTestId('coauthors')).toHaveAttribute(
       'data-search',
       'state-from-current-page',
     )
 
+    rerender(<TitleActions coverVisible={false} docId='doc-id' title='Updated editor title' />)
+    expect(mocks.articleProps).toHaveBeenLastCalledWith({
+      id: 'doc-id',
+      title: 'Updated editor title',
+    })
+    expect(screen.getByTestId('coauthors')).toHaveAttribute(
+      'data-search',
+      'state-from-current-page',
+    )
+
     rerender(<TitleActions coverVisible={false} docId='doc-b' title='B' />)
+    expect(mocks.articleProps).toHaveBeenLastCalledWith({ id: 'doc-b', title: 'B' })
 
     expect(screen.getByTestId('coauthors')).toHaveAttribute('data-search', '')
   })
