@@ -393,8 +393,9 @@ defmodule GroupherServer.Test.CMS.DocTree.SharedCacheInvalidationTest do
     )
   end
 
-  defp deliver(worker, event),
-    do: worker.perform(%Oban.Job{args: %{"event_id" => event.id}, attempt: 1, max_attempts: 8})
+  defp deliver(worker, event) do
+    worker.perform(%Oban.Job{args: %{"event_id" => event.id}, attempt: 1, max_attempts: 8})
+  end
 
   defp start_press do
     ref = Module.concat(__MODULE__, "Endpoint#{System.unique_integer([:positive])}")
