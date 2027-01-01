@@ -177,3 +177,62 @@ esac
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('仅首片发布 PG，BS2 与 BS3 同片执行并收集完整证据', () => {
+  const action = readFileSync('.github/actions/postgres-cache/action.yml', 'utf8')
+  assert.match(action, /key: postgres-v1-pr-\$\{\{ github.event.pull_request.number \}/)
+  assert.doesNotMatch(action, /actions\/cache\/save/)
+  assert.match(workflow, /PG_CACHE_WRITE: \$\{\{ matrix.shard == '1' \}\}/)
+  assert.match(
+    workflow,
+    /if: matrix.shard == '1' && steps.prepare.outputs.postgres-cache-ready == 'true'/,
+  )
+  const expressions = [...workflow.matchAll(/SCENARIO_BS[23]: \$\{\{ (.+) \}\}/g)]
+  assert.equal(expressions.length, 2)
+  for (const [, expression] of expressions) {
+    const enabled = new Function('matrix', 'inputs', `return (${expression})`)
+    for (const shard of ['1', '2', '3', 'single']) {
+      assert.equal(enabled({ shard }, {}), ['1', 'single'].includes(shard) ? '1' : '0')
+      assert.equal(enabled({ shard }, { ssr_only: true }), '0')
+    }
+  }
+})
+
+test('文档快速路径要求三个分片都独立确认，任何缺失都进入正式汇总', () => {
+  const outputs = [...workflow.matchAll(/docs-(\d): \$\{\{ (.+) \}\}/g)]
+  assert.equal(outputs.length, 3)
+  const conditions = workflow.match(/name: Reconcile the run[^]*?if: \$\{\{ (.+) \}\}/)[1]
+  const reconcile = new Function(
+    'needs',
+    `return (${conditions.replaceAll(/docs-(\d)/g, 'docs$1')})`,
+  )
+  for (const values of [
+    ['true', 'true', 'true'],
+    ['false', 'true', 'true'],
+    ['true', '', 'true'],
+    ['true', 'true', undefined],
+  ]) {
+    const merged = {}
+    for (const shard of ['1', '2', '3']) {
+      const steps = { docs: { outputs: { docsOnly: values[Number(shard) - 1] } } }
+      for (const [, key, expression] of outputs) {
+        const evaluate = new Function(
+          'matrix',
+          'steps',
+          `return (${expression.replace('docs-only', 'docsOnly')})`,
+        )
+        const value = evaluate({ shard }, steps)
+        // GitHub Actions 不设置空值输出。
+        if (value) merged['docs' + key] = value
+      }
+    }
+    assert.equal(
+      reconcile({ scenarios: { outputs: merged } }),
+      values.some((value) => value !== 'true'),
+    )
+  }
+  assert.match(
+    workflow,
+    /RESULT: \$\{\{ needs.scenarios.result \}\}\n\s+run: test "\$RESULT" = success/,
+  )
+})

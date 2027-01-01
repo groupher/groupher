@@ -102,6 +102,12 @@ jobs:
             echo 'docs-only=false' >> "$GITHUB_OUTPUT"
             printf '目标分支无可用分类器，执行正式验证。\n' >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Check browser scheduling and PostgreSQL cache contracts
+        if: steps.docs.outputs.docs-only != 'true' && (matrix.shard == '3' || matrix.shard == 'single')
+        run: |
+          set -euo pipefail
+          node --test scripts/ci/fullstack-workers.test.mjs scripts/ci/prepare-fullstack.test.mjs scripts/ci/prepare-playwright.test.mjs
+          python3 scripts/ci/postgres-cache.test.py
       - uses: erlef/setup-beam@v1
         if: steps.docs.outputs.docs-only != 'true'
         with:
