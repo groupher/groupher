@@ -350,14 +350,15 @@ jobs:
       - *sync_deps
       - *pnpm
       - *bun
-      - name: Install JavaScript dependencies for Production Seed and MCP contract tests
-        working-directory: ${{ github.workspace }}
-        run: pnpm install --frozen-lockfile --filter @groupher/backend-auth... --filter @groupher/publisher... --filter @groupher/mcp-server... --filter @groupher/edge-router...
-
       - *app_key
       - *app_cache
       - *postgres_cache
-      - *prepare
+      - name: Prepare JavaScript, compile application and start PostgreSQL in parallel
+        id: prepare
+        env:
+          PREPARE_JS: 'true'
+          PREPARE_JS_PROFILE: backend-partition
+        run: bash ../../scripts/ci/prepare-backend.sh
 
       - name: Set isolated partition identity after compilation
         run: |
