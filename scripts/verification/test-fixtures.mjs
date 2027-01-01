@@ -9,6 +9,15 @@ export function tempDir(t, prefix) {
   return dir
 }
 
+/** 在 Bun 文件加载时注册一次清理钩子，每轮只清理本文件创建的目录。 */
+export function bunTempDir(afterEach) {
+  const cleanups = []
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0)) cleanup()
+  })
+  return (prefix) => tempDir({ after: (cleanup) => cleanups.push(cleanup) }, prefix)
+}
+
 /** 构造默认无需采样的必测项，允许用例覆盖目标和采样要求。 */
 export const item = (key = 'case-1', options = {}) => ({
   key,

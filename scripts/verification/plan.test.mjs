@@ -13,7 +13,7 @@ const input = {
   workspaceDigest: digest([]),
   scope: 'targeted',
   policy: { version: 1 },
-  producers: [sqlProducer()],
+  producers: [{ ...sqlProducer(), cleanupRequired: false }],
 }
 
 test('计划按内容冻结，环境、策略和清理要求不能换用旧摘要', () => {

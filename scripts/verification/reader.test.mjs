@@ -1,4 +1,4 @@
-import { tempDir } from './test-fixtures.mjs'
+import { bunTempDir } from './test-fixtures.mjs'
 import { afterEach, expect, test } from 'bun:test'
 import fs from 'node:fs'
 import { join } from 'node:path'
@@ -8,8 +8,10 @@ import { readVerifications } from './reader.mjs'
 import { publishAttempt } from './snapshot.mjs'
 import { openStore } from './store.mjs'
 
+const tempDir = bunTempDir(afterEach)
+
 function setup() {
-  const root = tempDir({ after: afterEach }, 'reader-')
+  const root = tempDir('reader-')
   const dir = join(root, '.playwright', 'verification')
   const current = {
     workspaceId: workspaceHash(root).slice(0, 16),

@@ -2,12 +2,14 @@ import { afterEach, test, expect } from 'bun:test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { tempDir, planInput, sqlProducer } from './test-fixtures.mjs'
+import { bunTempDir, planInput, sqlProducer } from './test-fixtures.mjs'
 import { freezePlan } from './plan.mjs'
 import { openStore } from './store.mjs'
 
+const tempDir = bunTempDir(afterEach)
+
 function setup(options) {
-  const root = tempDir({ after: afterEach }, 'store-')
+  const root = tempDir('store-')
   return { root, store: openStore(root, options) }
 }
 
