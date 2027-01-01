@@ -10,7 +10,7 @@
 
 ## 隔离验收
 
-接管和重建会检查整库待办及来源。普通 `mix test --exclude skip_ci` 会排除联合切换和[评论全量重建用例](../../../../backend/api/test/groupher_server/search/comment_index_test.exs)。本机全套验收还须在 `backend/api` 对单独的新测试库执行下面的命令。先按照[验收指南](../../../infra/tooling/validation.md)准备隔离环境，并将 `TEST_DB_NAME` 指向该次演练的专用库。CI 分区 2 使用自己的专用库，并核对两项用例均已通过。
+接管和重建会检查整库待办及来源。普通 `mix test --exclude skip_ci` 会排除联合切换和[评论全量重建用例](../../../../backend/api/test/groupher_server/search/comment_index_test.exs)。本机全套验收还须在 `backend/api` 对单独的新测试库执行下面的命令。先按照[验收指南](../../../infra/tooling/validation.md)准备隔离环境，并将 `TEST_DB_NAME` 指向该次演练的专用库。[后端 CI](../../../../.github/workflows/backend-tests.yml) 第 7 片使用专用库 `groupher_server_search_cutover_test`，并核对两项用例均已通过。
 
 ```bash
 export MIX_ENV=test
