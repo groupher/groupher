@@ -83,9 +83,8 @@ defmodule GroupherServer.EventHub do
   defdelegate persist(registry, type, version, payload, meta), to: GroupherServer.EventHub.Persist
 
   @doc "在事实事务内批量登记同类事件，调用方须传播失败并回滚。"
-  defdelegate persist_batch(registry, type, version, rows),
-    to: GroupherServer.EventHub.Persist,
-    as: :batch_persist
+  defdelegate batch_persist(registry, type, version, rows),
+    to: GroupherServer.EventHub.Persist
 
   @doc """
   按当前静态合同与路由核验已持久化的原事件，并恢复业务事件。
