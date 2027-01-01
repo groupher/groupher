@@ -10,13 +10,15 @@ defmodule GroupherServer.Test.CMS.DocTree.SharedCacheInvalidationTest do
     ArticlePublic,
     ArticleWorkingCopy,
     CommandReceipt,
+    CommunityLifecycle,
     DocsCollection,
     DocsRelease,
     DocsTreeNode
   }
 
   alias CMS.Outbox.Event
-  alias GroupherServer.{Jobs, Performance.SqlCapture, PublicCache}
+  alias GroupherServer.{Jobs, Performance, PublicCache}
+  alias Performance.SqlCapture
 
   defmodule PressEndpoint do
     @moduledoc false
@@ -86,7 +88,7 @@ defmodule GroupherServer.Test.CMS.DocTree.SharedCacheInvalidationTest do
 
     assert capture.status == "collected"
     assert Enum.any?(capture.queries, &(&1.source == "doc_tree_nodes" and &1.verb == "SELECT"))
-    IO.inspect(SqlCapture.counts(capture.queries), label: "共享 Docs 发布 SQL")
+    assert SqlCapture.counts(capture.queries)["sql-count"] > 0
 
     operation = Repo.get_by!(CommandReceipt, command_id: result.command_id).operation_ref
 
@@ -206,6 +208,36 @@ defmodule GroupherServer.Test.CMS.DocTree.SharedCacheInvalidationTest do
                ) == 1
       end
     end
+  end
+
+  test "只读社区仍需清缓存，暂停与归档社区不登记任务", f do
+    [read_only | _] =
+      for state <- [:read_only, :suspended, :archived] do
+        {:ok, peer} = mock_community(f.actor)
+        {:ok, peer} = Collections.ensure_default(peer)
+        mirror(f, peer, true)
+
+        Repo.get_by!(CommunityLifecycle, community_id: peer.id)
+        |> Ecto.Changeset.change(state: state)
+        |> Repo.update!()
+
+        peer.id
+      end
+
+    result = publish_title(f)
+    operation = Repo.get_by!(CommandReceipt, command_id: result.command_id).operation_ref
+    events = cache_events(operation)
+    assert length(events) == 2
+
+    assert Enum.any?(
+             events,
+             &(&1.event == "press.cache_invalidation" and &1.resource_id == to_string(read_only))
+           )
+
+    assert Enum.any?(
+             events,
+             &(&1.event == "article.cdn_purge" and &1.data["community_id"] == read_only)
+           )
   end
 
   test "发布事务回滚时共享缓存事件和唤醒一起回滚", f do

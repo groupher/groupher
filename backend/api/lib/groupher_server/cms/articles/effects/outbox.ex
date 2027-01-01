@@ -25,6 +25,7 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
     BindingInstance,
     Community,
     CommunityAdmin,
+    CommunityLifecycle,
     DocsCollection,
     DocsRelease,
     DocsTreeNode
@@ -282,6 +283,7 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
 
   defp invalidate_public_peers(events, site) do
     ids = Enum.map(events, & &1.resource_id)
+    states = CMS.Communities.Lifecycle.readable_states(:public)
 
     peers =
       Repo.all(
@@ -293,6 +295,8 @@ defmodule GroupherServer.CMS.Articles.Effects.Outbox do
           on: binding.article_id == node.doc_id and binding.community_id == node.community_id,
           join: community in Community,
           on: community.id == binding.community_id,
+          join: lifecycle in CommunityLifecycle,
+          on: lifecycle.community_id == community.id and lifecycle.state in ^states,
           where:
             node.doc_id in ^ids and node.community_id != ^site and node.stage == :public and
               node.type == :page and binding.thread == :doc and is_nil(collection.archived_at),

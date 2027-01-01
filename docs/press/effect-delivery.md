@@ -77,7 +77,8 @@ Docs 发布通过 `QueueRelease.run/7` 在选定共享 ArticlePublic、封存 Re
 [`Articles.Effects.Outbox.enqueue_docs_release/5`](../../backend/api/lib/groupher_server/cms/articles/effects/outbox.ex)
 批量登记逐篇事实。该调用同时冻结其他社区的 Press/CDN 失效任务，与本次发布、回执及 Oban 唤醒同事务提交。
 
-受众来自尚未归档集合中的 `stage: :public`、`type: :page` 节点，且必须存在同社区的 Doc Binding。
+受众限于社区生命周期允许公开读取的站点（active、read_only）。暂停或归档的社区不登记任务。
+镜像来自尚未归档集合中的 `stage: :public`、`type: :page` 节点，且必须存在同社区的 Doc Binding。
 查询覆盖所有集合，按 Article 与社区去重。同社区多个集合共享路由编号和缓存范围；源社区的任务仍由原事实
 事件分发一次。只有绑定、只有 draft 页面或仅存在于已归档集合的站点不会额外生成共享缓存任务。
 `hidden` 与 `unlisted` 页面仍可能通过公开地址读取，继续纳入失效范围。
