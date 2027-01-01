@@ -31,17 +31,24 @@ const yaml = readFileSync(
   'utf8',
 )
 
-test('只有验证任务等待缓存预热，预热失败仍执行，取消时停止', () => {
+test('只有 validate 等待预热，integration 独立准备且保留正式失败与取消', () => {
   const jobs = Object.fromEntries(
     yaml
       .split(/^  (?=\w+:\n)/m)
       .slice(1)
       .map((job) => [job.split(':', 1)[0], job]),
   )
+  assert.match(jobs.validate, /^    needs: setup$/m)
+  assert.doesNotMatch(jobs.integration, /^    needs:/m)
   for (const job of [jobs.validate, jobs.integration]) {
-    assert.match(job, /^    needs: setup$/m)
     assert.match(job, /^    if: \$\{\{ !cancelled\(\) \}\}$/m)
   }
+  for (const step of ['pnpm', 'bun', 'setup_beam', 'restore_deps', 'sync_deps', 'app_key', 'app_cache', 'postgres_cache'])
+    assert.ok(jobs.integration.includes(`- *${step}`), step)
+  assert.match(jobs.integration, /name: Restore compiled dependencies/)
+  assert.match(jobs.integration, /PREPARE_JS: 'true'/)
+  assert.match(jobs.integration, /run: bash \.\.\/\.\.\/scripts\/ci\/prepare-backend.sh/)
+  assert.doesNotMatch(jobs.integration, /continue-on-error:|needs\.setup/)
   assert.doesNotMatch(jobs.setup, /continue-on-error:/)
   assert.doesNotMatch(jobs.test, /^    (needs|if):/m)
   assert.match(jobs.test, /^        partition: \[1, 2, 3, 4, 5, 6, 7, 8\]$/m)

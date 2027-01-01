@@ -59,7 +59,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # 八个分片立即启动。两项验证等待预热释放并发槽，预热失败时仍各自安装和编译。
+  # 八片与独立 integration 立即启动；validate 等待预热，失败时仍自行准备。
   setup:
     name: Setup environment
     runs-on: ubuntu-latest
@@ -257,7 +257,6 @@ jobs:
           key: ${{ steps.app_cache.outputs.cache-primary-key }}
 
   integration:
-    needs: setup
     if: ${{ !cancelled() }}
     name: Verify Seed and Workspace access
     runs-on: ubuntu-latest
