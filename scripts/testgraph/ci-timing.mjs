@@ -10,7 +10,7 @@ const count = 8
 const integer = (n) => Number.isSafeInteger(n) && n >= 0
 const sum = (files, times) => files.reduce((total, file) => total + times.get(file), 0)
 
-// 只核对成功的原生执行文件。计时报告没有逐用例身份，不能替代原生发现或失败核销。
+/** 只核对成功的原生执行文件。计时报告没有逐用例身份，不能替代原生发现或失败核销。 */
 export function audit({ run, attempt, commit, inventory, reports }) {
   assert.match(commit, sha)
   assert(integer(run) && run > 0 && integer(attempt) && attempt > 0)
@@ -59,7 +59,7 @@ export function audit({ run, attempt, commit, inventory, reports }) {
   }
 }
 
-// 使用独立历史排程；候选时长仅用于事后评估，不能参与调度。
+/** 使用独立历史排程；候选时长仅用于事后评估，不能参与调度。 */
 export function review(history, current, changed) {
   assert.notEqual(history.run, current.run)
   assert.equal(history.inventoryDigest, current.inventoryDigest)
