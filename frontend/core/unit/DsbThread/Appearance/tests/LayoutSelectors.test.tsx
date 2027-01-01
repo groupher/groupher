@@ -153,10 +153,10 @@ describe('Appearance layout selectors', () => {
 
       const buttons = screen.getAllByRole('button')
       expect(buttons).toHaveLength(count)
-      buttons.forEach((button, position) => {
+      for (const [position, button] of buttons.entries()) {
         expect(button).toHaveAttribute('type', 'button')
         expect(button).toHaveAttribute('aria-pressed', String(position === 0))
-      })
+      }
       expect(screen.getByTestId('saving-bar')).toHaveTextContent(field)
       if (field === FIELD.BRAND_LAYOUT) expect(screen.getAllByText('Groupher')).toHaveLength(2)
       if (field === FIELD.TAG_LAYOUT) {
