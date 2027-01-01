@@ -29,6 +29,10 @@ Cloudflare evicts matching public objects
 next public GET -> MISS/EXPIRED -> Community SSR -> fresh HTML + hydration
 ```
 
+Docs 的共享正文在发布事务内为其他仍有正式公开页面的社区登记独立 CDN 与 Press 任务。
+受众覆盖未归档集合，按文章和社区去重；CDN 固化目标社区的 `inner_id`，并保留源发布的 Snapshot 与 Release。
+原社区仍由逐篇事实分发。详见[共享 Docs 缓存受众](../press/effect-delivery.md#共享-docs-的缓存受众)。
+
 Community 只负责在自己生成的公共 response 上输出 canonical `Cache-Tag` 和 `Cache-Control`；它不决定何时 purge，
 也不调用 Cloudflare。浏览器、Dash、Community GraphQL proxy 和 mutation response 都不参与 CDN 失效执行。
 

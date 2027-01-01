@@ -71,6 +71,40 @@ binding 不存在是这条投递路径的有效结果；Article/Community 定位
 不能把所有数据库异常都当作“已经删除”。读取当前状态也保证 unmirror 后又 mirror 时，旧任务不会
 盲目删除重新可见的 binding。
 
+## 共享 Docs 的缓存受众
+
+Docs 发布通过 `QueueRelease.run/7` 在选定共享 ArticlePublic、封存 Release 后，调用
+[`Articles.Effects.Outbox.enqueue_docs_release/5`](../../backend/api/lib/groupher_server/cms/articles/effects/outbox.ex)
+批量登记逐篇事实。该调用同时冻结其他社区的 Press/CDN 失效任务，与本次发布、回执及 Oban 唤醒同事务提交。
+
+受众来自尚未归档集合中的 `stage: :public`、`type: :page` 节点，且必须存在同社区的 Doc Binding。
+查询覆盖所有集合，按 Article 与社区去重。同社区多个集合共享路由编号和缓存范围；源社区的任务仍由原事实
+事件分发一次。只有绑定、只有 draft 页面或仅存在于已归档集合的站点不会额外生成共享缓存任务。
+`hidden` 与 `unlisted` 页面仍可能通过公开地址读取，继续纳入失效范围。
+
+```text
+Docs 发布事务
+    +-- ArticlePublic / Release / 原逐篇事实
+    +-- 其他公开社区：Press cache_invalidation + article.cdn_purge
+    +-- 对应 Oban 唤醒
+COMMIT
+    +-- 原逐篇事实分发源社区 Press/CDN，Search 保持既有策略
+    +-- 共享缓存任务各自领取、失败重试与完成
+```
+
+共享缓存任务身份为原事实 ID 与目标社区 ID。CDN 数据保留原 Snapshot、Release 和 `source_event`，
+只将社区 slug、社区 ID 与 `inner_id` 换成目标路由。Release 仍属于执行发布的集合，不为镜像站点伪造
+Release，也不向镜像站点复制首发通知或 Search 任务。Press 按目标社区调用既有认证失效端点，清除该社区
+pointer 缓存；CDN 清除该社区详情与列表标签。任务执行时不重新查询 Docs 目录确定受众。
+
+目录删除只影响该站点时继续走原可见性失效，不向仍公开的其他站点广播移除。旧队列不补发、不回填。
+
+独立回归测试见
+[`shared_cache_invalidation_test.exs`](../../backend/api/test/groupher_server/cms/doc_tree/shared_cache_invalidation_test.exs)：
+从 MirrorPage、ReleaseQueue 入口准备公开镜像，检查跨集合去重、受众排除、回执重放、事务回滚、CDN 标签、
+Press HTTP 请求及失败后的独立重试。测试的 Cloudflare 请求由 Req plug 替代，Press 使用隔离测试端点；
+它们不能替代真实 CDN URL 与已部署 Press 输出的验收。
+
 ## 更新后的边界，不兼容旧线上队列
 
 旧版本与新版本的职责位置不同：
