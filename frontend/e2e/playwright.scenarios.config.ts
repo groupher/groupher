@@ -3,21 +3,26 @@ import path from 'node:path'
 import { defineConfig } from '@playwright/test'
 
 import { scenarioPorts } from '../../local/dev-hub/src/server/seed/ci'
+import { shardFiles } from './ci/browser-shards.mjs'
 import { repoRoot } from './fixtures/seed'
 
 const workers = process.env.SCENARIO_E2E_WORKERS ?? '1'
 if (!['1', '2'].includes(workers)) throw new Error('SCENARIO_E2E_WORKERS 仅支持 1 或 2')
 
+const shard = process.env.SCENARIO_E2E_SHARD
+const selection = shardFiles(shard)
+const monitor = '**/workspace/monitor.live.spec.ts'
+
 export default defineConfig({
   testDir: './scenarios',
   globalSetup: './ci/prepare.ts',
-  testMatch: '**/*.live.spec.ts',
+  ...selection,
   // 仅 CI 双 worker 提前调度 Monitor；本地和单 worker 保留完整 fullstack 入口。
   projects:
-    process.env.CI === 'true' && workers === '2'
+    process.env.CI === 'true' && workers === '2' && (!shard || shard === '1')
       ? [
-          { name: 'monitor', testMatch: '**/workspace/monitor.live.spec.ts' },
-          { name: 'fullstack', testIgnore: '**/workspace/monitor.live.spec.ts' },
+          { name: 'monitor', testMatch: monitor },
+          { name: 'fullstack', testIgnore: monitor },
         ]
       : [{ name: 'fullstack' }],
   workers: Number(workers),

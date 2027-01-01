@@ -4,6 +4,7 @@ import { dirname, relative } from 'node:path'
 import type {
   FullConfig,
   Reporter,
+  Suite,
   TestCase,
   TestResult,
   TestStep,
@@ -29,9 +30,17 @@ export default class ScenarioReporter implements Reporter {
   private workers = 1
   private rootDir = ''
 
-  onBegin(config: FullConfig) {
+  onBegin(config: FullConfig, suite: Suite) {
     this.workers = config.workers
     this.rootDir = realpathSync(config.rootDir)
+    const inventory = process.env.SCENARIO_E2E_INVENTORY
+    if (inventory) {
+      const tests = suite.allTests().map((test) => ({
+        key: test.annotations.find(({ type }) => type === 'e2e-key')?.description,
+        file: relative(this.rootDir, test.location.file),
+      }))
+      writeFileSync(inventory, JSON.stringify(tests))
+    }
   }
 
   onTestEnd(test: TestCase, result: TestResult) {
@@ -75,7 +84,7 @@ export default class ScenarioReporter implements Reporter {
 
   onEnd() {
     const path = process.env.SCENARIO_E2E_REPORT
-    if (!path) return
+    if (!path || process.env.SCENARIO_E2E_INVENTORY) return
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(
       path,

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { merge } from '../../frontend/e2e/ci/browser-shards.mjs'
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -24,7 +26,9 @@ for (const [event, inputs, expected] of [
 }
 
 test('PR 与手动 full-e2e 都校验原生报告 worker 和版本身份', () => {
-  const body = workflow.match(/if \[ "\$SSR_ONLY" != true \]; then\n\s+bun -e '([\s\S]*?)'\n\s+fi/)[1]
+  const body = workflow.match(
+    /if \[ "\$SSR_ONLY" != true \]; then\n\s+bun -e '([\s\S]*?)'\n\s+fi/,
+  )[1]
   const root = mkdtempSync(join(tmpdir(), 'fullstack-workers-'))
   try {
     mkdirSync(join(root, 'full-e2e/e2e'), { recursive: true })
@@ -45,4 +49,84 @@ test('PR 与手动 full-e2e 都校验原生报告 worker 和版本身份', () =>
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('仅普通 PR 按文件分片，其他入口保持单次执行', () => {
+  const expression = workflow.match(/shard: \$\{\{ fromJSON\((.+)\) \}\}/)[1]
+  const shards = new Function('github', 'inputs', `return JSON.parse(${expression})`)
+  assert.deepEqual(shards({ event_name: 'pull_request' }, {}), ['1', '2', '3'])
+  for (const event_name of ['pull_request', 'workflow_dispatch', 'workflow_call']) {
+    for (const inputs of [{ ssr_only: true }, { load_only: true }]) {
+      assert.deepEqual(shards({ event_name }, inputs), ['single'])
+    }
+    if (event_name !== 'pull_request') {
+      assert.deepEqual(shards({ event_name }, {}), ['single'])
+    }
+  }
+})
+
+test('三片合并核对原生全量清单、身份和尝试，拒绝漏跑、重复与错片', () => {
+  const identity = { workflow: 'Full-stack', run: '1', attempt: '1', commit: 'head', base: 'base' }
+  const plan = { candidate: 'head', baseline: 'base', id: 'plan', revision: 'head' }
+  const inventory = ['workspace/monitor', 'community/about', 'new/scenario'].map((name) => ({
+    key: name,
+    file: name + '.live.spec.ts',
+  }))
+  const shards = inventory.map((sample) => ({
+    plan,
+    inventory,
+    report: {
+      ...identity,
+      version: 1,
+      job: 'scenarios',
+      check: 'e2e',
+      side: 'candidate',
+      mode: 'full',
+      plan: plan.id,
+      revision: plan.revision,
+      lockfile: 'lockfile',
+      toolchain: { runtime: 'bun' },
+      workers: 2,
+      status: 0,
+      durationMs: 10,
+      samples: [{ ...sample, attempt: 0, status: 'passed' }],
+    },
+  }))
+  const seal = (entries) => {
+    for (const { report } of entries) {
+      report.artifact = createHash('sha256').update(JSON.stringify(report.samples)).digest('hex')
+    }
+    return entries
+  }
+  assert.deepEqual(
+    merge(seal(shards), identity).samples.map(({ shard }) => shard),
+    [1, 2, 3],
+  )
+  for (const corrupt of [
+    (entries) => entries.pop(),
+    (entries) => entries[0].report.samples.pop(),
+    (entries) => entries[1].report.samples.push(entries[1].report.samples[0]),
+    (entries) => entries.reverse(),
+    (entries) => {
+      entries[0].report.status = 1
+    },
+    (entries) => {
+      entries[0].report.samples[0].status = 'skipped'
+    },
+    (entries) => {
+      entries[0].report.workers = 1
+    },
+    (entries) => {
+      entries[0].report.attempt = '2'
+    },
+    (entries) => {
+      entries[0].inventory = []
+    },
+  ]) {
+    const copy = structuredClone(shards)
+    corrupt(copy)
+    assert.throws(() => merge(seal(copy), identity))
+  }
+  shards[0].report.artifact = 'bad'
+  assert.throws(() => merge(shards, identity))
 })
