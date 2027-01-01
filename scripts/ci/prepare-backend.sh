@@ -29,19 +29,9 @@ prepare_database() {
   timeout 60 bash -c 'until docker exec groupher-postgres pg_isready -U postgres -d groupher_server_test; do sleep 1; done'
 }
 
-prepare_javascript() {
-  cd ../.. || return
-  case "${PREPARE_JS_PROFILE:-full}" in
-    full) pnpm install --frozen-lockfile ;;
-    backend-partition)
-      pnpm install --frozen-lockfile --filter @groupher/backend-auth... --filter @groupher/publisher... --filter @groupher/mcp-server... --filter @groupher/edge-router... ;;
-    *) printf 'Unknown JavaScript preparation profile.\n' >&2; return 36 ;;
-  esac
-}
-
 javascript_pid=''
 if [ "${PREPARE_JS:-false}" = true ]; then
-  prepare_javascript &
+  (cd ../.. && pnpm install --frozen-lockfile) &
   javascript_pid=$!
 fi
 prepare_database &
