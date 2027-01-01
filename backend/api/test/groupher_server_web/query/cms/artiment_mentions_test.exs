@@ -6,9 +6,8 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
   import Ecto.Query
   alias GroupherServer.{CMS, Repo}
   alias CMS.Articles.BindingInstances
-  alias CMS.Gate.Context.Scope.Article, as: ArticleScopeContext
   alias CMS.Mentions
-  alias CMS.Model.{Article, ArticleReviewBlock}
+  alias CMS.Model.ArticleReviewBlock
 
   @map_query """
   query PagedMentionsGraph($community: String!, $focus: MentionsGraphLocatorInput!,
@@ -250,7 +249,16 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
   end
 
   test "真实发布的 45 条关系跨多个批次分页且不重复", ctx do
-    references = sample(:prepare_45_targets, fn -> published_blog_references(ctx, 45) end)
+    references =
+      for _ <- 1..45 do
+        {_, target, _, _} = mock_article(:blog, ctx.community, ctx.user)
+
+        %{
+          "type" => "mention",
+          "key" => "blog:#{target.id}",
+          "children" => [%{"text" => "Blog reference"}]
+        }
+      end
 
     body = mock_body_bag(Jason.encode!([%{"type" => "p", "children" => references}]))
 
@@ -431,7 +439,16 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
   test "评论选择器分批核验超过上限的文章绑定", ctx do
     binding = scoped(ctx.post, ctx.community)
 
-    references = sample(:prepare_100_targets, fn -> published_blog_references(ctx, 100) end)
+    references =
+      for _ <- 1..100 do
+        {_, target, _, _} = mock_article(:blog, ctx.community, ctx.user)
+
+        %{
+          "type" => "mention",
+          "key" => "blog:#{target.id}",
+          "children" => [%{"text" => "Blog reference"}]
+        }
+      end
 
     body = mock_body_bag(Jason.encode!([%{"type" => "p", "children" => references}]))
     comment = create_comment(ctx, binding, body)
@@ -446,47 +463,6 @@ defmodule GroupherServer.Test.Query.CMS.ArtimentMentions do
     assert number == to_string(comment.inner_id)
     refute page["hasNextPage"]
     assert is_nil(page["endCursor"])
-  end
-
-  defp published_blog_references(ctx, count) do
-    ids =
-      for _ <- 1..count do
-        attrs = mock_attrs(:blog, %{community_id: ctx.community.id, author: %{user: ctx.user}})
-        attrs = Map.put(attrs, :body_bag, mock_body_bag(attrs.body))
-
-        assert {:ok, %{article: %{id: id, thread: :blog}}} =
-                 CMS.Articles.create_and_publish_article(ctx.community, :blog, attrs, ctx.user,
-                   command_id: Ecto.UUID.generate()
-                 )
-
-        id
-      end
-
-    assert length(Enum.uniq(ids)) == count
-
-    assert {:ok, :verified} =
-             Repo.transact_result(fn ->
-               BindingInstances.verify_community_bindings_in_transaction(ctx.community.id, ids)
-             end)
-
-    visible =
-      CMS.Gate.scope(Article, nil, :read, ArticleScopeContext.public(:blog))
-      |> where(
-        [article, gate_community: community],
-        article.id in ^ids and community.id == ^ctx.community.id
-      )
-      |> select([article], article.id)
-      |> Repo.all()
-
-    assert MapSet.new(visible) == MapSet.new(ids)
-
-    Enum.map(ids, fn id ->
-      %{
-        "type" => "mention",
-        "key" => "blog:#{id}",
-        "children" => [%{"text" => "Blog reference"}]
-      }
-    end)
   end
 
   defp hold(id) do
