@@ -18,6 +18,29 @@ test('PR 和推送都覆盖工作流及测试变更，CI 在生成 SDL 前执行
   assert.ok(graphql.indexOf(command) < graphql.indexOf('make be.gen.schema'))
 })
 
+test('两个 PR 队列按编号和 head SHA 隔离，保留独立检查及工作流取消策略', () => {
+  const jobs = [
+    ['graphql-contract', 'contract', 'schema-docs', 'SDL freshness and frontend operations'],
+    ['documentation', 'documentation', 'schema-docs', 'Validate source documentation'],
+    ['dev-hub', 'validate', 'devhub-icons', 'Validate Dev Hub'],
+    ['icons', 'contracts', 'devhub-icons', null],
+  ]
+  for (const [file, job, group, check] of jobs) {
+    const source = workflow(file)
+    const block = source.split(`\n  ${job}:\n`)[1].split(/\n  [\w-]+:/)[0]
+    const key = `format('ci-short-${group}-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha)`
+    const fallback = "format('ci-short-run-{0}-{1}', github.run_id, github.run_attempt)"
+    assert.ok(block.includes(`group: \${{ github.event_name == 'pull_request' && ${key} || ${fallback} }}`))
+    assert.ok(block.includes('      queue: max'))
+    assert.doesNotMatch(block, /cancel-in-progress:|^    (?:if|needs|continue-on-error):/m)
+    if (check) assert.ok(block.includes(`    name: ${check}`))
+    if (file === 'documentation' || file === 'dev-hub') {
+      assert.match(source.split('jobs:')[0], /concurrency:\n  group: .+\n  cancel-in-progress: true/)
+    }
+  }
+  assert.doesNotMatch(workflow('icons').split('\n  artifact-bundle:')[1], /concurrency:/)
+})
+
 test('GraphQL 使用后端相同的 test 依赖键，隔离 dev 与 test 应用并验证输入', () => {
   const dependencyKey = backend.split('      - &restore_test_deps')[1].match(/key: .*backend-beam-deps-v2-.*/)[0]
   assert.ok(graphql.includes(dependencyKey))

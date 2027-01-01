@@ -28,6 +28,9 @@ concurrency:
 
 jobs:
   validate:
+    concurrency:
+      group: ${{ github.event_name == 'pull_request' && format('ci-short-devhub-icons-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || format('ci-short-run-{0}-{1}', github.run_id, github.run_attempt) }}
+      queue: max
     name: Validate Dev Hub
     runs-on: ubuntu-latest
     services:

@@ -4,6 +4,8 @@
 
 普通 PR 从首次触发到全部适用检查完成，目标 **180 秒**，上限 **300 秒**。计入排队、依赖等待、失败重跑及间隔。分别记录 push 到触发、必需检查、全部 Actions 和外部评审。按实际 `completed_at` 计算，缺失时把 `updated_at` 标为近似值。并行步骤取实际墙钟，累计用例时间和 runner-minutes 单列。同一提交、范围、Runner 和冷热缓存分组对照，单次运行只说明该次结果。
 
+- 同一 PR 编号和 head SHA 下，GraphQL 与 Documentation 共用一个作业队列，Dev Hub 与 Icons contracts 共用另一个。各队列用 `queue: max` 保留等待中的作业，按实际入队顺序执行。推送按 run ID 和尝试次数隔离。原工作流触发、过期取消、检查名及失败传播均保留，Icons Bundle 独立执行。对照[第四轮全栈](https://github.com/groupher/groupher/actions/runs/53135737387)第 3 片启动前的 131 秒等待，分别核对各片启动时间、四项检查完成时间和整轮耗时。若出现漏跑、意外取消或总耗时增加，移除四个作业新增的 `concurrency` 块，保留原工作流级配置，同步撤下队列断言后重跑。
+
 - [全栈场景](../../infra/tooling/acceptance/scenarios.md#比较策略和产物)在普通 PR 以三片、每片两个 worker 执行完整清单。独立汇总核对原生场景、分片归属、业务步骤和失败传播。手动单片保留对照入口。
 - [性能检查](../../../.github/workflows/scenario-performance.yml)在同一 Runner 上分别准备基线与候选，独立空库迁移并串行测量 SQL。两侧按各自输入复用依赖和应用 BEAM，缓存失配时冷编译。PostgreSQL 仅复用已校验镜像，每次重新建库。具体身份检查与回退见[场景指南](../../infra/tooling/acceptance/scenarios.md#比较策略和产物)。
 - [后端检查](../../../.github/workflows/backend-tests.yml)的缓存预热独立运行。验证、Seed 与 Workspace 检查和八片测试各自安装依赖、编译并准备数据库。保留 `mix compile --warnings-as-errors`、[独立空库迁移](../../../backend/api/scripts/fresh_db_migrations.sh)和 Search 切换验证。各片在 `backend/api` 目录设置 `MIX_ENV=test` 和 `MIX_TEST_PARTITION`，使用原生 Mix 分片及双格式器。
