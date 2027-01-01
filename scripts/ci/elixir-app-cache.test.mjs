@@ -97,6 +97,13 @@ end
     assert.match(run('compile'), /Compiling 1 file/)
     record(root, key())
     assert.notEqual(inputs(root, { ...env, MIX_TARGET: 'other' }).key, key().key)
+    for (const variable of ['MIX_BUILD_PATH', 'MIX_DEPS_PATH']) {
+      assert.throws(() => inputs(root, { ...env, [variable]: 'custom' }), new RegExp(variable))
+    }
+    const testInputs = inputs(root, { ...env, MIX_ENV: 'test' })
+    assert.notEqual(testInputs.key, key().key)
+    assert.equal(restore(root, testInputs), false)
+    assert.ok(readdirSync(cachePaths(root).app).includes('ebin'))
     writeFileSync(
       cachePaths(root).manifest,
       JSON.stringify({ key: key().key, entries: [null], beams: [] }),

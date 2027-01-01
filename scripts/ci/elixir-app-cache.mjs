@@ -17,6 +17,11 @@ import { fileURLToPath } from 'node:url'
 const digest = (value) => createHash('sha256').update(value).digest('hex')
 /** 计算完整后端文件、工具链和编译环境的内容身份，不输出环境原值。 */
 export function inputs(root, env = process.env, toolchain) {
+  const mixEnv = env.MIX_ENV ?? 'dev'
+  if (!['dev', 'test'].includes(mixEnv)) throw new Error('应用缓存仅支持 MIX_ENV=dev 或 test')
+  for (const key of ['MIX_BUILD_PATH', 'MIX_DEPS_PATH']) {
+    if (env[key]) throw new Error(`应用缓存不支持自定义 ${key}`)
+  }
   const files = execFileSync(
     'git',
     ['ls-files', '-z', '--cached', '--others', '--exclude-standard', 'backend/api'],
@@ -28,6 +33,8 @@ export function inputs(root, env = process.env, toolchain) {
   const variables = new Set([
     'MIX_ENV',
     'MIX_TARGET',
+    'MIX_BUILD_PATH',
+    'MIX_DEPS_PATH',
     'ERL_COMPILER_OPTIONS',
     'ELIXIR_ERL_OPTIONS',
     'ERL_FLAGS',
@@ -71,12 +78,13 @@ export function inputs(root, env = process.env, toolchain) {
     environment,
     entries,
   }
-  return { entries, key: digest(JSON.stringify(identity)) }
+  return { mixEnv, entries, key: digest(JSON.stringify(identity)) }
 }
 
-/** 定位本树专属的 dev 应用缓存，拒绝跨目录符号链接。 */
-export function cachePaths(root) {
-  const app = path.join(root, 'backend/api/_build/dev/lib/groupher_server')
+/** 定位本树专属的应用缓存，拒绝跨目录符号链接。 */
+export function cachePaths(root, mixEnv = 'dev') {
+  if (!['dev', 'test'].includes(mixEnv)) throw new Error('应用缓存环境无效')
+  const app = path.join(root, 'backend/api/_build', mixEnv, 'lib/groupher_server')
   for (let candidate = app; candidate !== root; candidate = path.dirname(candidate)) {
     if (existsSync(candidate) && lstatSync(candidate).isSymbolicLink())
       throw new Error('应用缓存目录不得为符号链接')
@@ -86,7 +94,7 @@ export function cachePaths(root) {
 
 /** 仅在内容身份和编译产物完整时还原输入时间；失配删除应用后正常编译。 */
 export function restore(root, current) {
-  const { app, manifest } = cachePaths(root)
+  const { app, manifest } = cachePaths(root, current.mixEnv)
   let saved
   try {
     saved = JSON.parse(readFileSync(manifest, 'utf8'))
@@ -137,7 +145,7 @@ export function restore(root, current) {
 
 /** 成功编译后保存输入时间和 BEAM 清单，供下一次精确命中验证。 */
 export function record(root, current) {
-  const { app, manifest } = cachePaths(root)
+  const { app, manifest } = cachePaths(root, current.mixEnv)
   if (!existsSync(path.join(app, '.mix/compile.elixir')))
     throw new Error('成功的 Mix 编译清单缺失，不保存应用缓存')
   writeFileSync(
@@ -158,7 +166,6 @@ export function record(root, current) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
-  if ((process.env.MIX_ENV ?? 'dev') !== 'dev') throw new Error('应用缓存仅支持 MIX_ENV=dev')
   const current = inputs(root)
   switch (process.argv[2]) {
     case 'key':

@@ -13,6 +13,7 @@ function prepare({ fail = '', loadOnly = false } = {}) {
     mkdirSync(join(root, 'bin'))
     const stub = `#!/usr/bin/env bash
 name="$(basename "$0")"
+if [ "$name" = node ]; then set -- "scripts/ci/$(basename "$1")" "$2"; fi
 printf '%s %s\\n' "$name" "$*" >> "$MOCK_ROOT/calls"
 case "$name $*" in
   'docker build'*|'pnpm install'*|'mix deps.get')
@@ -49,21 +50,30 @@ test('三路准备同时开始，deps 和锁文件核对成功后才编译，不
   const result = prepare()
   assert.equal(result.status, 0)
   assert.match(result.done, /mix compile/)
+  assert.match(result.done, /pnpm exec playwright install --with-deps chromium/)
   assert.ok(result.calls.indexOf('mix deps.get') < result.calls.indexOf('git diff --exit-code -- mix.lock'))
   assert.ok(result.calls.indexOf('git diff --exit-code -- mix.lock') < result.calls.indexOf('mix compile'))
   assert.doesNotMatch(result.calls, /docker run|ecto|mix run|phx.server/)
   for (const task of ['postgres', 'frontend', 'backend']) assert.match(result.output, new RegExp(`${task}: .*exit=0`))
 })
-for (const fail of ['docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres', 'pnpm install --frozen-lockfile', 'mix deps.get', 'git diff --exit-code -- mix.lock', 'mix compile']) {
+for (const fail of ['docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres', 'pnpm install --frozen-lockfile', 'pnpm exec playwright install --with-deps chromium', 'node scripts/ci/elixir-app-cache.mjs restore', 'mix deps.get', 'git diff --exit-code -- mix.lock', 'mix compile']) {
   test(`${fail} 失败传播并等待其他准备结束`, () => {
     const result = prepare({ fail })
     assert.equal(result.status, 17)
     assert.match(result.done, /docker build/)
     assert.match(result.done, /pnpm install/)
     assert.match(result.done, /mix deps.get/)
-    if (fail === 'mix deps.get' || fail.startsWith('git diff')) assert.doesNotMatch(result.calls, /mix compile/)
+    if (fail === 'mix deps.get') assert.doesNotMatch(result.calls, /git diff/)
+    if (fail === 'mix deps.get' || fail.startsWith('git diff') || fail.endsWith('restore'))
+      assert.doesNotMatch(result.calls, /mix compile/)
+    else assert.match(result.done, /mix compile/)
   })
 }
+test('缓存记录失败仍继续验证', () => {
+  const result = prepare({ fail: 'node scripts/ci/elixir-app-cache.mjs record' })
+  assert.equal(result.status, 0)
+  assert.match(result.done, /elixir-app-cache.mjs record/)
+})
 test('load-only 保留原准备范围', () => {
   const result = prepare({ loadOnly: true })
   assert.equal(result.status, 0)

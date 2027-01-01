@@ -25,7 +25,8 @@ prepare_backend() {
   git diff --exit-code -- mix.lock || return
   (cd ../.. && node "$script_dir/elixir-app-cache.mjs" restore) || return
   run_task backend-compile mix compile || return
-  (cd ../.. && node "$script_dir/elixir-app-cache.mjs" record)
+  (cd ../.. && node "$script_dir/elixir-app-cache.mjs" record) ||
+    printf 'Elixir application cache: recording failed, continuing validation.\n' >&2
 }
 
 run_task postgres docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres &
