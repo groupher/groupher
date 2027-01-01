@@ -821,7 +821,7 @@ describe('article query mutation helpers', () => {
     ).toBe('HEART')
   })
 
-  it('includes private interaction state in emotion authority targets', () => {
+  it('includes private interaction state in emotion authority and cancellation targets', () => {
     const queryClient = setupClient()
     const targets = articleEmotionOperation.authorityTargets(
       { queryClient, accountScope: 'alice', commandId: 'emotion-targets' },
@@ -830,16 +830,12 @@ describe('article query mutation helpers', () => {
     )
 
     expect(targets.map(({ queryKey }) => queryKey)).toContainEqual(viewerKey)
-  })
-
-  it('cancels private interaction reads before emotion reconciliation', () => {
-    const queryClient = setupClient()
-    const targets = articleEmotionOperation.queriesToCancel(
+    const cancellations = articleEmotionOperation.queriesToCancel(
       { queryClient, accountScope: 'alice', commandId: 'emotion-cancel' },
       { article, emotion: 'heart' },
     )
 
-    expect(targets.map(({ queryKey }) => queryKey)).toContainEqual(viewerKey)
+    expect(cancellations.map(({ queryKey }) => queryKey)).toContainEqual(viewerKey)
   })
 
   it('includes private interaction state in collect authority targets', () => {
