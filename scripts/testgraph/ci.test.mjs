@@ -47,6 +47,20 @@ test('只有验证任务等待缓存预热，预热失败仍执行，取消时�
   assert.match(jobs.test, /^        partition: \[1, 2, 3, 4, 5, 6, 7, 8\]$/m)
 })
 
+test('Search 切换失败仍保留成功的原生耗时，取消或采集失败时停止上传', () => {
+  const [, cutover, summary, upload] = yaml.split(
+    /- name: (?:Verify Search cutover on a disposable database|Summarize file timings|Upload file timings|TestGraph shadow discovery)/,
+  )
+  assert.doesNotMatch(cutover, /continue-on-error:/)
+  assert.match(cutover, /set -o pipefail/)
+  assert.match(
+    summary,
+    /if: \$\{\{ !cancelled\(\) && steps\.native_tests\.outcome == 'success' \}\}/,
+  )
+  assert.match(upload, /if: \$\{\{ !cancelled\(\) && steps\.timing\.outcome == 'success' \}\}/)
+  assert.match(upload, /path: \$\{\{ runner\.temp \}\}\/backend-timing\.json/)
+})
+
 test('分片原生参数保持不变，影子步骤后置、默认关闭、错误隔离', () => {
   const [native, shadow] = yaml.split('- name: TestGraph shadow discovery')
   assert.match(

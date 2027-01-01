@@ -373,13 +373,13 @@ jobs:
 
       - name: Summarize file timings
         id: timing
-        if: steps.native_tests.outcome == 'success'
+        if: ${{ !cancelled() && steps.native_tests.outcome == 'success' }}
         continue-on-error: true
         env: *timing_context
         run: node ../../scripts/ci/backend-timing.mjs
 
       - name: Upload file timings
-        if: steps.timing.outcome == 'success'
+        if: ${{ !cancelled() && steps.timing.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 2
         uses: actions/upload-artifact@v7

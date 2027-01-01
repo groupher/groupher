@@ -8,7 +8,7 @@
 
 - [全栈场景](../../infra/tooling/acceptance/scenarios.md#比较策略和产物)在普通 PR 以三片、每片两个 worker 执行完整清单。独立汇总核对原生场景、分片归属、业务步骤和失败传播。手动单片保留对照入口。
 - [性能检查](../../../.github/workflows/scenario-performance.yml)在同一 Runner 上分别准备基线与候选，独立空库迁移并串行测量 SQL。两侧按各自输入复用依赖和应用 BEAM，缓存失配时冷编译。PostgreSQL 仅复用已校验镜像，每次重新建库。具体身份检查与回退见[场景指南](../../infra/tooling/acceptance/scenarios.md#比较策略和产物)。
-- [后端检查](../../../.github/workflows/backend-tests.yml)的缓存预热独立运行。验证、Seed 与 Workspace 检查和八片测试各自安装依赖、编译并准备数据库。保留 `mix compile --warnings-as-errors`、[独立空库迁移](../../../backend/api/scripts/fresh_db_migrations.sh)和 Search 切换验证。各片在 `backend/api` 目录设置 `MIX_ENV=test` 和 `MIX_TEST_PARTITION`，使用原生 Mix 分片及双格式器。
+- [后端检查](../../../.github/workflows/backend-tests.yml)的八片测试立即启动。Validate backend 与 Seed、Workspace 验证等待 `setup` 结束后并行执行。预热失败仍执行两项验证，原失败继续生效。各任务独立安装依赖、编译并准备数据库。保留 `mix compile --warnings-as-errors`、[独立空库迁移](../../../backend/api/scripts/fresh_db_migrations.sh)和 Search 切换验证。各片在 `backend/api` 目录设置 `MIX_ENV=test` 和 `MIX_TEST_PARTITION`，使用原生 Mix 分片及双格式器。
 
 ```bash
 elixir -r ../../scripts/testgraph/formatter.exs -S mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1 --formatter ExUnit.CLIFormatter --formatter TestGraph.Formatter
@@ -16,7 +16,7 @@ elixir -r ../../scripts/testgraph/formatter.exs -S mix test --partitions 8 --exc
 
 [后端实测](https://github.com/groupher/groupher/actions/runs/53134756286)的 11 个作业全部成功。最后一项在触发后 279 秒完成，run 终态约 280 秒。八片的[文件耗时报告](../../../scripts/ci/backend-timing.mjs)核对合并提交的 805 个文件，4,940 项通过、165 项跳过、137 项排除。第 8 片日志确认镜像校验和加载耗时 4.4 秒。该次样本只覆盖后端，不能据此判断整个 PR 达标。
 
-缓存异常时走冷构建。浏览器分片出现串扰、漏跑或证据缺失时判定检查失败，回退到完整单片浏览器配置后重新验证。保留原生八片、空库迁移、两侧实测和全部必需摘要。离线加权回放和影子选测只用于分析。
+缓存异常时走冷构建。浏览器分片出现串扰、漏跑或证据缺失时判定检查失败。排查时可手动运行单片全量对照，工作流不会自动切换。保留原生八片、空库迁移、两侧实测和全部必需摘要。离线加权回放和影子选测只用于分析。
 
 ## 历史调查与阶段记录
 
