@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type BrowserContextOptions, type Page } from '@playwright/test'
 
 import type { MonitorAlias as Alias } from '../../../../local/dev-hub/src/server/seed/cases/monitor'
 import {
@@ -21,7 +21,11 @@ type Prepared = {
   tokens: Map<Alias, string>
 }
 type Monitor = {
-  open: (alias: Alias, path: string) => Promise<Page>
+  open: (
+    alias: Alias,
+    path: string,
+    display?: Pick<BrowserContextOptions, 'viewport' | 'colorScheme'>,
+  ) => Promise<Page>
   workspace: string
   other: string
 }
@@ -73,7 +77,7 @@ const test = base.extend<{ monitor: Monitor; workspaceSession: Monitor }, { prep
       await use({
         workspace: prepared.workspace,
         other: prepared.other,
-        open: async (alias, path) => {
+        open: async (alias, path, display) => {
           let token = prepared.tokens.get(alias)
           if (!token) {
             token = (
@@ -81,7 +85,7 @@ const test = base.extend<{ monitor: Monitor; workspaceSession: Monitor }, { prep
             ).accessToken
             prepared.tokens.set(alias, token)
           }
-          const context = await browser.newContext({ colorScheme: 'light' })
+          const context = await browser.newContext({ colorScheme: 'light', ...display })
           contexts.push(context)
           await context.addCookies([
             {
@@ -235,16 +239,17 @@ test(
   'all four monitoring pages remain readable in Chinese dark narrow layouts',
   { annotation: { type: 'e2e-key', description: 'workspace.monitor.narrow-locale' } },
   async ({ monitor }) => {
-    const page = await monitor.open('owner', '/home/monitoring?lang=zh')
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.emulateMedia({ colorScheme: 'dark' })
+    const page = await monitor.open('owner', '/home/monitoring?lang=zh', {
+      viewport: { width: 390, height: 844 },
+      colorScheme: 'dark',
+    })
     for (const [path, title] of [
       ['', '概览'],
       ['/logs', '日志'],
       ['/mcp', 'MCP'],
       ['/api', 'API'],
     ]) {
-      await page.goto(`${monitor.workspace}/home/monitoring${path}?lang=zh`)
+      if (path) await page.goto(`${monitor.workspace}/home/monitoring${path}?lang=zh`)
       await expect(page.getByRole('heading', { level: 3, name: title, exact: true })).toBeVisible()
       await expect(page.getByRole('navigation', { name: '运行监控', exact: true })).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
