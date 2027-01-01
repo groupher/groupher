@@ -140,7 +140,7 @@ describe.each([
               pageInfo: {
                 __typename: 'CursorPageInfo',
                 startCursor: null,
-                endCursor: null,
+                endCursor: 'cached-end',
                 hasPreviousPage: false,
                 hasNextPage: false,
               },
@@ -170,10 +170,15 @@ describe.each([
 
       const { result } = renderHook(() => usePaged(), { wrapper })
 
+      expect(result.current.resState).toBe('DONE')
       expect(result.current.paginationApi).toBe('cursor')
       expect(result.current.paginationMode).toBe(config.mode)
       expect(result.current.pagedParams.size).toBe(20)
       expect(result.current.paged.entries).toHaveLength(0)
+      expect(result.current.paged.pageInfo).toMatchObject({
+        __typename: 'CursorPageInfo',
+        endCursor: 'cached-end',
+      })
       expect(result.current.hasNextPage).toBe(false)
     },
   )
