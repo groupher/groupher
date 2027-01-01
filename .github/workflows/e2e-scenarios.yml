@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: ${{ github.event_name == 'pull_request' && '64' || '0' }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && '128' || '0' }}
           persist-credentials: false
       - name: Complete the PR history when the pinned base is outside the shallow checkout
         if: github.event_name == 'pull_request'
@@ -373,7 +373,7 @@ jobs:
             frontend/e2e/ci
             scenarios
             scripts/scenarios
-          fetch-depth: ${{ github.event_name == 'pull_request' && '64' || '0' }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && '128' || '0' }}
           persist-credentials: false
       - uses: ./.github/actions/setup-bun-runtime
         if: ${{ !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true') }}
