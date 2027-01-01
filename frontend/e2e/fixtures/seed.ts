@@ -1,6 +1,8 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 import { promisify } from 'node:util'
+
+import type { MonitorAlias } from '../../../local/dev-hub/src/server/seed/cases/monitor'
 
 export const repoRoot = resolve(__dirname, '../../..')
 
@@ -20,22 +22,85 @@ export async function seedAs<T>(run: string, token: string, ...args: string[]): 
   return runSeed<T>(run, args, token)
 }
 
-async function runSeed<T>(run: string, args: string[], token?: string): Promise<T> {
+export async function monitorCase(run: string) {
+  // 专用 fd 仅向当前 worker 交付会话。普通日志和子进程错误都不得进入报告。
+  const response = await new Promise<string>((resolve, reject) => {
+    const fail = () => reject(new Error('Monitor seed preparation failed'))
+    const child = spawn('bun', ['local/dev-hub/src/server/seed/cases/monitor.ts', run], {
+      cwd: repoRoot,
+      stdio: ['ignore', 'ignore', 'ignore', 'pipe'],
+    })
+    const pipe = child.stdio[3]!
+    const chunks: Buffer[] = []
+    let size = 0
+    child.once('error', fail)
+    pipe.once('error', fail)
+    pipe.on('data', (chunk: Buffer) => {
+      size += chunk.length
+      if (size > 64 * 1024) {
+        child.kill()
+        fail()
+      } else chunks.push(chunk)
+    })
+    child.once('close', (code) => {
+      if (code === 0) resolve(Buffer.concat(chunks).toString('utf8'))
+      else fail()
+    })
+  })
+  return monitorSessions(run, response)
+}
+
+export function monitorSessions(run: string, response: string) {
+  const result = seedResponse<unknown>(run, response)
+  const aliases: MonitorAlias[] = ['owner', 'only-mcp', 'no-access', 'platform-api-only']
+  const sessions = new Map<MonitorAlias, string>()
+  if (!Array.isArray(result) || result.length !== aliases.length)
+    throw new Error('Invalid Monitor seed sessions')
+  for (const entry of result) {
+    if (!Array.isArray(entry) || entry.length !== 2) throw new Error('Invalid Monitor seed session')
+    const [alias, token] = entry
+    if (
+      !aliases.includes(alias) ||
+      sessions.has(alias) ||
+      typeof token !== 'string' ||
+      !token ||
+      /\s/.test(token) ||
+      [...sessions.values()].includes(token)
+    )
+      throw new Error('Invalid Monitor seed session')
+    sessions.set(alias, token)
+  }
+  return sessions
+}
+
+function runSeed<T>(run: string, args: string[], token?: string): Promise<T> {
+  return invokeSeed<T>(
+    run,
+    ['local/dev-hub/src/server/cli.ts', 'seed', ...args, '--run', run, '--json'],
+    args.slice(0, 2).join(' '),
+    token,
+  )
+}
+
+async function invokeSeed<T>(
+  run: string,
+  command: string[],
+  label: string,
+  token?: string,
+): Promise<T> {
   // Login stdout contains an access token. Never attach subprocess output to reports.
   // Use the same checkout-verified Dev Hub CLI as pnpm seed without nested pnpm processes per fixture.
-  const { stdout } = await exec(
-    'bun',
-    ['local/dev-hub/src/server/cli.ts', 'seed', ...args, '--run', run, '--json'],
-    {
-      cwd: repoRoot,
-      ...(token ? { env: { ...process.env, GROUPHER_USER_TOKEN: token } } : {}),
-    },
-  ).catch((error: { stderr?: string }) => {
+  const { stdout } = await exec('bun', command, {
+    cwd: repoRoot,
+    ...(token ? { env: { ...process.env, GROUPHER_USER_TOKEN: token } } : {}),
+  }).catch((error: { stderr?: string }) => {
     const code = error.stderr?.match(/"error"\s*:\s*"([a-z][a-z0-9_]{0,80})"/)?.[1]
-    throw new Error(
-      `Seed ${args.slice(0, 2).join(' ')} failed for ${run} (${code || 'command_failed'})`,
-    )
+    throw new Error(`Seed ${label} failed for ${run} (${code || 'command_failed'})`)
   })
+  return seedResponse<T>(run, stdout)
+}
+
+function seedResponse<T>(run: string, stdout: string): T {
   let envelope
   try {
     envelope = JSON.parse(stdout)

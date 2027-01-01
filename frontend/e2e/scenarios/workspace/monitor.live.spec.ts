@@ -3,15 +3,15 @@ import { writeFile } from 'node:fs/promises'
 
 import { test as base, expect, type Page } from '@playwright/test'
 
+import type { MonitorAlias as Alias } from '../../../../local/dev-hub/src/server/seed/cases/monitor'
 import {
   GROUPHER_AUTH_SIGNED_IN_COOKIE,
   GROUPHER_AUTH_TOKEN_COOKIE,
 } from '../../../../packages/contracts/src/auth'
 import { exerciseApiToken } from '../../fixtures/api-token-lifecycle'
 import { isolatedReads } from '../../fixtures/isolated-reads'
-import { hub, seed, seedAs } from '../../fixtures/seed'
+import { hub, monitorCase, seed } from '../../fixtures/seed'
 
-type Alias = 'owner' | 'only-mcp' | 'no-access' | 'platform-api-only'
 type Prepared = {
   run: string
   workspace: string
@@ -47,79 +47,7 @@ const test = base.extend<{ monitor: Monitor; workspaceSession: Monitor }, { prep
       }
       let finished = false
       try {
-        if (!supplied) {
-          for (const alias of ['owner', 'only-mcp', 'no-access', 'platform-api-only'])
-            await seed(run, 'user', 'create', '--alias', alias)
-          await seed(run, 'user', 'grant', '--as', 'owner', '--community', 'home', '--role', 'lord')
-          await seed(
-            run,
-            'user',
-            'grant',
-            '--as',
-            'owner',
-            '--scope',
-            'global',
-            '--permissions',
-            'community.create,mcp.insights.read,mcp.insights.manage,logger.platform.read,api.monitor.platform.read',
-          )
-          const owner = (await seed<{ accessToken: string }>(run, 'user', 'login', '--as', 'owner'))
-            .accessToken
-          state.tokens.set('owner', owner)
-          for (const alias of ['only-mcp', 'no-access', 'platform-api-only'] as const) {
-            await seedAs(
-              run,
-              owner,
-              'admin',
-              'invite',
-              '--community',
-              'home',
-              '--by',
-              'owner',
-              '--to',
-              alias,
-              '--key',
-              `monitor-${alias}`,
-              '--permissions',
-              alias === 'only-mcp' ? 'mcp.community.read' : 'dashboard.theme.update',
-            )
-            const token = (await seed<{ accessToken: string }>(run, 'user', 'login', '--as', alias))
-              .accessToken
-            state.tokens.set(alias, token)
-            await seedAs(
-              run,
-              token,
-              'admin',
-              'accept',
-              '--as',
-              alias,
-              '--invite',
-              `monitor-${alias}`,
-            )
-          }
-          await seed(
-            run,
-            'user',
-            'grant',
-            '--as',
-            'platform-api-only',
-            '--scope',
-            'global',
-            '--permissions',
-            'api.monitor.platform.read',
-          )
-          await seedAs(
-            run,
-            owner,
-            'community',
-            'create',
-            '--owner',
-            'owner',
-            '--slug',
-            state.other,
-            '--title',
-            'Monitor scope isolation',
-          )
-        }
+        if (!supplied) state.tokens = await monitorCase(run)
         await use(state)
         finished = true
       } finally {
