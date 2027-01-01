@@ -9,10 +9,6 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
   alias CMS.Model.CommandReceipt
   alias Subs.TopicInbox
 
-  @diagnostic_key {__MODULE__, :ci_case_counters}
-  @phase_key {__MODULE__, :ci_phase_context}
-  @phase_stack_key {__MODULE__, :ci_phase_stack}
-
   @list """
   query PagedNotifications($pagi: PagiInput!) {
     pagedNotifications(pagi: $pagi) { entries { id read readRef } }
@@ -28,8 +24,6 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
   """
 
   setup tags do
-    start_case_diagnostic(tags)
-
     if tags[:controlled] do
       previous = Application.fetch_env!(:groupher_server, :event_hub_live_scopes)
       option = Application.fetch_env(:groupher_server, :event_hub_live_topics)
@@ -77,103 +71,6 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     {:ok, other} = db_insert(:user)
     {:ok, site} = mock_community(author)
     %{author: author, recipient: recipient, other: other, site: site}
-  end
-
-  defp start_case_diagnostic(tags) do
-    if System.get_env("CI") == "true" do
-      owner = self()
-      counters = :atomics.new(5, signed: false)
-      id = {__MODULE__, :ci_case, make_ref()}
-      started = System.monotonic_time()
-      Process.put(@diagnostic_key, counters)
-      identity = %{test: Atom.to_string(tags.test), case_line: tags.line}
-
-      if tags[:topic_order_probe] == true and
-           Application.get_env(:groupher_server, :topic_order_diagnostics, false) do
-        Process.put(@phase_key, identity)
-
-        start =
-          Map.merge(identity, %{
-            database: Repo.config()[:database],
-            system_pid: System.pid()
-          })
-
-        IO.puts("TOPIC_ORDER_START " <> JSON.encode!(start))
-      end
-
-      on_exit(id, fn ->
-        :telemetry.detach(id)
-
-        # 从本文件 setup 开始，包含测试体及此回调前已执行的 teardown；
-        # 不等同 ExUnit 原生用例时间，剩余时间也不直接视为等待。
-        summary =
-          case_diagnostic(counters, System.monotonic_time() - started, tags.line)
-          |> Map.put(:test, identity.test)
-
-        IO.puts("TOPIC_CASE_DIAG " <> JSON.encode!(summary))
-      end)
-
-      :ok =
-        :telemetry.attach(
-          id,
-          Repo.config()[:telemetry_prefix] ++ [:query],
-          &__MODULE__.record_case_sql/4,
-          {owner, counters}
-        )
-    end
-  end
-
-  @doc false
-  def record_case_sql(_event, times, _metadata, {owner, counters}) do
-    if self() == owner do
-      :atomics.add(counters, 1, 1)
-      add_case_time(counters, 2, Map.get(times, :query_time))
-      add_case_time(counters, 3, Map.get(times, :queue_time))
-      add_case_time(counters, 4, Map.get(times, :decode_time))
-    end
-  end
-
-  defp add_case_time(counters, index, value) when is_integer(value) and value >= 0 do
-    :atomics.add(counters, index, value)
-  end
-
-  defp add_case_time(_, _, _), do: :ok
-
-  defp case_diagnostic(counters, elapsed, line) do
-    micros = fn value -> System.convert_time_unit(value, :native, :microsecond) end
-    wall = micros.(elapsed)
-    query = micros.(:atomics.get(counters, 2))
-    queue = micros.(:atomics.get(counters, 3))
-    decode = micros.(:atomics.get(counters, 4))
-    sleep = micros.(:atomics.get(counters, 5))
-
-    %{
-      case_line: line,
-      wall_scope: "topic_setup_to_diagnostic_teardown",
-      wall_us: wall,
-      foreground_sql_count: :atomics.get(counters, 1),
-      query_us: query,
-      queue_us: queue,
-      decode_us: decode,
-      deadline_sleep_us: sleep,
-      unattributed_wall_us: max(wall - query - queue - decode - sleep, 0)
-    }
-  end
-
-  defp deadline_sleep(milliseconds) do
-    case Process.get(@diagnostic_key) do
-      nil ->
-        Process.sleep(milliseconds)
-
-      counters ->
-        started = System.monotonic_time()
-
-        try do
-          Process.sleep(milliseconds)
-        after
-          :atomics.add(counters, 5, System.monotonic_time() - started)
-        end
-    end
   end
 
   defp enable_fixture do
@@ -245,179 +142,171 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
   end
 
   @tag :controlled
-  @tag :topic_order_probe
   test "首发跨页以条件身份续领，原范围与两个收件人各自去重", f do
-    diagnostic_phase(:business_total, fn ->
-      {root, pending, registry} = topic_publication_fixture(f, conditions_per_recipient: 17)
-      selection = selection_event(root)
-      consume(registry, root, :controlled_topic_scan)
-      consume(registry, selection, :controlled_topic_scan)
+    {root, pending, registry} = topic_publication_fixture(f, conditions_per_recipient: 17)
+    selection = selection_event(root)
+    consume(registry, root, :controlled_topic_scan)
+    consume(registry, selection, :controlled_topic_scan)
 
-      page =
+    page =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_scan_page",
+        causation_id: selection.id
+      )
+
+    consume(registry, page, :controlled_topic_scan)
+    consume(registry, page, :controlled_topic_scan, 0)
+
+    rows = Repo.all(from(m in Subs.Model.Match, where: m.source_event_id == ^root.id))
+
+    pending_work =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_pending_condition",
+        causation_id: selection.id
+      )
+
+    assert pending_work.payload["cursor"] == pending.condition_id
+    refute Enum.any?(rows, &(&1.condition_id == pending.condition_id))
+    assert length(rows) == 34
+    assert length(Enum.uniq_by(rows, & &1.condition_id)) == 34
+    assert Enum.uniq(Enum.map(rows, & &1.scope_ref)) == [root.payload["scope_ref"]]
+
+    assert Enum.frequencies_by(rows, & &1.recipient_id) == %{
+             f.recipient.id => 17,
+             f.other.id => 17
+           }
+
+    for row <- Enum.sort_by(rows, & &1.condition_id, :desc) do
+      event =
         Repo.get_by!(EventHub.Model.Event,
-          type: "subs_post_topic_scan_page",
-          causation_id: selection.id
+          type: "subs_post_topic_matched",
+          suboperation_ref: row.match_ref
         )
 
-      consume(registry, page, :controlled_topic_scan)
-      consume(registry, page, :controlled_topic_scan, 0)
+      run_exact(registry, event, :completed, :isolated_topic_inbox)
+    end
 
-      rows = Repo.all(from(m in Subs.Model.Match, where: m.source_event_id == ^root.id))
+    assert {:ok, %{notification: 1}} =
+             GroupherServer.Messaging.NotificationRead.summary(f.recipient.id)
 
-      pending_work =
-        Repo.get_by!(EventHub.Model.Event,
-          type: "subs_post_topic_pending_condition",
-          causation_id: selection.id
-        )
-
-      assert pending_work.payload["cursor"] == pending.condition_id
-      refute Enum.any?(rows, &(&1.condition_id == pending.condition_id))
-      assert length(rows) == 34
-      assert length(Enum.uniq_by(rows, & &1.condition_id)) == 34
-      assert Enum.uniq(Enum.map(rows, & &1.scope_ref)) == [root.payload["scope_ref"]]
-
-      assert Enum.frequencies_by(rows, & &1.recipient_id) == %{
-               f.recipient.id => 17,
-               f.other.id => 17
-             }
-
-      for row <- Enum.sort_by(rows, & &1.condition_id, :desc) do
-        event =
-          Repo.get_by!(EventHub.Model.Event,
-            type: "subs_post_topic_matched",
-            suboperation_ref: row.match_ref
-          )
-
-        run_exact(registry, event, :completed, :isolated_topic_inbox)
-      end
-
-      assert {:ok, %{notification: 1}} =
-               notification_summary(f.recipient.id)
-
-      assert {:ok, %{notification: 1}} =
-               notification_summary(f.other.id)
-    end)
+    assert {:ok, %{notification: 1}} =
+             GroupherServer.Messaging.NotificationRead.summary(f.other.id)
   end
 
   @tag :controlled
-  @tag :topic_order_probe
   test "普通恢复按原话题跨页处理，标签挂起且撤订重订不补收", f do
-    diagnostic_phase(:business_total, fn ->
-      set_recovery_wait(120)
+    set_recovery_wait(120)
 
-      assert {:ok, _} =
-               Subs.update_community(f.site, f.recipient, Ecto.UUID.generate(), %{
-                 action: :select,
-                 subscription_id: 0,
-                 revision: 0
-               })
+    assert {:ok, _} =
+             Subs.update_community(f.site, f.recipient, Ecto.UUID.generate(), %{
+               action: :select,
+               subscription_id: 0,
+               revision: 0
+             })
 
-      assert {:ok, _} =
-               Subs.update_community(f.site, f.author, Ecto.UUID.generate(), %{
-                 action: :select,
-                 subscription_id: 0,
-                 revision: 0
-               })
+    assert {:ok, _} =
+             Subs.update_community(f.site, f.author, Ecto.UUID.generate(), %{
+               action: :select,
+               subscription_id: 0,
+               revision: 0
+             })
 
-      {root, pending, registry} = topic_publication_fixture(f, conditions_per_recipient: 17)
-      post = Repo.get!(CMS.Model.Article, root.payload["target_ref"])
-      assert {:ok, item} = CMS.Articles.trash(post, f.author, community: f.site)
+    {root, pending, registry} = topic_publication_fixture(f, conditions_per_recipient: 17)
+    post = Repo.get!(CMS.Model.Article, root.payload["target_ref"])
+    assert {:ok, item} = CMS.Articles.trash(post, f.author, community: f.site)
 
-      assert {:ok, choices} = Subs.Query.topics(f.site.ref, f.other.id)
+    assert {:ok, choices} = Subs.Query.topics(f.site.ref, f.other.id)
 
-      removed =
-        Enum.find(choices, fn row ->
-          [%{"filter" => filter}] = row.topic_query["sources"]
-          filter["field"] == "title" and filter["value"] == "x"
-        end)
+    removed =
+      Enum.find(choices, fn row ->
+        [%{"filter" => filter}] = row.topic_query["sources"]
+        filter["field"] == "title" and filter["value"] == "x"
+      end)
 
-      revision = hd(choices).revision
-      identity = %{subscription_id: removed.subscription_id, revision: revision}
+    revision = hd(choices).revision
+    identity = %{subscription_id: removed.subscription_id, revision: revision}
 
-      cancel =
-        Map.merge(identity, %{action: :cancel, condition_id: removed.condition_id, query: nil})
+    cancel =
+      Map.merge(identity, %{action: :cancel, condition_id: removed.condition_id, query: nil})
 
-      assert {:ok, %{current: [updated | _]}} =
-               Subs.update_topic(f.site, f.other, Ecto.UUID.generate(), cancel)
+    assert {:ok, %{current: [updated | _]}} =
+             Subs.update_topic(f.site, f.other, Ecto.UUID.generate(), cancel)
 
-      later = %{action: :select, condition_id: 0, query: removed.topic_query}
-      later = Map.merge(later, Map.take(updated, [:subscription_id, :revision]))
+    later = %{action: :select, condition_id: 0, query: removed.topic_query}
+    later = Map.merge(later, Map.take(updated, [:subscription_id, :revision]))
+    assert {:ok, %{current: _}} = Subs.update_topic(f.site, f.other, Ecto.UUID.generate(), later)
 
-      assert {:ok, %{current: _}} =
-               Subs.update_topic(f.site, f.other, Ecto.UUID.generate(), later)
+    receipt = restore_topic_post(f, item)
+    first = topic_recovery_event(receipt, "subs_post_topic_restore_page", "first")
+    run_exact(registry, first, :completed)
 
-      receipt = restore_topic_post(f, item)
-      first = topic_recovery_event(receipt, "subs_post_topic_restore_page", "first")
-      run_exact(registry, first, :completed)
+    page =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "subs_post_topic_restore_page",
+        operation_ref: receipt.operation_ref,
+        dispatch_status: :pending
+      )
 
-      page =
-        Repo.get_by!(EventHub.Model.Event,
-          type: "subs_post_topic_restore_page",
-          operation_ref: receipt.operation_ref,
-          dispatch_status: :pending
+    run_exact(registry, page, :completed)
+    assert {:ok, _} = EventHub.handoff(registry, first.id, %{})
+
+    pending_event =
+      topic_recovery_event(
+        receipt,
+        "subs_post_topic_restore_condition",
+        "#{pending.condition_id}"
+      )
+
+    run_exact(registry, pending_event, :pending)
+
+    deliveries =
+      Repo.all(
+        from(e in EventHub.Model.Event,
+          where:
+            e.type == "subs_post_topic_restore_match" and
+              e.operation_ref == ^receipt.operation_ref
         )
+      )
 
-      run_exact(registry, page, :completed)
-      assert {:ok, _} = EventHub.handoff(registry, first.id, %{})
+    assert length(deliveries) == 33
+    for delivery <- deliveries, do: run_exact(registry, delivery, :completed)
 
-      pending_event =
-        topic_recovery_event(
-          receipt,
-          "subs_post_topic_restore_condition",
-          "#{pending.condition_id}"
+    community = topic_recovery_event(receipt, "subs_post_restored", "first")
+    run_exact(registry, community, :completed, :subs_post_publication)
+
+    community_deliveries =
+      Repo.all(
+        from(e in EventHub.Model.Event,
+          where: e.type == "subs_post_recovery_match" and e.causation_id == ^community.id
         )
+      )
 
-      run_exact(registry, pending_event, :pending)
+    assert length(community_deliveries) == 2
 
-      deliveries =
-        Repo.all(
-          from(e in EventHub.Model.Event,
-            where:
-              e.type == "subs_post_topic_restore_match" and
-                e.operation_ref == ^receipt.operation_ref
-          )
+    for delivery <- community_deliveries,
+        do: run_exact(registry, delivery, :completed, :subs_post_publication)
+
+    assert {:ok, %{notification: 0}} =
+             GroupherServer.Messaging.NotificationRead.summary(f.author.id)
+
+    rows =
+      Repo.all(
+        from(m in Subs.Model.Match,
+          where: m.source_event_id == ^root.id and m.authorization_type == :public_post_topic
         )
+      )
 
-      assert length(deliveries) == 33
-      for delivery <- deliveries, do: run_exact(registry, delivery, :completed)
+    assert length(rows) == 33
+    assert Enum.uniq(Enum.map(rows, & &1.scope_ref)) == [root.payload["scope_ref"]]
+    refute Enum.any?(rows, &(&1.condition_id in [pending.condition_id, removed.condition_id]))
 
-      community = topic_recovery_event(receipt, "subs_post_restored", "first")
-      run_exact(registry, community, :completed, :subs_post_publication)
+    assert Enum.frequencies_by(rows, & &1.recipient_id) == %{
+             f.recipient.id => 17,
+             f.other.id => 16
+           }
 
-      community_deliveries =
-        Repo.all(
-          from(e in EventHub.Model.Event,
-            where: e.type == "subs_post_recovery_match" and e.causation_id == ^community.id
-          )
-        )
-
-      assert length(community_deliveries) == 2
-
-      for delivery <- community_deliveries,
-          do: run_exact(registry, delivery, :completed, :subs_post_publication)
-
-      assert {:ok, %{notification: 0}} =
-               notification_summary(f.author.id)
-
-      rows =
-        Repo.all(
-          from(m in Subs.Model.Match,
-            where: m.source_event_id == ^root.id and m.authorization_type == :public_post_topic
-          )
-        )
-
-      assert length(rows) == 33
-      assert Enum.uniq(Enum.map(rows, & &1.scope_ref)) == [root.payload["scope_ref"]]
-      refute Enum.any?(rows, &(&1.condition_id in [pending.condition_id, removed.condition_id]))
-
-      assert Enum.frequencies_by(rows, & &1.recipient_id) == %{
-               f.recipient.id => 17,
-               f.other.id => 16
-             }
-
-      assert {:ok, %{entries: [_]}} =
-               GroupherServer.Messaging.inbox_page(f.recipient.id, :notification, 10, nil)
-    end)
+    assert {:ok, %{entries: [_]}} =
+             GroupherServer.Messaging.inbox_page(f.recipient.id, :notification, 10, nil)
   end
 
   @tag :controlled
@@ -482,7 +371,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     run_exact(registry, delivery, :completed)
 
     assert {:ok, %{notification: 1}} =
-             notification_summary(f.recipient.id)
+             GroupherServer.Messaging.NotificationRead.summary(f.recipient.id)
 
     assert [nil] =
              Repo.all(
@@ -530,7 +419,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
       root.payload["recovery_deadline"] * 1000 -
         DateTime.to_unix(DateTime.utc_now(), :millisecond)
 
-    if remaining > 0, do: deadline_sleep(remaining)
+    if remaining > 0, do: Process.sleep(remaining)
 
     receipt = restore_topic_post(f, item)
 
@@ -570,59 +459,38 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
   defp restore_topic_post(f, item) do
     command = Ecto.UUID.generate()
 
-    for attempt <- 1..2 do
+    for _ <- 1..2 do
       assert {:ok, _} =
-               diagnostic_phase(
-                 :restore_command,
-                 fn ->
-                   CMS.Articles.restore_trashed_receipt(item.hash_id, f.author,
-                     command_id: command,
-                     community_id: f.site.id,
-                     thread: :post
-                   )
-                 end,
-                 %{write_index: attempt, first_write: attempt == 1}
+               CMS.Articles.restore_trashed_receipt(item.hash_id, f.author,
+                 command_id: command,
+                 community_id: f.site.id,
+                 thread: :post
                )
     end
 
-    diagnostic_phase(:receipt_readback, fn ->
-      Repo.get_by!(CommandReceipt, command_id: command)
-    end)
+    Repo.get_by!(CommandReceipt, command_id: command)
   end
 
   defp topic_recovery_event(receipt, type, suboperation) do
-    diagnostic_phase(:recovery_event_readback, fn ->
-      Repo.get_by!(EventHub.Model.Event,
-        type: type,
-        operation_ref: receipt.operation_ref,
-        suboperation_ref: suboperation
-      )
-    end)
+    Repo.get_by!(EventHub.Model.Event,
+      type: type,
+      operation_ref: receipt.operation_ref,
+      suboperation_ref: suboperation
+    )
   end
 
   defp run_exact(registry, event, status, key \\ :controlled_topic_scan) do
-    assert {:ok, _} =
-             diagnostic_phase(:event_handoff, fn -> EventHub.handoff(registry, event.id, %{}) end)
-
+    assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
     listener = Atom.to_string(key)
 
     row =
-      diagnostic_phase(:work_item_readback, fn ->
-        Repo.get_by!(EventHub.Model.WorkItem, event_id: event.id, listener_key: listener)
-      end)
+      Repo.get_by!(EventHub.Model.WorkItem, event_id: event.id, listener_key: listener)
 
-    assert {:ok, claim} =
-             diagnostic_phase(:work_claim, fn -> EventHub.WorkItems.claim(row.id) end)
-
-    assert {:ok, [%{status: ^status}]} =
-             diagnostic_phase(:event_runner, fn -> EventHub.Runner.run(registry, key, [claim]) end)
+    assert {:ok, claim} = EventHub.WorkItems.claim(row.id)
+    assert {:ok, [%{status: ^status}]} = EventHub.Runner.run(registry, key, [claim])
   end
 
   defp topic_publication_fixture(f, opts \\ []) do
-    diagnostic_phase(:fixture_total, fn -> prepare_topic_publication_fixture(f, opts) end)
-  end
-
-  defp prepare_topic_publication_fixture(f, opts) do
     # 普通场景保留挂起条件和每人两条命中，跨页场景显式扩大到每人 17 条。
     count = Keyword.get(opts, :conditions_per_recipient, 2)
     original_topics? = Keyword.get(opts, :original_topics, true)
@@ -639,13 +507,9 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     first = %{action: :select, subscription_id: 0, revision: 0, condition_id: 0, query: query}
 
     assert {:ok, %{current: [pending]}} =
-             diagnostic_phase(
-               :topic_command_with_presentation,
-               fn -> Subs.update_topic(f.site, f.recipient, Ecto.UUID.generate(), first) end,
-               %{recipient_slot: 1, write_index: 0, first_write: true}
-             )
+             Subs.update_topic(f.site, f.recipient, Ecto.UUID.generate(), first)
 
-    for {recipient, slot} <- Enum.with_index([f.recipient, f.other], 1) do
+    for recipient <- [f.recipient, f.other] do
       initial =
         if recipient.id == f.recipient.id do
           Map.take(pending, [:subscription_id, :revision])
@@ -665,15 +529,7 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
         choice = Map.merge(parent, %{action: :select, condition_id: 0, query: query})
 
         assert {:ok, %{current: [row | _]}} =
-                 diagnostic_phase(
-                   :topic_command_with_presentation,
-                   fn -> Subs.update_topic(f.site, recipient, Ecto.UUID.generate(), choice) end,
-                   %{
-                     recipient_slot: slot,
-                     write_index: number,
-                     first_write: parent.subscription_id == 0
-                   }
-                 )
+                 Subs.update_topic(f.site, recipient, Ecto.UUID.generate(), choice)
 
         Map.take(row, [:subscription_id, :revision])
       end)
@@ -689,32 +545,26 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
     attrs = Map.put(attrs, :title, String.duplicate("x", count) <> " topic")
 
     assert {:ok, _} =
-             diagnostic_phase(:fixture_publish_path, fn ->
-               create_published_article(f.site, :post, attrs, f.author, command_id: command)
-             end)
+             create_published_article(f.site, :post, attrs, f.author, command_id: command)
 
-    diagnostic_phase(:fixture_readback, fn ->
-      receipt = Repo.get_by!(CommandReceipt, command_id: command)
+    receipt = Repo.get_by!(CommandReceipt, command_id: command)
 
-      root =
-        Repo.get_by!(EventHub.Model.Event,
-          type: "post_first_visible",
-          operation_ref: receipt.operation_ref
-        )
+    root =
+      Repo.get_by!(EventHub.Model.Event,
+        type: "post_first_visible",
+        operation_ref: receipt.operation_ref
+      )
 
-      {:ok, registry} = EventHub.live_registry(:post_subscriptions)
-      {root, pending, registry}
-    end)
+    {:ok, registry} = EventHub.live_registry(:post_subscriptions)
+    {root, pending, registry}
   end
 
   defp selection_event(root) do
-    diagnostic_phase(:selection_event_readback, fn ->
-      Repo.get_by!(EventHub.Model.Event,
-        type: "subs_post_topic_selection",
-        operation_ref: root.operation_ref,
-        suboperation_ref: to_string(root.payload["scope_ref"])
-      )
-    end)
+    Repo.get_by!(EventHub.Model.Event,
+      type: "subs_post_topic_selection",
+      operation_ref: root.operation_ref,
+      suboperation_ref: to_string(root.payload["scope_ref"])
+    )
   end
 
   defp exercise(f, restore?, controlled?) do
@@ -866,66 +716,9 @@ defmodule GroupherServer.Test.Query.Accounts.TopicInboxJointTest do
   end
 
   defp consume(registry, event, key, count \\ 1) do
-    assert {:ok, _} =
-             diagnostic_phase(:event_handoff, fn -> EventHub.handoff(registry, event.id, %{}) end)
-
-    assert {:ok, rows} =
-             diagnostic_phase(:event_consume, fn -> EventHub.consume(registry, key, 0, 1) end)
-
+    assert {:ok, _} = EventHub.handoff(registry, event.id, %{})
+    assert {:ok, rows} = EventHub.consume(registry, key, 0, 1)
     assert length(rows) == count
     assert Enum.all?(rows, &(&1.status == :completed))
-  end
-
-  defp notification_summary(recipient_id) do
-    diagnostic_phase(:notification_readback, fn ->
-      GroupherServer.Messaging.NotificationRead.summary(recipient_id)
-    end)
-  end
-
-  defp diagnostic_phase(phase, run, attributes \\ %{}) do
-    case {Process.get(@diagnostic_key), Process.get(@phase_key)} do
-      {counters, identity} when not is_nil(counters) and is_map(identity) ->
-        before = phase_snapshot(counters)
-        started = System.monotonic_time()
-        stack = Process.get(@phase_stack_key, [])
-        Process.put(@phase_stack_key, [phase | stack])
-
-        try do
-          run.()
-        after
-          elapsed = System.monotonic_time() - started
-          current = phase_snapshot(counters)
-          Process.put(@phase_stack_key, stack)
-          micros = fn value -> System.convert_time_unit(value, :native, :microsecond) end
-
-          summary =
-            identity
-            |> Map.merge(%{
-              phase: phase,
-              parent_phase: List.first(stack),
-              depth: length(stack),
-              wall_us: micros.(elapsed),
-              foreground_sql_count: current.count - before.count,
-              query_us: micros.(current.query - before.query),
-              queue_us: micros.(current.queue - before.queue),
-              decode_us: micros.(current.decode - before.decode)
-            })
-            |> Map.merge(Map.take(attributes, [:recipient_slot, :write_index, :first_write]))
-
-          IO.puts("TOPIC_PHASE_DIAG " <> JSON.encode!(summary))
-        end
-
-      _ ->
-        run.()
-    end
-  end
-
-  defp phase_snapshot(counters) do
-    %{
-      count: :atomics.get(counters, 1),
-      query: :atomics.get(counters, 2),
-      queue: :atomics.get(counters, 3),
-      decode: :atomics.get(counters, 4)
-    }
   end
 end
