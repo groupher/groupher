@@ -1,6 +1,7 @@
 import { THREAD } from '~/const/thread'
 
 import { articleQueryKeys, viewerQueryKeys } from './key'
+import { trackProfileView } from './profileViewTracker'
 import { getQueryClient } from './queryClient'
 import { clearArticleViewAcks, readArticleViewAck } from './viewAck'
 import { trackArticleView } from './viewTracker'
@@ -8,7 +9,7 @@ import { trackArticleView } from './viewTracker'
 const { browserGraphQLRequest } = vi.hoisted(() => ({ browserGraphQLRequest: vi.fn() }))
 vi.mock('~/graphql/client', () => ({ browserGraphQLRequest }))
 
-describe('trackArticleView', () => {
+describe('view tracking', () => {
   const result = (overrides = {}) => ({
     tracked: true,
     articleStats: {
@@ -42,7 +43,10 @@ describe('trackArticleView', () => {
     getQueryClient().clear()
   })
 
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
 
   it('stores the acknowledgement and applies returned public/private state', async () => {
     const queryClient = getQueryClient()
@@ -76,28 +80,6 @@ describe('trackArticleView', () => {
     })
   })
 
-  it('retries the same Article without a client id', async () => {
-    browserGraphQLRequest.mockRejectedValueOnce(new TypeError('network')).mockResolvedValueOnce({
-      trackArticleView: result(),
-    })
-
-    await trackArticleView({ community: 'home', innerId: 42, thread: THREAD.POST })
-
-    expect(browserGraphQLRequest).toHaveBeenCalledTimes(2)
-    expect(browserGraphQLRequest.mock.calls[0][1]).toEqual(browserGraphQLRequest.mock.calls[1][1])
-  })
-
-  it('does not retry a deterministic request error', async () => {
-    const requestError = new Error('forbidden')
-    browserGraphQLRequest.mockRejectedValueOnce(requestError)
-
-    await expect(
-      trackArticleView({ community: 'home', innerId: 42, thread: THREAD.POST }),
-    ).rejects.toBe(requestError)
-    expect(requestError.message).toBe('forbidden')
-    expect(browserGraphQLRequest).toHaveBeenCalledTimes(1)
-  })
-
   it('does not create an acknowledgement for a policy-excluded read', async () => {
     browserGraphQLRequest.mockResolvedValue({
       trackArticleView: result({ tracked: false }),
@@ -106,5 +88,51 @@ describe('trackArticleView', () => {
     await trackArticleView({ community: 'home', innerId: 42, thread: THREAD.POST })
 
     expect(readArticleViewAck('home:POST:42')).toBeNull()
+  })
+
+  describe.each([
+    {
+      name: 'Article',
+      track: () => trackArticleView({ community: 'home', innerId: 42, thread: THREAD.POST }),
+      response: { trackArticleView: result() },
+    },
+    {
+      name: 'Profile',
+      track: () => trackProfileView('alice'),
+      response: { trackProfileView: { tracked: true, views: 12 } },
+    },
+  ])('$name view transport', ({ track, response }) => {
+    it('retries the same command once on transport failure', async () => {
+      browserGraphQLRequest
+        .mockRejectedValueOnce(new TypeError('network'))
+        .mockResolvedValueOnce(response)
+      await track()
+      expect(browserGraphQLRequest).toHaveBeenCalledTimes(2)
+      expect(browserGraphQLRequest.mock.calls[0][1]).toEqual(browserGraphQLRequest.mock.calls[1][1])
+    })
+
+    it('does not retry a deterministic request error', async () => {
+      const requestError = new Error('forbidden')
+      browserGraphQLRequest.mockRejectedValueOnce(requestError)
+      await expect(track()).rejects.toBe(requestError)
+      expect(requestError.message).toBe('forbidden')
+      expect(browserGraphQLRequest).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('does not track a Profile during SSR', async () => {
+    vi.stubGlobal('window', undefined)
+
+    await expect(trackProfileView('alice')).resolves.toBeNull()
+    expect(browserGraphQLRequest).not.toHaveBeenCalled()
+  })
+
+  it('returns the committed Profile counter', async () => {
+    browserGraphQLRequest.mockResolvedValue({
+      trackProfileView: { tracked: true, views: 12 },
+    })
+
+    await expect(trackProfileView('alice')).resolves.toEqual({ tracked: true, views: 12 })
+    expect(browserGraphQLRequest).toHaveBeenCalledWith(expect.anything(), { login: 'alice' })
   })
 })
