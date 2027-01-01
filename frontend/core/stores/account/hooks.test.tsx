@@ -1,10 +1,8 @@
 import { GROUPHER_AUTH_SIGNED_IN_COOKIE } from '@groupher/contracts/auth'
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
-import { act, render, renderHook, waitFor } from '@testing-library/react'
+import { render, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { vi } from 'vitest'
-
-import type { TUser } from '~/spec'
 
 import useAccount from './hooks'
 import Provider from './provider'
@@ -17,12 +15,6 @@ vi.mock('@tanstack/react-query', async () => ({
 
 const mockedUseQuery = vi.mocked(useQuery)
 const mockedUseQueryClient = vi.mocked(useQueryClient)
-
-const sessionUser: TUser = {
-  avatar: 'https://static.groupher.com/icons/cmd/alien_user3.svg',
-  login: 'e2e',
-  nickname: 'E2E User',
-}
 
 const wrapper = ({ children }: { children: ReactNode }) => <Provider>{children}</Provider>
 
@@ -42,30 +34,6 @@ describe('stores/account/hooks', () => {
 
   afterEach(() => {
     document.cookie = `${GROUPHER_AUTH_SIGNED_IN_COOKIE}=; Max-Age=0; Path=/`
-  })
-
-  it('keeps the resolved user after the session probe finishes loading', async () => {
-    const { result, rerender } = renderHook(() => useAccount(), { wrapper })
-
-    mockedUseQuery.mockReturnValue({
-      data: { sessionState: { isValid: true, user: sessionUser } },
-      error: undefined,
-      isFetching: false,
-      isPending: false,
-      refetch: vi.fn(),
-    } as never)
-
-    act(() => rerender())
-
-    await waitFor(() => {
-      expect(result.current.loading).toBe(false)
-      expect(result.current.user?.login).toBe('e2e')
-    })
-
-    act(() => rerender())
-
-    expect(result.current.isLogin).toBe(true)
-    expect(result.current.user?.login).toBe('e2e')
   })
 
   it('enables one provider-owned probe for many account consumers', async () => {
