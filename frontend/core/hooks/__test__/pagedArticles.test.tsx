@@ -6,23 +6,44 @@ import { ARTICLE_CAT, ARTICLE_ORDER } from '~/const/gtd'
 import { makeStoreWrapper } from '~/hooks/__test__/makeStoreWrapper'
 import usePagedChangelogs from '~/hooks/usePagedChangelogs'
 import PagedChangelogsProvider from '~/hooks/usePagedChangelogs/provider'
+import usePagedPosts from '~/hooks/usePagedPosts'
+import PagedPostsProvider from '~/hooks/usePagedPosts/provider'
 import { articleQueryKeys } from '~/query'
 import AccountStoreProvider from '~/stores/account/provider'
 import Pagi from '~/ui/Pagi'
 
-describe('usePagedChangelogs', () => {
+describe.each([
+  {
+    route: 'post',
+    Provider: PagedPostsProvider,
+    queryKey: articleQueryKeys.pagiPosts,
+    usePaged: () => {
+      const result = usePagedPosts()
+      return { ...result, paged: result.pagedPosts }
+    },
+  },
+  {
+    route: 'changelog',
+    Provider: PagedChangelogsProvider,
+    queryKey: articleQueryKeys.pagiChangelogs,
+    usePaged: () => {
+      const result = usePagedChangelogs()
+      return { ...result, paged: result.pagedChangelogs }
+    },
+  },
+])('$route pagination', ({ route, Provider, queryKey, usePaged }) => {
   it('builds pagedParams from searchParams and reads the Query cache', async () => {
     window.history.replaceState(
       null,
       '',
-      `/acme/changelog?page=2&cat=${ARTICLE_CAT.BUG}&status=TODO&order=${ARTICLE_ORDER.UPVOTES}&tag=t1`,
+      `/acme/${route}?page=2&cat=${ARTICLE_CAT.BUG}&status=TODO&order=${ARTICLE_ORDER.UPVOTES}&tag=t1`,
     )
 
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     })
     queryClient.setQueryData(
-      articleQueryKeys.pagiChangelogs({
+      queryKey({
         community: 'acme',
         page: 2,
         size: 20,
@@ -53,20 +74,20 @@ describe('usePagedChangelogs', () => {
       <QueryClientProvider client={queryClient}>
         <AccountStoreProvider initData={{ loading: false, user: null }}>
           <StoreWrapper>
-            <PagedChangelogsProvider>{children}</PagedChangelogsProvider>
+            <Provider>{children}</Provider>
           </StoreWrapper>
         </AccountStoreProvider>
       </QueryClientProvider>
     )
 
-    const { result } = renderHook(() => usePagedChangelogs(), { wrapper })
-
+    const { result } = renderHook(() => usePaged(), { wrapper })
     expect(result.current.pagedParams.community).toBe('acme')
     expect(result.current.pagedParams.cat).toBe(ARTICLE_CAT.BUG)
     expect(result.current.pagedParams).not.toHaveProperty('status')
     expect(result.current.pagedParams.order).toBe(ARTICLE_ORDER.UPVOTES)
+    expect(result.current.paged.entries).toHaveLength(0)
 
-    expect(result.current.pagedChangelogs).toMatchObject({
+    expect(result.current.paged).toMatchObject({
       pageInfo: {
         __typename: 'OffsetPageInfo',
         page: 2,
@@ -79,9 +100,7 @@ describe('usePagedChangelogs', () => {
     })
     expect(result.current.resState).toBe('DONE')
     const changePage = vi.fn()
-    render(<Pagi {...result.current.pagedChangelogs} onChange={changePage} />, {
-      wrapper: StoreWrapper,
-    })
+    render(<Pagi {...result.current.paged} onChange={changePage} />, { wrapper: StoreWrapper })
     expect(screen.getByRole('spinbutton')).toHaveValue(2)
     const next = screen.getAllByRole('button')[1]
     expect(next).not.toBeDisabled()
@@ -93,7 +112,7 @@ describe('usePagedChangelogs', () => {
     'selects the correct cursor provider and hydration for mobile=%s',
     (mobile) => {
       if (mobile) Object.defineProperty(window, 'innerWidth', { configurable: true, value: 768 })
-      window.history.replaceState(null, '', '/acme/changelog')
+      window.history.replaceState(null, '', `/acme/${route}`)
 
       const config = {
         api: 'cursor' as const,
@@ -108,7 +127,7 @@ describe('usePagedChangelogs', () => {
       })
       const filter = { community: 'acme', page: 1, size: 20 }
       queryClient.setQueryData(
-        articleQueryKeys.pagiChangelogs(filter, config, {
+        queryKey(filter, config, {
           api: 'cursor',
           first: 20,
           configRevision: 4,
@@ -143,25 +162,27 @@ describe('usePagedChangelogs', () => {
         <QueryClientProvider client={queryClient}>
           <AccountStoreProvider initData={{ loading: false, user: null }}>
             <StoreWrapper>
-              <PagedChangelogsProvider>{children}</PagedChangelogsProvider>
+              <Provider>{children}</Provider>
             </StoreWrapper>
           </AccountStoreProvider>
         </QueryClientProvider>
       )
 
-      const { result } = renderHook(() => usePagedChangelogs(), { wrapper })
+      const { result } = renderHook(() => usePaged(), { wrapper })
 
       expect(result.current.paginationApi).toBe('cursor')
       expect(result.current.paginationMode).toBe(config.mode)
       expect(result.current.pagedParams.size).toBe(20)
-      expect(result.current.pagedChangelogs.entries).toHaveLength(0)
+      expect(result.current.paged.entries).toHaveLength(0)
       expect(result.current.hasNextPage).toBe(false)
     },
   )
 })
 
 const testViewportWidth = window.innerWidth
+const testUrl = window.location.href
 beforeEach(() => Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 }))
-afterEach(() =>
-  Object.defineProperty(window, 'innerWidth', { configurable: true, value: testViewportWidth }),
-)
+afterEach(() => {
+  window.history.replaceState(null, '', testUrl)
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: testViewportWidth })
+})
