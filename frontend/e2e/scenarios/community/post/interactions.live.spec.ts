@@ -1,10 +1,16 @@
 import { randomUUID } from 'node:crypto'
 
 import type { Page } from '@playwright/test'
+import { print } from 'graphql'
 
-import { UpdateDashboardLayoutDocument } from '../../../../core/lib/graphql/generated/graphql'
+import {
+  PagedCommentsDocument,
+  type PagedCommentsQuery,
+  UpdateDashboardLayoutDocument,
+} from '../../../../core/lib/graphql/generated/graphql'
 import { updateDashboard } from '../../../fixtures/dashboard'
 import { isolatedReads } from '../../../fixtures/isolated-reads'
+import { data } from '../../../fixtures/member-graphql'
 import { observe } from '../../../fixtures/observation'
 import { expect, test } from '../../../fixtures/users'
 import { voteRoundtrip } from '../../../fixtures/vote-roundtrip'
@@ -123,7 +129,22 @@ test(
       await expect(authorHeart).toHaveCount(0)
       await expect(async () => {
         await refreshGuestComment()
-        // Retry a fresh server-rendered page within the existing 20s observation budget.
+        // 确认匿名读回包含目标评论及完整公开反应列表，再核对已挂载的操作区。
+        const { commentPage } = await data<PagedCommentsQuery>(
+          guest,
+          print(PagedCommentsDocument),
+          {
+            article,
+            mode: 'REPLIES',
+          },
+        )
+        const target = [...commentPage.entries, ...commentPage.pinnedEntries].find(
+          (entry) => entry.innerId === parentId,
+        )
+        // 公开列表省略零计数项，缺失或未加载的列表不能作为撤销证据。
+        expect(target?.emotions).toEqual(expect.any(Array))
+        expect(target?.emotions).not.toContainEqual(expect.objectContaining({ type: 'HEART' }))
+        await expect(thread.getByTestId('emotion-picker')).toHaveCount(1, { timeout: 1500 })
         await expect(guestHeart).toHaveCount(0, { timeout: 1500 })
       }).toPass({ timeout: 20000 })
     })
