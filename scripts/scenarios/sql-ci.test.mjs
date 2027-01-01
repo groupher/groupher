@@ -290,6 +290,58 @@ test('冷与热缓存证据不污染两侧checkout，根目录未跟踪产物仍
   }
 })
 
+test('并行计划必须一致，已选执行器跳过或失败均拒绝汇总', () => {
+  const workflow = readFileSync('.github/workflows/scenario-performance.yml', 'utf8')
+  const gate = workflow
+    .split('      - name: Verify independent plans and every selected executor')[1]
+    .split('        run: |\n')[1]
+    .split('      - uses: actions/checkout@v7')[0]
+  const env = {
+    SQL_RESULT: 'success',
+    BUNDLE_RESULT: 'success',
+    SQL_DOCS: 'false',
+    BUNDLE_DOCS: 'false',
+    SQL_PLAN: 'a'.repeat(64),
+    BUNDLE_PLAN: 'a'.repeat(64),
+    SQL_SELECTED: 'true',
+    BUNDLE_SELECTED: 'true',
+    BUNDLE_SQL_SELECTION: 'true',
+    BUNDLE_BUNDLE_SELECTION: 'true',
+    SQL_MEASURED: 'success',
+    BUNDLE_MEASURED: 'success',
+  }
+  const accepts = (overrides) =>
+    spawnSync('bash', ['-c', gate], { env: { ...env, ...overrides } }).status === 0
+  assert.equal(accepts({}), true)
+  assert.equal(
+    accepts({ SQL_SELECTED: 'false', BUNDLE_SQL_SELECTION: 'false', SQL_MEASURED: 'skipped' }),
+    true,
+  )
+  assert.equal(
+    accepts({
+      SQL_DOCS: 'true',
+      BUNDLE_DOCS: 'true',
+      SQL_PLAN: '',
+      BUNDLE_PLAN: '',
+      SQL_MEASURED: 'skipped',
+      BUNDLE_MEASURED: 'skipped',
+    }),
+    true,
+  )
+  for (const overrides of [
+    { SQL_DOCS: 'true' },
+    { BUNDLE_PLAN: 'b'.repeat(64) },
+    { SQL_PLAN: '', BUNDLE_PLAN: '' },
+    { SQL_MEASURED: 'skipped' },
+    { BUNDLE_MEASURED: 'skipped' },
+    { SQL_RESULT: 'cancelled' },
+    { BUNDLE_RESULT: 'failure' },
+    { BUNDLE_SQL_SELECTION: 'false' },
+  ]) {
+    assert.equal(accepts(overrides), false, JSON.stringify(overrides))
+  }
+})
+
 test('隐藏观测证据显式上传，正式artifact相对路径与汇总输入保持完整', () => {
   const workflow = readFileSync('.github/workflows/scenario-performance.yml', 'utf8')
   const sql = workflow.split('\n  sql:')[1].split('\n  bundle:')[0]

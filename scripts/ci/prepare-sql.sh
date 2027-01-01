@@ -12,7 +12,9 @@ postgres() {
 }
 install_deps() {
   local side=$1 root=$2
-  phase "$side-install" "$root" pnpm install --frozen-lockfile || return
+  if [ "$side" = baseline ]; then
+    phase "$side-install" "$root" pnpm install --frozen-lockfile || return
+  fi
   phase "$side-deps" "$root/backend/api" bash -e -o pipefail -c 'mix deps.get && git diff --exit-code -- mix.lock'
 }
 compile() {
