@@ -36,8 +36,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.SCENARIO_HEAD }}
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && '64' || '0' }}
           persist-credentials: false
+      - name: Verify the pinned PR history before classification
+        if: github.event_name == 'pull_request'
+        run: |
+          [[ "$SCENARIO_BASE" =~ ^[0-9a-f]{40}$ && "$SCENARIO_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$SCENARIO_HEAD"
+          if ! git merge-base --is-ancestor "$SCENARIO_BASE" HEAD; then
+            if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+              git fetch --no-tags --unshallow origin "$SCENARIO_BASE" "$SCENARIO_HEAD"
+            else
+              git fetch --no-tags origin "$SCENARIO_BASE"
+            fi
+          fi
+          git merge-base "$SCENARIO_BASE" HEAD >/dev/null
       - name: Classify with the approved target-branch script
         id: docs
         if: github.event_name == 'pull_request'
@@ -199,7 +212,7 @@ jobs:
         continue-on-error: true
         with:
           path: .playwright/scenarios/sql-ci/cache.json
-          key: sql-shadow-v2-${{ runner.os }}-${{ steps.sql-shadow-key.outputs.key }}
+          key: sql-shadow-v3-${{ runner.os }}-${{ steps.sql-shadow-key.outputs.key }}
       - name: Prepare baseline database
         id: baseline-database
         if: steps.prepare-sql.outputs.baseline == 'success'
@@ -246,7 +259,7 @@ jobs:
         if: success() && steps.sql-shadow-publish.outcome == 'success' && steps.sql-shadow-key.outcome == 'success' && steps.sql-shadow-key.outputs.publish-key != '' && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && hashFiles('.playwright/scenarios/sql-ci/cache.json.publish') != ''
         with:
           path: .playwright/scenarios/sql-ci/cache.json
-          key: sql-shadow-v2-${{ runner.os }}-${{ steps.sql-shadow-key.outputs.publish-key }}
+          key: sql-shadow-v3-${{ runner.os }}-${{ steps.sql-shadow-key.outputs.publish-key }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -324,7 +337,11 @@ jobs:
         if: needs.select.outputs.docs-only != 'true'
         with:
           ref: ${{ env.SCENARIO_HEAD }}
-          fetch-depth: 0
+          sparse-checkout: |
+            .github/actions/setup-bun-runtime
+            scenarios
+            scripts/scenarios
+          fetch-depth: ${{ github.event_name == 'pull_request' && '64' || '0' }}
           persist-credentials: false
       - uses: ./.github/actions/setup-bun-runtime
         if: needs.select.outputs.docs-only != 'true'
@@ -351,6 +368,9 @@ jobs:
               throw Error("plan revision mismatch")
           '
           if [[ "$SCENARIO_BASE" =~ ^0+$ ]]; then SCENARIO_BASE="$SCENARIO_HEAD^"; fi
+          if [[ "$SCENARIO_BASE" =~ ^[0-9a-f]{40}$ ]] && ! git cat-file -e "$SCENARIO_BASE^{commit}"; then
+            git fetch --no-tags --depth=1 origin "$SCENARIO_BASE"
+          fi
           approved_base="$(git rev-parse "$SCENARIO_BASE")"
           if [ "$approved_base" != "$BASELINE" ]; then
             printf '已批准的目标分支提交与计划不一致。\n' >> "$GITHUB_STEP_SUMMARY"

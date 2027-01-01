@@ -79,6 +79,30 @@ test('缓存逐样本对照fresh，耗时漂移不当作确定性漂移，查询
   )
 })
 
+test('事务数与作者查询增长各自触发漂移，旧指纹缓存失效，计时变化仍忽略', () => {
+  const baseline = report('baseline')
+  const previous = cache(baseline)
+  const old = sqlShadow(plan, baseline, report('candidate'), { ...previous, version: 1 })
+  assert.equal(old.cacheValid, false)
+  for (const metric of ['transactions', 'author-query-growth']) {
+    const changed = samples.map((sample) => ({
+      ...sample,
+      metrics: { ...sample.metrics, [metric]: 1 },
+    }))
+    const fresh = report('baseline', changed)
+    const result = sqlShadow(plan, fresh, report('candidate'), previous)
+    assert.equal(result.cache.driftSamples, 2)
+    assert.equal(result.incremental.confusion.falseNegative, 1)
+    assert.equal(result.incremental.confusion.truePositive, 1)
+    const timed = changed.map((sample) => ({
+      ...sample,
+      metrics: { ...sample.metrics, 'query-us': 10, 'decode-us': 20, 'queue-us': 30 },
+    }))
+    const same = sqlShadow(plan, fresh, report('candidate', timed), cache(fresh))
+    assert.equal(same.rows[0].observedChange, false)
+  }
+})
+
 test('跨版本、失败、摘要错误、缺样本和工具链漂移不构成缓存命中', () => {
   for (const raw of [
     report('baseline', samples, { commit: 'other' }),
@@ -276,7 +300,7 @@ test('隐藏观测证据显式上传，正式artifact相对路径与汇总输入
   assert.match(upload, /\.playwright\/scenarios\/sql-ci\/timings.ndjson/)
   assert.match(upload, /\.playwright\/scenarios\/sql-ci\/shadow.json/)
   assert.ok(!sql.includes('sql-shadow-v1-'))
-  assert.match(sql, /sql-shadow-v2-/)
+  assert.match(sql, /sql-shadow-v3-/)
   assert.ok(!/phase sql-timings|path: sql-shadow-cache/.test(sql))
   const directory = mkdtempSync(join(tmpdir(), 'sql-ci-artifact-'))
   try {

@@ -33,7 +33,10 @@ export function deterministicSample(sample) {
     variables: sample.variables,
     comparison: sample.comparison,
     metrics: Object.fromEntries(
-      Object.entries(sample.metrics ?? {}).filter(([key]) => /count$|rows$/.test(key)),
+      Object.entries(sample.metrics ?? {}).filter(
+        ([key]) =>
+          /(?:count|rows)$/.test(key) || key === 'transactions' || key === 'author-query-growth',
+      ),
     ),
     repeatedQueries: sample.repeatedQueries?.map(({ queryUs: _queryUs, ...query }) => query),
   }
@@ -61,7 +64,7 @@ export function incrementalSqlKeys(plan) {
 /** 缓存仅发布候选版本的摘要，不存变量、文档或原始 SQL。 */
 export function sqlCacheProjection(candidate) {
   return {
-    version: 1,
+    version: 2,
     context: {
       commit: candidate.commit,
       side: candidate.side,
@@ -122,7 +125,7 @@ export function sqlShadow(plan, fresh, candidate, cached, timings = []) {
   const candidateValid = candidate?.plan === plan.id && complete(candidate, 'candidate')
   const cacheValid =
     baselineValid &&
-    cached?.version === 1 &&
+    cached?.version === 2 &&
     cached.context?.commit === plan.baseline &&
     cached.context?.side === 'candidate' &&
     cached.context?.sourceValid === true &&
