@@ -107,7 +107,7 @@ jobs:
             echo "- Dependency exact hit: ${DEPS_HIT:-false}"
             echo "- Compiled dependency exact hit: ${BEAM_HIT:-false}"
             echo "- Compiled dependency key: $BEAM_KEY"
-            echo '- Application code is compiled independently in each consumer.'
+            echo '- Consumers validate application inputs and run Mix compile.'
             du -sh deps _build/test
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -115,6 +115,8 @@ jobs:
     name: Validate backend
     runs-on: ubuntu-latest
     needs: setup
+    env:
+      APP_ENV: dev
     defaults:
       run:
         working-directory: backend/api
@@ -123,11 +125,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: pnpm/setup@v3
+      - &pnpm
+        uses: pnpm/setup@v3
         with:
           install: false
-      - uses: ./.github/actions/setup-bun-runtime
-      - name: Install JavaScript dependencies
+      - &bun
+        uses: ./.github/actions/setup-bun-runtime
+      - &install_js
+        name: Install JavaScript dependencies
         working-directory: ${{ github.workspace }}
         run: pnpm install --frozen-lockfile
 
@@ -135,28 +140,21 @@ jobs:
         run: |
           bun ../../packages/contracts/scripts/generate-gate-contract.mjs --check
 
-      - name: Setup Elixir
+      - &setup_beam
+        name: Setup Elixir
         uses: erlef/setup-beam@v1
         with:
           otp-version: '29.1.3'
           elixir-version: '1.20.5'
 
-      - name: Restore cached deps
+      - &restore_deps
+        name: Restore cached deps
         uses: actions/cache/restore@v6
         with:
           path: backend/api/deps
           key: ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-${{ hashFiles('backend/api/mix.lock', 'backend/api/mix.exs') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-
-
-      - name: Restore compiled dependencies
-        id: beam_cache
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            backend/api/_build/test/lib/*
-            !backend/api/_build/*/lib/groupher_server
-          key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-deps-v2-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
 
       - name: Restore compiled dev dependencies
         uses: actions/cache/restore@v6
@@ -166,8 +164,32 @@ jobs:
             !backend/api/_build/dev/lib/groupher_server
           key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-dev-deps-v1-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
 
-      - name: Ensure dependencies are synced
-        run: mix deps.get
+      - &sync_deps
+        name: Ensure dependencies are synced
+        run: |
+          mix deps.get
+          git diff --exit-code -- mix.lock
+
+      - &app_key
+        name: Identify exact application inputs
+        id: app_inputs
+        run: |
+          key=$(MIX_ENV="$APP_ENV" node ../../scripts/ci/elixir-app-cache.mjs key)
+          [[ "$key" =~ ^[0-9a-f]{64}$ ]]
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - &app_cache
+        name: Restore compiled application
+        id: app_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: backend/api/_build/${{ env.APP_ENV }}/lib/groupher_server
+          key: backend-app-v1-${{ env.APP_ENV }}-${{ steps.app_inputs.outputs.key }}
+
+      - &prepare
+        name: Compile application and start PostgreSQL in parallel
+        id: prepare
+        run: bash ../../scripts/ci/prepare-backend.sh
 
       - name: Check backend source style
         env:
@@ -192,27 +214,51 @@ jobs:
             mix format --check-formatted $files
           fi
 
-      - name: Compile without warnings
-        run: mix compile --warnings-as-errors
-
       - name: Check CMS pipeline and Command inventories
         run: |
           mix cms.pipeline.check --check
           mix cms.command.pipeline --check
 
-      - name: Start PostgreSQL with pg_roaringbitmap
-        working-directory: ${{ github.workspace }}
-        run: |
-          docker build -t groupher-postgres:15-roaringbitmap -f ops/postgres/Dockerfile ops/postgres
-          docker run --detach --name groupher-postgres --publish 5432:5432 \
-            --env POSTGRES_USER=postgres \
-            --env POSTGRES_PASSWORD=postgres \
-            --env POSTGRES_DB=groupher_server_test \
-            groupher-postgres:15-roaringbitmap
-          until docker exec groupher-postgres pg_isready -U postgres -d groupher_server_test; do sleep 1; done
-
       - name: Verify migrations from a fresh database
         run: bash scripts/fresh_db_migrations.sh
+
+      - &save_app
+        name: Save validated application
+        if: steps.prepare.outputs.recorded == 'true' && steps.app_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: backend/api/_build/${{ env.APP_ENV }}/lib/groupher_server
+          key: ${{ steps.app_cache.outputs.cache-primary-key }}
+
+  integration:
+    name: Verify Seed and Workspace access
+    runs-on: ubuntu-latest
+    needs: setup
+    env:
+      APP_ENV: test
+    defaults:
+      run:
+        working-directory: backend/api
+    steps:
+      - uses: actions/checkout@v7
+      - *pnpm
+      - *bun
+      - *install_js
+      - *setup_beam
+      - *restore_deps
+      - &restore_test_deps
+        name: Restore compiled dependencies
+        id: beam_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            backend/api/_build/test/lib/*
+            !backend/api/_build/*/lib/groupher_server
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-deps-v2-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
+      - *sync_deps
+      - *app_key
+      - *app_cache
+      - *prepare
 
       - name: Verify seed concurrency on a disposable database
         env:
@@ -232,6 +278,8 @@ jobs:
           (cd backend/api && mix ecto.create --quiet && mix ecto.migrate --quiet)
           pnpm exec playwright test -c frontend/e2e/playwright.config.ts --reporter=list
 
+      - *save_app
+
   test:
     name: Run tests (partition ${{ matrix.partition }}/8)
     runs-on: ubuntu-latest
@@ -241,62 +289,32 @@ jobs:
       matrix:
         partition: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
-      MIX_TEST_PARTITION: ${{ matrix.partition }}
-      TEST_DB_NAME: groupher_server_test_${{ matrix.partition }}
+      APP_ENV: test
     defaults:
       run:
         working-directory: backend/api
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-
-      - name: Setup Elixir
-        uses: erlef/setup-beam@v1
-        with:
-          otp-version: '29.1.3'
-          elixir-version: '1.20.5'
-
-      - name: Restore cached deps
-        uses: actions/cache/restore@v6
-        with:
-          path: backend/api/deps
-          key: ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-${{ hashFiles('backend/api/mix.lock', 'backend/api/mix.exs') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-
-
-      - name: Restore compiled dependencies
-        id: beam_cache
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            backend/api/_build/test/lib/*
-            !backend/api/_build/*/lib/groupher_server
-          key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-deps-v2-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
-
-      - name: Ensure dependencies are synced
-        run: mix deps.get
-
-      - name: Start PostgreSQL with pg_roaringbitmap
-        working-directory: ${{ github.workspace }}
-        run: |
-          docker build -t groupher-postgres:15-roaringbitmap -f ops/postgres/Dockerfile ops/postgres
-          docker run --detach --name groupher-postgres --publish 5432:5432 \
-            --env POSTGRES_USER=postgres \
-            --env POSTGRES_PASSWORD=postgres \
-            --env POSTGRES_DB=groupher_server_test \
-            groupher-postgres:15-roaringbitmap
-          until docker exec groupher-postgres pg_isready -U postgres -d groupher_server_test; do sleep 1; done
-
-      - uses: pnpm/setup@v3
-        with:
-          install: false
-
-      - uses: ./.github/actions/setup-bun-runtime
-
+          fetch-depth: 2
+      - *setup_beam
+      - *restore_deps
+      - *restore_test_deps
+      - *sync_deps
+      - *pnpm
+      - *bun
       - name: Install JavaScript dependencies for Production Seed and MCP contract tests
         working-directory: ${{ github.workspace }}
         run: pnpm install --frozen-lockfile --filter @groupher/backend-auth... --filter @groupher/publisher... --filter @groupher/mcp-server... --filter @groupher/edge-router...
+
+      - *app_key
+      - *app_cache
+      - *prepare
+
+      - name: Set isolated partition identity after compilation
+        run: |
+          echo "MIX_TEST_PARTITION=${{ matrix.partition }}" >> "$GITHUB_ENV"
+          echo "TEST_DB_NAME=groupher_server_test_${{ matrix.partition }}" >> "$GITHUB_ENV"
 
       - name: Verify MCP tools contracts and Worker behavior
         working-directory: ${{ github.workspace }}
