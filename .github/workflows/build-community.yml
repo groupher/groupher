@@ -66,9 +66,39 @@ jobs:
         if: steps.docs.outputs.docs-only != 'true' && (steps.plan.outputs.affected == 'true')
         run: pnpm run build:prod:community
 
-      - name: Install Chromium for hydration checks
+      - name: Identify the runner image for the browser dependency cache
+        id: browser-image
         if: steps.docs.outputs.docs-only != 'true' && (steps.plan.outputs.affected == 'true')
-        run: pnpm exec playwright install --with-deps chromium
+        run: |
+          if [ -n "${ImageOS:-}" ] && [ -n "${ImageVersion:-}" ]; then
+            index=$(bash scripts/ci/apt-index-key.sh)
+            if [ -z "$index" ]; then exit 0; fi
+            echo "image=$ImageOS-$ImageVersion-$index" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore browser system package downloads
+        if: steps.docs.outputs.docs-only != 'true' && (steps.plan.outputs.affected == 'true') && steps.browser-image.outputs.image != ''
+        id: browser-apt
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/groupher-playwright-apt/*.deb
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-${{ hashFiles('pnpm-lock.yaml', 'scripts/ci/prepare-playwright.sh', 'scripts/ci/verify-apt-archives.py') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-
+      - name: Install Chromium for hydration checks
+        id: prepare
+        if: steps.docs.outputs.docs-only != 'true' && (steps.plan.outputs.affected == 'true')
+        env:
+          PLAYWRIGHT_APT_PUBLISH: ${{ steps.browser-apt.outputs.cache-hit != 'true' }}
+          PLAYWRIGHT_APT_CACHE: ${{ steps.browser-image.outputs.image != '' && format('{0}/groupher-playwright-apt', runner.temp) || '' }}
+        run: bash scripts/ci/prepare-playwright.sh
+      - name: Save verified browser system package downloads
+        if: steps.docs.outputs.docs-only != 'true' && (steps.plan.outputs.affected == 'true') && steps.browser-image.outputs.image != '' && steps.prepare.outputs.apt-cache-ready == 'true' && steps.browser-apt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/groupher-playwright-apt/*.deb
+          key: ${{ steps.browser-apt.outputs.cache-primary-key }}
 
       - name: Verify Community development SSR against GraphQL fixtures
         id: ssr
