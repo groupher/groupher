@@ -89,13 +89,9 @@ defmodule GroupherServer.Test.CMS.Press do
 
   test "site manifest collects public Articles across more than one page",
        ~m(community user)a do
-    record_press_settings(:before_fixture)
-
     for _ <- 1..100 do
       mock_article(:post, community, user)
     end
-
-    record_press_settings(:before_manifest)
 
     assert {:ok, %{items: items}} = CMS.Press.site_manifest(community)
     assert length(items) == 101
@@ -477,42 +473,5 @@ defmodule GroupherServer.Test.CMS.Press do
                user,
                Ecto.UUID.generate()
              )
-  end
-
-  defp record_press_settings(stage) do
-    if Application.get_env(:groupher_server, :press_diagnostic, false) do
-      metadata =
-        try do
-          case Repo.one(
-                 from(_ in "pg_settings",
-                   limit: 1,
-                   select:
-                     {fragment("current_setting('statement_timeout')"),
-                      fragment("current_setting('lock_timeout')"), fragment("pg_backend_pid()")}
-                 )
-               ) do
-            {statement, lock, pid} ->
-              %{
-                available: true,
-                statement_timeout: statement,
-                lock_timeout: lock,
-                postgres_pid: pid
-              }
-
-            _ ->
-              %{available: false}
-          end
-        rescue
-          _ -> %{available: false}
-        end
-
-      :telemetry.execute(
-        [:groupher, :press_diagnostic, :settings],
-        %{},
-        Map.put(metadata, :stage, stage)
-      )
-    end
-
-    :ok
   end
 end

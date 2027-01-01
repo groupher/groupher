@@ -337,11 +337,8 @@ jobs:
         run: |
           test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
           echo 'mode=' >> "$GITHUB_OUTPUT"
-          echo 'press=false' >> "$GITHUB_OUTPUT"
           subject="$(git show -s --format=%s "$PR_HEAD")"
-          if [[ "$subject" == *'[press-count-probe-v1]'* ]]; then
-            echo 'press=true' >> "$GITHUB_OUTPUT"
-          elif [[ "$subject" == *'[testgraph-credentials-v1]'* ]]; then
+          if [[ "$subject" == *'[testgraph-credentials-v1]'* ]]; then
             echo 'mode=credentials' >> "$GITHUB_OUTPUT"
           elif [[ "$EVENTHUB_LABEL" == true ]]; then
             echo 'mode=eventhub' >> "$GITHUB_OUTPUT"
@@ -402,23 +399,7 @@ jobs:
           MIX_ENV: test
           TESTGRAPH_API: ${{ github.workspace }}/backend/api
           TESTGRAPH_EVENTS: ${{ runner.temp }}/backend-events.jsonl
-          PRESS_DIAG: ${{ steps.probe.outputs.press == 'true' && matrix.partition == 8 }}
-          PRESS_DIAG_PATH: ${{ runner.temp }}/press-native.jsonl
-        run: |
-          if [ "$PRESS_DIAG" = true ]; then
-            elixir -r ../../scripts/ci/press-diagnostic.exs -r ../../scripts/testgraph/formatter.exs -S mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1 --formatter ExUnit.CLIFormatter --formatter TestGraph.Formatter --formatter GroupherPressDiagnostic
-          else
-            elixir -r ../../scripts/testgraph/formatter.exs -S mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1 --formatter ExUnit.CLIFormatter --formatter TestGraph.Formatter
-          fi
-
-      - name: Upload native Press error observations
-        if: ${{ !cancelled() && steps.probe.outputs.press == 'true' && matrix.partition == 8 }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: press-native-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/press-native.jsonl
-          if-no-files-found: error
-          retention-days: 7
+        run: elixir -r ../../scripts/testgraph/formatter.exs -S mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1 --formatter ExUnit.CLIFormatter --formatter TestGraph.Formatter
 
       - name: Record native completion time
         if: ${{ !cancelled() && steps.probe.outputs.mode != '' }}
@@ -426,7 +407,6 @@ jobs:
         run: echo "NATIVE_MS=$(($(date +%s%3N) - TESTGRAPH_STARTED_MS))" >> "$GITHUB_ENV"
 
       - name: Verify Search cutover on a disposable database
-        id: search_cutover
         if: matrix.partition == 7
         env:
           MIX_ENV: test
@@ -437,46 +417,6 @@ jobs:
           result_log="$(mktemp)"
           mix test test/groupher_server/search/switch_proof_test.exs test/groupher_server/search/comment_index_test.exs --only search_cutover --exclude skip_ci --max-cases 1 --max-failures 1 --no-color | tee "$result_log"
           grep -Eq '^Result: 2 passed(, [0-9]+ excluded)?$' "$result_log"
-
-      - name: Reproduce Press crossing page on a fresh database
-        id: press_probe
-        if: ${{ success() && steps.probe.outputs.press == 'true' && matrix.partition == 7 && steps.native_tests.outcome == 'success' && steps.search_cutover.outcome == 'success' }}
-        timeout-minutes: 5
-        env:
-          MIX_ENV: test
-          TESTGRAPH_API: ${{ github.workspace }}/backend/api
-          TESTGRAPH_EVENTS: ${{ runner.temp }}/press-isolated-events.jsonl
-          PRESS_DIAG_PATH: ${{ runner.temp }}/press-isolated.jsonl
-        run: |
-          set -euo pipefail
-          export TEST_DB_NAME="groupher_migration_smoke_press_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
-          unset MIX_TEST_PARTITION
-          mix run --no-start -e 'cfg = GroupherServer.Repo.config(); db = System.fetch_env!("TEST_DB_NAME"); valid = Mix.env() == :test and cfg[:hostname] == "localhost" and cfg[:port] == 5432 and cfg[:database] == db and is_nil(cfg[:url]) and Regex.match?(~r/\Agroupher_migration_smoke_press_[0-9]+_[0-9]+\z/, db); unless valid and Ecto.Adapters.Postgres.storage_status(cfg) == :down, do: raise("Press probe needs a fresh isolated database")'
-          cleanup() {
-            original=$?
-            trap - EXIT
-            set +e
-            clean=false
-            if mix ecto.drop --quiet >/dev/null 2>&1; then clean=true; fi
-            printf '{"cleanup_ok":%s,"original_exit":%s}\n' "$clean" "$original" > "$RUNNER_TEMP/press-isolated-cleanup.json"
-            if [ "$original" -ne 0 ]; then exit "$original"; fi
-            if [ "$clean" = true ]; then exit 0; else exit 1; fi
-          }
-          trap cleanup EXIT
-          elixir -r ../../scripts/ci/press-diagnostic.exs -r ../../scripts/testgraph/formatter.exs -S mix test test/groupher_server/cms/press_test.exs:90 --seed 569765 --exclude skip_ci --max-cases 8 --max-failures 1 --formatter ExUnit.CLIFormatter --formatter TestGraph.Formatter --formatter GroupherPressDiagnostic
-          node -e 'const fs=require("node:fs");const read=p=>fs.readFileSync(p,"utf8").trim().split("\n").map(JSON.parse);const e=read(process.env.TESTGRAPH_EVENTS),t=e.filter(x=>x.name),p=t.filter(x=>x.status==="passed"),d=read(process.env.PRESS_DIAG_PATH),c=d.filter(x=>x.kind==="context"),s=d.filter(x=>x.kind==="suite_finish");if(p.length!==1||p[0].name!=="test site manifest collects public Articles across more than one page"||p[0].module!=="GroupherServer.Test.CMS.Press"||p[0].file!=="test/groupher_server/cms/press_test.exs"||t.filter(x=>x.status==="excluded").length!==16||t.some(x=>!["passed","excluded"].includes(x.status))||e.filter(x=>x.suite).length!==1||c.length!==1||c[0].database!==process.env.TEST_DB_NAME||s.length!==1||s[0].seed!==569765)throw Error("Press isolated target validation failed");console.log(JSON.stringify({passed:1,excluded:16,seed:s[0].seed,database:c[0].database,system_pid:c[0].system_pid}))'
-
-      - name: Upload isolated Press error observations
-        if: ${{ !cancelled() && steps.probe.outputs.press == 'true' && matrix.partition == 7 && steps.press_probe.outcome != 'skipped' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: press-isolated-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/press-isolated.jsonl
-            ${{ runner.temp }}/press-isolated-events.jsonl
-            ${{ runner.temp }}/press-isolated-cleanup.json
-          if-no-files-found: error
-          retention-days: 7
 
       - name: Record native comparison evidence
         if: ${{ !cancelled() && steps.probe.outputs.mode != '' && (steps.native_tests.outcome == 'success' || steps.native_tests.outcome == 'failure') }}
