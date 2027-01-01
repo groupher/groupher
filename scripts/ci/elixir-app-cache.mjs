@@ -1,6 +1,6 @@
-// 完整应用缓存只接受内容、工具链和编译环境完全相同的输入；Mix 编译仍正常执行。
-import { createHash } from 'node:crypto'
+// 应用缓存核对编译输入、工具链与环境。test 仅排除普通运行时测试脚本，Mix 编译照常执行。
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   existsSync,
   lstatSync,
@@ -15,7 +15,12 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const digest = (value) => createHash('sha256').update(value).digest('hex')
-/** 计算完整后端文件、工具链和编译环境的内容身份，不输出环境原值。 */
+// Mix 编译 lib/test 的 .ex，普通 ExUnit 脚本由 mix test 在运行时加载。
+const runtimeTest = (file) =>
+  /^backend\/api\/test\/(?:.+\/)?[^/]+_test\.exs$/.test(file) &&
+  !/\/(?:support|fixtures|helpers?)\//.test(file)
+
+/** 计算完整后端编译输入、工具链和环境的内容身份，不输出环境原值。 */
 export function inputs(root, env = process.env, toolchain) {
   const mixEnv = env.MIX_ENV ?? 'dev'
   if (!['dev', 'test'].includes(mixEnv)) throw new Error('应用缓存仅支持 MIX_ENV=dev 或 test')
@@ -42,10 +47,18 @@ export function inputs(root, env = process.env, toolchain) {
     'GITHUB_ACTIONS',
     'GROUPHER_E2E_SEED',
   ])
-  const entries = files.map((file) => {
+  let includeTests = mixEnv !== 'test'
+  const allEntries = files.map((file) => {
     const target = path.join(root, file)
     if (!lstatSync(target).isFile()) throw new Error(`缓存输入必须为普通文件：${file}`)
     const content = readFileSync(target)
+    // 编译模块或配置显式引用测试脚本时，保守保留全部脚本身份。
+    if (
+      !includeTests &&
+      /^(?:backend\/api\/(?:lib|test)\/.*\.ex|backend\/api\/config\/.*\.exs|backend\/api\/mix\.exs)$/.test(file) &&
+      /(?:[a-zA-Z0-9*]\w*_test\.exs|\*\.exs)/.test(content.toString())
+    )
+      includeTests = true
     // DB_NAME 和运行 ID 只用于隔离运行时配置，不参与编译缓存身份。
     for (const match of content
       .toString()
@@ -53,13 +66,14 @@ export function inputs(root, env = process.env, toolchain) {
       variables.add(match[1])
     return { file, hash: digest(content) }
   })
+  const entries = includeTests ? allEntries : allEntries.filter(({ file }) => !runtimeTest(file))
   variables.delete('DB_NAME')
   variables.delete('GITHUB_RUN_ID')
   const environment = Object.fromEntries(
     [...variables].sort().map((key) => [key, env[key] ?? null]),
   )
   const identity = {
-    version: 1,
+    version: mixEnv === 'test' ? 2 : 1,
     root,
     platform: process.platform,
     arch: process.arch,
@@ -78,7 +92,12 @@ export function inputs(root, env = process.env, toolchain) {
     environment,
     entries,
   }
-  return { mixEnv, entries, key: digest(JSON.stringify(identity)) }
+  return {
+    mixEnv,
+    ...(mixEnv === 'test' ? { version: identity.version } : {}),
+    entries,
+    key: digest(JSON.stringify(identity)),
+  }
 }
 
 /** 定位本树专属的应用缓存，拒绝跨目录符号链接。 */
@@ -120,6 +139,7 @@ export function restore(root, current) {
     JSON.stringify(
       beams.map((file) => ({ file, hash: digest(readFileSync(path.join(app, 'ebin', file))) })),
     ) !== JSON.stringify(saved?.beams) ||
+    saved?.version !== current.version ||
     saved?.key !== current.key ||
     JSON.stringify(saved?.entries?.map(({ file, hash }) => ({ file, hash }))) !==
       JSON.stringify(current.entries)

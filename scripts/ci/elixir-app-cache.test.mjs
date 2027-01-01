@@ -6,6 +6,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
@@ -13,6 +14,7 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+
 import { inputs, record, restore, cachePaths } from './elixir-app-cache.mjs'
 
 // 无数据库、依赖或监听器的真实 Mix 编译，核对清单行为及运行时配置。
@@ -130,4 +132,76 @@ end
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('test v2 只复用普通 ExUnit 脚本变更，已编译模块与环境仍严格失效', (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'groupher-test-cache-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const api = path.join(root, 'backend/api')
+  const env = { MIX_ENV: 'test', TEST_SAMPLE: 'one' }
+  const key = () => inputs(root, env, 'fixture-toolchain')
+  const write = (file, value) => {
+    const target = path.join(api, file)
+    mkdirSync(path.dirname(target), { recursive: true })
+    writeFileSync(target, value)
+  }
+  execFileSync('git', ['init', '-q', root])
+  write('.gitignore', '_build/\n')
+  write('mix.exs', 'String.ends_with?(file, "_test.exs")')
+  write('lib/app.ex', 'defmodule App do\nend')
+  write('test/topic_test.exs', 'System.get_env("TEST_SAMPLE")')
+  write('test/support/support_test.exs', 'support')
+  write('test/fixtures/data_test.exs', 'fixtures')
+  write('test/helper/fixture_test.exs', 'helper')
+  write('test/helpers/fixture_test.exs', 'helpers')
+  write('test/test_helper.exs', 'helper')
+  write('test/other.ex', 'compiled')
+  const original = key()
+  assert.equal(original.version, 2)
+  assert.ok(!original.entries.some(({ file }) => file.endsWith('/topic_test.exs')))
+  const { app, manifest } = cachePaths(root, 'test')
+  mkdirSync(path.join(app, 'ebin'), { recursive: true })
+  mkdirSync(path.join(app, '.mix'), { recursive: true })
+  writeFileSync(path.join(app, '.mix/compile.elixir'), 'compiled')
+  writeFileSync(path.join(app, 'ebin/app.beam'), 'beam')
+  record(root, original)
+  write('test/topic_test.exs', 'System.get_env("TEST_SAMPLE")\n# changed assertion')
+  assert.equal(key().key, original.key)
+  const mtime = new Date(Date.now() + 5000)
+  const testFile = path.join(api, 'test/topic_test.exs')
+  utimesSync(testFile, mtime, mtime)
+  assert.equal(restore(root, key()), true)
+  assert.equal(readFileSync(testFile, 'utf8').includes('changed assertion'), true)
+  assert.equal(Math.round(statSync(testFile).mtimeMs), mtime.getTime())
+  env.TEST_SAMPLE = 'two'
+  assert.notEqual(key().key, original.key)
+  env.TEST_SAMPLE = 'one'
+  assert.notEqual(inputs(root, { ...env, MIX_ENV: 'dev' }, 'fixture-toolchain').key, original.key)
+  for (const file of [
+    'test/support/support_test.exs',
+    'test/fixtures/data_test.exs',
+    'test/helper/fixture_test.exs',
+    'test/helpers/fixture_test.exs',
+    'mix.exs',
+    'test/test_helper.exs',
+    'test/other.ex',
+    'lib/app.ex',
+  ]) {
+    const previous = readFileSync(path.join(api, file), 'utf8')
+    write(file, previous + '\n# edit')
+    assert.notEqual(key().key, original.key)
+    write(file, previous)
+  }
+  write('lib/app.ex', '@external_resource "test/topic_test.exs"')
+  const linked = key()
+  write('test/topic_test.exs', 'new external data')
+  assert.notEqual(key().key, linked.key)
+  write('lib/app.ex', 'defmodule App do\nend')
+  write('mix.exs', 'Code.require_file("test/topic_test.exs")')
+  const script = key()
+  write('test/topic_test.exs', 'changed script')
+  assert.notEqual(key().key, script.key)
+  const saved = JSON.parse(readFileSync(manifest, 'utf8'))
+  writeFileSync(manifest, JSON.stringify({ ...saved, version: 1 }))
+  assert.equal(restore(root, original), false)
 })
