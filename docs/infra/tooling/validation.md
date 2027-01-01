@@ -88,7 +88,7 @@ Scale the explanation and checks to the risk. AI advice alone is not evidence; t
 在当前工作树确认根 package.json 提供 `verify:affected`、[入口脚本](../../../scripts/verify-affected.mjs)识别 `--testgraph` 且[本地实现](../../../scripts/testgraph/daily.mjs)可用。按既有要求准备本工作树的独立测试库。执行验证需已有任务授权，查询已有状态不启动验证。
 
 - 本地后端日常使用 `pnpm verify:affected --backend --testgraph`，默认复用本树的 `default` 周期。每次优先回放失败，再反馈直接相关测试。没有可信候选时全量回退。用 `node scripts/testgraph/continuous.mjs` 只读查进度。反馈退出 0 仍可能为 `pending`。
-- 交付执行 `pnpm verify:affected --backend --testgraph --finalize`，按首次基线核对累计输入及完整后端身份。确认退出 0 且状态查询 `acceptedCurrent: true`，另外兑现 SQL、场景和 CI 义务。失败时修复后在同周期重试。完成后下一次执行开始新周期。并行任务每轮和交付都指定同一个独立的 `--continuous <名称>`。
+- 交付执行 `pnpm verify:affected --backend --testgraph --finalize`，按首次基线核对累计输入及完整后端身份。确认退出 0 且状态查询 `acceptedCurrent: true`，另外兑现 SQL、场景和 CI 义务。失败时修复后在同周期重试。默认周期完成后下一次执行自动开始新周期。并行任务每轮和交付都指定同一个独立的 `--continuous <名称>`，使用 `node scripts/testgraph/continuous.mjs <名称>` 查询。显式命名周期完成后必须换新名称。
 - 单次加 `--no-continuous` 使用原有 TestGraph 范围，独立全量使用 `--full`。两者均不结清默认周期。前端、混合入口、原生 Mix 和正式 CI 不默认进入连续模式。详见[周期与退出](../../../scripts/testgraph/README.md#本地连续反馈)。
 - 手动验收连续开发流程可运行 [五步对照](../../../scripts/testgraph/continuous-check.mjs)（`node scripts/testgraph/continuous-check.mjs`）。在临时 Git 仓库中用真实 Mix 分别跑无档案和已有档案两组，每组对比日常验证与连续模式。第三步引入错误，第四步改动另一模块，第五步修复并核对三项测试。统计命令墙钟，已有档案组不计预热。小项目结果仅验证流程，不能外推业务收益。
 - 未接入或观测路径异常时，下一次获授权的验证去掉 `--testgraph` 及周期参数，保留原范围，交付时显式加 `--full`。若没有 `verify:affected`，沿用该分支既有后端验收入口。已执行的失败仍须处理，不因收据缺失或 Hub 离线重跑，不用局部通过覆盖失败。正式 CI、独立对照、真实数据库和 SQL 性能要求不变。
