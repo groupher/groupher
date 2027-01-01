@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { merge } from '../../frontend/e2e/ci/browser-shards.mjs'
+import { merge, shardFiles } from '../../frontend/e2e/ci/browser-shards.mjs'
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -63,6 +63,13 @@ test('仅普通 PR 按文件分片，其他入口保持单次执行', () => {
       assert.deepEqual(shards({ event_name }, {}), ['single'])
     }
   }
+})
+
+test('Docs marker 由第 2 片执行，默认第 3 片排除该文件', () => {
+  const file = '**/workspace/docs-marker.live.spec.ts'
+  assert.ok(!shardFiles('1').testMatch.includes(file))
+  assert.ok(shardFiles('2').testMatch.includes(file))
+  assert.ok(shardFiles('3').testIgnore.includes(file))
 })
 
 test('三片合并核对原生全量清单、身份和尝试，拒绝漏跑、重复与错片', () => {

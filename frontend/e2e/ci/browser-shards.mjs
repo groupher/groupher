@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-// 653a418 / 53128835947，按文件累计耗时分配给 3 台独立 runner。
+// 53137894076、53139303490 的文件耗时与各片准备耗时用于平衡 3 台 runner。
 // 新文件默认进入第 3 片。每个文件始终由一个 worker 串行执行。
 const groups = {
   1: ['workspace/monitor', 'community/inbox', 'workspace/kanban'],
@@ -12,6 +12,7 @@ const groups = {
     'community/post/interactions',
     'workspace/widget-installation',
     'workspace/info',
+    'workspace/docs-marker',
     'community/about',
     'community/post/regressions',
     'community/private-ticket',
