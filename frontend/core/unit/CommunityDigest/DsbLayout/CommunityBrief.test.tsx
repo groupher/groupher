@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
+import ClassicBrief from '../ClassicLayout/CommunityBrief'
 import CommunityBrief from './CommunityBrief'
 
 const state = vi.hoisted(() => ({
@@ -8,6 +9,12 @@ const state = vi.hoisted(() => ({
   canAccess: false,
 }))
 
+vi.mock('~/hooks/useHover', () => ({ default: () => [null, false] }))
+vi.mock('~/unit/CommunityBrand', () => ({ default: () => null }))
+vi.mock('../salon/classic_layout/community_brief', () => ({
+  default: () => ({}),
+  cn: (...values: string[]) => values.filter(Boolean).join(' '),
+}))
 vi.mock('~/unit/DsbThread/SideMenu/useWorkspaceMenuAccess', () => ({
   default: () => ({ canAccess: () => state.canAccess }),
 }))
@@ -33,16 +40,24 @@ vi.mock('../salon/dashboard_layout/community_brief', () => ({
   cn: (...values: string[]) => values.filter(Boolean).join(' '),
 }))
 
+beforeEach(() => {
+  state.homepage = undefined
+  state.canAccess = false
+})
+
 it.each([undefined, null, '', '   '])(
   'keeps a new community menu usable without homepage %s',
   (value) => {
     state.homepage = value
-    render(<CommunityBrief />)
+    const classic = within(render(<ClassicBrief />).container)
+    const workspace = within(render(<CommunityBrief />).container)
+    expect(classic.queryByRole('link', { name: '返回官网' })).not.toBeInTheDocument()
+    expect(classic.getByRole('link', { name: '社区主页' })).toHaveAttribute('href', '/dev')
 
     expect(
-      screen.queryByRole('link', { name: 'dsb.community_brief.back_home' }),
+      workspace.queryByRole('link', { name: 'dsb.community_brief.back_home' }),
     ).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'dsb.community_brief.github' })).toHaveAttribute(
+    expect(workspace.getByRole('link', { name: 'dsb.community_brief.github' })).toHaveAttribute(
       'href',
       'https://example.test/dev',
     )
@@ -51,17 +66,21 @@ it.each([undefined, null, '', '   '])(
 
 it('links to the configured homepage', () => {
   state.homepage = ' https://example.com '
-  render(<CommunityBrief />)
-
-  expect(screen.getByRole('link', { name: 'dsb.community_brief.new_community' })).toHaveAttribute(
+  const classic = within(render(<ClassicBrief />).container)
+  const workspace = within(render(<CommunityBrief />).container)
+  expect(classic.getByRole('link', { name: '返回官网' })).toHaveAttribute(
     'href',
-    'https://apply.example.test/apply',
+    'https://example.com',
   )
-  expect(screen.getByRole('link', { name: 'dsb.community_brief.about' })).toHaveAttribute(
+
+  expect(
+    workspace.getByRole('link', { name: 'dsb.community_brief.new_community' }),
+  ).toHaveAttribute('href', 'https://apply.example.test/apply')
+  expect(workspace.getByRole('link', { name: 'dsb.community_brief.about' })).toHaveAttribute(
     'href',
     'https://example.test/dev/about',
   )
-  expect(screen.getByRole('link', { name: 'dsb.community_brief.back_home' })).toHaveAttribute(
+  expect(workspace.getByRole('link', { name: 'dsb.community_brief.back_home' })).toHaveAttribute(
     'href',
     'https://example.com',
   )
