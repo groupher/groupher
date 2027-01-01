@@ -47,8 +47,15 @@ jobs:
         name: Verify the pinned PR history before classification
         if: github.event_name == 'pull_request'
         run: |
+          set -euo pipefail
           [[ "$SCENARIO_BASE" =~ ^[0-9a-f]{40}$ && "$SCENARIO_HEAD" =~ ^[0-9a-f]{40}$ ]]
           test "$(git rev-parse HEAD)" = "$SCENARIO_HEAD"
+          if ! git merge-base --is-ancestor "$SCENARIO_BASE" HEAD; then
+            if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+              # 长 PR 先补一批历史；分叉或更深的历史仍由完整获取兜底。
+              git fetch --no-tags --deepen=128 origin "$SCENARIO_BASE" "$SCENARIO_HEAD"
+            fi
+          fi
           if ! git merge-base --is-ancestor "$SCENARIO_BASE" HEAD; then
             if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
               git fetch --no-tags --unshallow origin "$SCENARIO_BASE" "$SCENARIO_HEAD"

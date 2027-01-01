@@ -290,6 +290,59 @@ test('冷与热缓存证据不污染两侧checkout，根目录未跟踪产物仍
   }
 })
 
+test('性能计划按需加深真实 PR 历史，保持固定版本和完整累计差异', () => {
+  const workflow = readFileSync('.github/workflows/scenario-performance.yml', 'utf8')
+  const body = workflow.match(/Verify the pinned PR history[^]*?run: \|\n([^]*?)\n      - &classify/)[1]
+  const directory = mkdtempSync(join(tmpdir(), 'sql-ci-history-'))
+  const origin = join(directory, 'origin')
+  const git = (cwd, args, input) => {
+    const result = spawnSync('git', args, { cwd, input, encoding: 'utf8' })
+    assert.equal(result.status, 0, result.stderr)
+    return result.stdout.trim()
+  }
+  try {
+    mkdirSync(origin)
+    git(origin, ['init', '--quiet', '--initial-branch=main'])
+    let stream = ''
+    for (let index = 1; index <= 400; index++) {
+      stream += `commit refs/heads/main\nmark :${index}\ncommitter Test <test@example.com> ${index} +0000\ndata 6\nchange\n`
+      if (index > 1) stream += `from :${index - 1}\n`
+      stream += `M 100644 inline file\ndata ${String(index).length}\n${index}\n\n`
+    }
+    stream += 'commit refs/heads/diverged\ncommitter Test <test@example.com> 401 +0000\ndata 6\nbranch\nfrom :270\nM 100644 inline other\ndata 1\nx\n\n'
+    git(origin, ['fast-import', '--quiet'], stream)
+    const head = git(origin, ['rev-parse', 'main'])
+    for (const [name, baseRef, remainsShallow] of [
+      ['near', 'main~129', true],
+      ['deep', 'main~300', false],
+      ['diverged', 'diverged', false],
+    ]) {
+      const checkout = join(directory, name)
+      git(directory, ['clone', '--quiet', '--depth=128', '--branch=main', `file://${origin}`, checkout])
+      const base = git(origin, ['rev-parse', baseRef])
+      const run = (overrides = {}) =>
+        spawnSync('bash', ['-c', body], {
+          cwd: checkout,
+          env: { ...process.env, SCENARIO_BASE: base, SCENARIO_HEAD: head, ...overrides },
+          encoding: 'utf8',
+        })
+      const result = run()
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(git(checkout, ['rev-parse', '--is-shallow-repository']), String(remainsShallow))
+      assert.equal(
+        git(checkout, ['diff', `${base}...${head}`]),
+        git(origin, ['diff', `${base}...${head}`]),
+      )
+      assert.equal(git(checkout, ['rev-parse', 'HEAD']), head)
+      assert.notEqual(run({ SCENARIO_HEAD: base }).status, 0)
+      assert.notEqual(run({ SCENARIO_BASE: 'invalid' }).status, 0)
+      assert.notEqual(run({ SCENARIO_BASE: 'f'.repeat(40) }).status, 0)
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
 test('并行计划必须一致，已选执行器跳过或失败均拒绝汇总', () => {
   const workflow = readFileSync('.github/workflows/scenario-performance.yml', 'utf8')
   const gate = workflow
