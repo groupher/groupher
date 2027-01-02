@@ -66,11 +66,11 @@ test('真实merge上下文只容许任一父提交已有调用，拒绝重复和
   writeFileSync(file, left)
   git('add', '.')
   commit('local')
-  const merge = spawnSync('git', ['merge', '--no-commit', '--no-ff', incoming], {
+  const merge = spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'merge', '--no-commit', '--no-ff', incoming], {
     cwd,
     encoding: 'utf8',
   })
-  assert.equal(merge.status, 1, 'fixture需要真实未决merge上下文')
+  assert.equal(merge.status, 1, `fixture需要真实未决merge上下文: ${merge.stderr}`)
   writeFileSync(file, left + right)
   git('add', '.')
   const lint = () =>

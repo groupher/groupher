@@ -117,12 +117,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p browser-history
+          mkdir -p "$RUNNER_TEMP/browser-history"
           run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pr-verification.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
           if [ -n "$run" ]; then
-            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name browser-timing-history --dir browser-history || true
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name browser-timing-history --dir "$RUNNER_TEMP/browser-history" || true
           fi
-          if [ ! -s browser-history/browser-timing-history.json ]; then echo '{"timings":{}}' > browser-history/browser-timing-history.json; fi
+          if [ ! -s "$RUNNER_TEMP/browser-history/browser-timing-history.json" ]; then echo '{"timings":{}}' > "$RUNNER_TEMP/browser-history/browser-timing-history.json"; fi
 
       - name: Generate the scenario plan
         id: plan
@@ -143,7 +143,7 @@ jobs:
           CI_RUNTIME_PLAN: ${{ inputs.ci-plan }}
           CI_BROWSER_SHARD: plan
         if: ${{ !inputs.load_only && !inputs.ssr_only }}
-        run: node frontend/e2e/ci/browser-shards-cli.mjs plan browser-history/browser-timing-history.json
+        run: node frontend/e2e/ci/browser-shards-cli.mjs plan "$RUNNER_TEMP/browser-history/browser-timing-history.json"
       - uses: actions/upload-artifact@v7
         with:
           overwrite: true
