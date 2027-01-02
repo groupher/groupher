@@ -6,7 +6,7 @@ defmodule GroupherServer.Accounts.Mailbox.Projection do
   update. It never opens a transaction; the caller owns transaction scope.
 
       locked Users + Messaging unread facts
-        -> Projection.sync_many_in_transaction/1
+        -> Projection.batch_sync_in_transaction/1
         -> User.mailbox projection
   """
 
@@ -23,17 +23,17 @@ defmodule GroupherServer.Accounts.Mailbox.Projection do
 
   ## Examples
 
-      Accounts.Mailbox.Projection.sync_many_in_transaction([user.id])
+      Accounts.Mailbox.Projection.batch_sync_in_transaction([user.id])
   """
-  @spec sync_many_in_transaction([term()]) :: {:ok, [User.t()]} | {:error, term()}
-  def sync_many_in_transaction(user_ids) when is_list(user_ids) do
+  @spec batch_sync_in_transaction([term()]) :: {:ok, [User.t()]} | {:error, term()}
+  def batch_sync_in_transaction(user_ids) when is_list(user_ids) do
     case normalize_user_ids(user_ids) do
       [] -> {:ok, []}
-      user_ids -> do_sync_many(user_ids)
+      user_ids -> batch_sync(user_ids)
     end
   end
 
-  defp do_sync_many(user_ids) do
+  defp batch_sync(user_ids) do
     with {:ok, users} <- lock_users(user_ids),
          {:ok, unread_mentions} <- Messaging.unread_counts(:mention, user_ids),
          {:ok, unread_notifications} <- Messaging.unread_counts(:notification, user_ids) do

@@ -84,7 +84,7 @@ defmodule GroupherServer.CMS.Mentions.Persist do
     end
   end
 
-  def sync_many(changes) do
+  def batch_sync(changes) do
     now = DateTime.utc_now(:second)
 
     rows =

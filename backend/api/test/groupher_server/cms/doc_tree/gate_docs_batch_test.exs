@@ -348,11 +348,11 @@ defmodule GroupherServer.CMS.DocTree.GateDocsBatchTest do
                {:ok, _} = Affected.lock(ctx.site, ctx.ids, [])
                {:ok, states} = Lifecycle.lock(ctx.site, ctx.ids, [])
                now = DateTime.utc_now(:second)
-               assert {:ok, ^states} = Lifecycle.publish_many(states, ctx.ids, now)
-               assert {:ok, %{}} = Lifecycle.publish_many(states, [], now)
+               assert {:ok, ^states} = Lifecycle.batch_publish(states, ctx.ids, now)
+               assert {:ok, %{}} = Lifecycle.batch_publish(states, [], now)
 
                assert {:error, :doc_lifecycle_public_mismatch} =
-                        Lifecycle.publish_many(
+                        Lifecycle.batch_publish(
                           Map.put(states, first, states[second]),
                           ctx.ids,
                           now
@@ -377,14 +377,14 @@ defmodule GroupherServer.CMS.DocTree.GateDocsBatchTest do
                {:ok, states} = Lifecycle.lock(ctx.site, ids, [])
                now = DateTime.utc_now(:second)
                assert states[draft].state == :draft
-               assert {:ok, result} = Lifecycle.publish_many(states, ids, now)
+               assert {:ok, result} = Lifecycle.batch_publish(states, ids, now)
                assert result[published] == states[published]
                assert result[draft].state == :published
                assert result[draft].version == states[draft].version + 1
                assert result[draft].first_published_at
 
                assert {:error, :doc_lifecycle_public_mismatch} =
-                        Lifecycle.publish_many(states, ids, now)
+                        Lifecycle.batch_publish(states, ids, now)
 
                Repo.rollback(:checked)
              end)

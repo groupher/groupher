@@ -135,7 +135,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
 
     ref = %{key: comment.id, type: :comment, comment_id: comment.id}
 
-    assert {:ok, statuses} = CMS.Artiment.Status.read_many(source_community, [ref])
+    assert {:ok, statuses} = CMS.Artiment.Status.batch_read(source_community, [ref])
     assert statuses[comment.id].status == :readable
     assert statuses[comment.id].url =~ "/#{target_community.slug}/doc/"
 
@@ -150,7 +150,7 @@ defmodule GroupherServer.Test.CMS.MentionsGraphQueryTest do
     })
     |> Repo.insert!()
 
-    assert {:ok, restricted} = CMS.Artiment.Status.read_many(source_community, [ref])
+    assert {:ok, restricted} = CMS.Artiment.Status.batch_read(source_community, [ref])
     assert restricted[comment.id].status == :unavailable
     refute String.contains?(restricted[comment.id].title, "private text")
   end

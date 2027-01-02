@@ -11,7 +11,8 @@ defmodule ResolverPrecision.Trace do
     for module <- [ExUnit.Runner, ExUnit.EventManager, :gen_server | targets],
         do: Code.ensure_loaded!(module)
 
-    collector = spawn_link(fn -> collect([]) end)
+    root = File.cwd!()
+    collector = spawn_link(fn -> collect([], root) end)
     session = :trace.session_create(:resolver_precision, collector, [])
 
     for mfa <- [@setup, @body, @all, @finished] do
@@ -99,7 +100,7 @@ defmodule ResolverPrecision.Trace do
     |> Enum.map_join(fn row -> JSON.encode!(row) <> "\n" end)
   end
 
-  defp collect(events) do
+  defp collect(events, root) do
     receive do
       {:finish, pid, inventory} ->
         send(pid, {:report, self(), replay(events, inventory)})
@@ -107,38 +108,38 @@ defmodule ResolverPrecision.Trace do
       {:trace_ts, pid, :call, mfa, value, time} ->
         event =
           case value do
-            %ExUnit.Test{} = test -> {identity(test), test.state}
+            %ExUnit.Test{} = test -> {identity(test, root), test.state}
             %ExUnit.TestModule{setup_all?: false} -> nil
             %ExUnit.TestModule{} = mod -> mod.name
             other -> other
           end
 
-        collect([{time, pid, mfa, event} | events])
+        collect([{time, pid, mfa, event} | events], root)
 
       {:trace_ts, pid, kind, @service, _, time} when kind in [:return_from, :exception_from] ->
-        collect([{time, pid, :leave, nil} | events])
+        collect([{time, pid, :leave, nil} | events], root)
 
       {:trace_ts, pid, :spawn, child, _, time} ->
-        collect([{time, pid, :spawn, child} | events])
+        collect([{time, pid, :spawn, child} | events], root)
 
       {:trace_ts, pid, :exit, _, time} ->
-        collect([{time, pid, :exit, nil} | events])
+        collect([{time, pid, :exit, nil} | events], root)
 
       {:trace_ts, _, kind, _, _}
       when kind in [:register, :unregister, :link, :unlink, :getting_linked, :getting_unlinked] ->
-        collect(events)
+        collect(events, root)
 
       {:trace_ts, _, :spawned, _, _, _} ->
-        collect(events)
+        collect(events, root)
 
       event ->
         raise "unexpected trace event: #{inspect(elem(event, 2))}"
     end
   end
 
-  defp identity(test),
+  defp identity(test, root),
     do: %{
-      file: Path.relative_to_cwd(test.tags.file),
+      file: Path.relative_to(test.tags.file, root),
       module: inspect(test.module),
       name: to_string(test.name)
     }

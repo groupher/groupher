@@ -22,6 +22,10 @@ on:
       - '.github/actions/postgres-cache/**'
       - 'scripts/ci/postgres-*'
       - 'packages/**'
+      - 'frontend/core/config/oxfmt.json'
+      - 'docs/migrations/evidence/public-contract-v2.1-reviewed.json'
+      - '.github/workflows/build-workspace.yml'
+      - '.github/workflows/deploy-workspace-worker.yml'
       - 'scripts/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
@@ -141,9 +145,11 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: pnpm install --frozen-lockfile
 
-      - name: Check generated Passport action contract
+      - name: Test contract tools and consumers
+        working-directory: ${{ github.workspace }}
         run: |
-          bun ../../packages/contracts/scripts/generate-gate-contract.mjs --check
+          pnpm --filter @groupher/contracts test
+          pnpm --filter @groupher/contracts type-check
 
       - &setup_beam
         name: Setup Elixir
@@ -280,6 +286,12 @@ jobs:
         env:
           PREPARE_JS: 'true'
         run: bash ../../scripts/ci/prepare-backend.sh
+
+      - name: Preserve complete Phoenix and MCP contract checks
+        working-directory: ${{ github.workspace }}
+        env:
+          MIX_ENV: test
+        run: pnpm run contracts:check
 
       - name: Verify seed concurrency on a disposable database
         env:

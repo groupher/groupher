@@ -64,7 +64,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Snapshotter do
   end
 
   @doc "按已锁定队列行和同序内容冻结 Docs，复用同一副本修订的快照。调用方负责整批回滚。"
-  def freeze_locked_many(rows, documents, actor, command_id)
+  def batch_freeze_locked(rows, documents, actor, command_id)
       when is_list(rows) and is_list(documents) and is_binary(command_id) and
              (is_struct(actor, User) or actor == :system) do
     with {:ok, :pass} <- require_transaction(),
@@ -74,7 +74,7 @@ defmodule GroupherServer.CMS.Articles.WorkingCopy.Snapshotter do
     end
   end
 
-  def freeze_locked_many(_, _, _, _), do: {:error, :invalid_queue_member_owner}
+  def batch_freeze_locked(_, _, _, _), do: {:error, :invalid_queue_member_owner}
 
   @doc "由入队事务传入按文章排序、已锁且预载正文的默认副本，按同序冻结并创建独立队列副本。"
   def fork_docs_batch_in_transaction(locked, queue_id, %User{} = actor, command_id)

@@ -165,7 +165,7 @@ defmodule GroupherServer.CMS.Articles.Tags.Assignment do
 
     deltas = Enum.map(added_tags, &{&1, 1}) ++ Enum.map(removed_tags, &{&1, -1})
 
-    case Stats.update_many(article, deltas) do
+    case Stats.batch_update(article, deltas) do
       {:ok, _result} -> {:ok, :pass}
       {:error, _reason} = error -> error
     end

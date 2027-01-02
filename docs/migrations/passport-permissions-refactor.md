@@ -288,12 +288,12 @@ Doc subtree 的聚合采用 effective 优先：removedMemberCount > 0 时 status
 | changelog     | CommunityArticleBindingTrashItem | cms.article_binding_trash                                                          |
 | doc           | CommunityDocTreeTrashItem        | TrashAction + DocsTrashedTreeNode / DocsTrashedArticle + 当前 Queue / Release 状态 |
 
-CommunityArticleTrashThread 的支持集合明确放在 packages/contracts/community-article-trash.contract.json 的 threads 条目，值固定为 [post, blog, changelog, doc]；由独立 packages/contracts/scripts/generate-community-article-trash-contract.mjs 生成 TS / Elixir 支持集合及 GraphQL enum 所需值，并校验每值均存在于项目共享 thread 目录。它是 Trash 视图输入合同，不属于 permissions/actions.contract.json 权限目录，不扩展 generate-gate-contract.mjs 的职责；不手写第二份支持集合。GraphQL 输入 / item、TS 枚举、Elixir adapter dispatch 与映射表做 parity。ticket 等其余共享 thread 值不进入该入参枚举，GraphQL 在输入校验时拒绝；内部绕过 GraphQL 的调用也必须按同一支持集合返回 unsupported_thread。P0 清单明确列出共享枚举全集、支持四项与排除项，codegen 不能把完整 Thread 误用为此接口输入。
+CommunityArticleTrashThread 的支持集合明确放在 packages/contracts/community-article-trash.json 的 threads 条目，值固定为 [post, blog, changelog, doc]；由独立 packages/contracts/scripts/generate-community-article-trash-contract.mjs 生成 TS / Elixir 支持集合及 GraphQL enum 所需值，并校验每值均存在于项目共享 thread 目录。它是 Trash 视图输入合同，不属于 permissions/actions.contract.json 权限目录，不扩展 generate-gate-contract.mjs 的职责；不手写第二份支持集合。GraphQL 输入 / item、TS 枚举、Elixir adapter dispatch 与映射表做 parity。ticket 等其余共享 thread 值不进入该入参枚举，GraphQL 在输入校验时拒绝；内部绕过 GraphQL 的调用也必须按同一支持集合返回 unsupported_thread。P0 清单明确列出共享枚举全集、支持四项与排除项，codegen 不能把完整 Thread 误用为此接口输入。
 
-| P0 codegen 合同项           | 唯一来源 / 固定值                                                                                 | 生成 / 核对职责                                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| CommunityArticleTrashThread | packages/contracts/community-article-trash.contract.json → threads = [post, blog, changelog, doc] | generate-community-article-trash-contract.mjs；TS / Elixir / GraphQL 与 adapter parity，排除其余共享 thread 值 |
-| Trash 视图生成检查          | generate:community-article-trash / generate:community-article-trash:check（P2B 新增）             | P0 登记文件及生成目标，P2B 落地并纳入检查；独立于 generate:gate                                                |
+| P0 codegen 合同项           | 唯一来源 / 固定值                                                                        | 生成 / 核对职责                                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| CommunityArticleTrashThread | packages/contracts/community-article-trash.json → threads = [post, blog, changelog, doc] | generate-community-article-trash-contract.mjs；TS / Elixir / GraphQL 与 adapter parity，排除其余共享 thread 值 |
+| Trash 视图生成检查          | generate:community-article-trash / generate:community-article-trash:check（P2B 新增）    | P0 登记文件及生成目标，P2B 落地并纳入检查；独立于 generate:gate                                                |
 
 P2B 的生成检查接入是退出条件，不止新增脚本文件：
 

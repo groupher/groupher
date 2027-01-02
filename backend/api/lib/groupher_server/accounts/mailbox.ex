@@ -33,10 +33,10 @@ defmodule GroupherServer.Accounts.Mailbox do
 
   ## Examples
 
-      Accounts.Mailbox.update_status_many([user.id, another_user.id])
+      Accounts.Mailbox.batch_update_status([user.id, another_user.id])
   """
-  @spec update_status_many([term()]) :: {:ok, :pass} | {:error, term()}
-  def update_status_many(user_ids) when is_list(user_ids), do: Workflow.sync_many(user_ids)
+  @spec batch_update_status([term()]) :: {:ok, :pass} | {:error, term()}
+  def batch_update_status(user_ids) when is_list(user_ids), do: Workflow.batch_sync(user_ids)
 
   @doc """
   Rebuilds mailbox counters inside a caller-owned transaction.
@@ -47,11 +47,11 @@ defmodule GroupherServer.Accounts.Mailbox do
 
   ## Examples
 
-      Accounts.Mailbox.update_status_many_in_transaction([user.id])
+      Accounts.Mailbox.batch_update_status_in_transaction([user.id])
   """
-  @spec update_status_many_in_transaction([term()]) :: {:ok, [User.t()]} | {:error, term()}
-  def update_status_many_in_transaction(user_ids) when is_list(user_ids) do
-    Projection.sync_many_in_transaction(user_ids)
+  @spec batch_update_status_in_transaction([term()]) :: {:ok, [User.t()]} | {:error, term()}
+  def batch_update_status_in_transaction(user_ids) when is_list(user_ids) do
+    Projection.batch_sync_in_transaction(user_ids)
   end
 
   @doc """

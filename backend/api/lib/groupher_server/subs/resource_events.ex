@@ -175,7 +175,7 @@ defmodule GroupherServer.Subs.ResourceEvents do
           doc_fact(release, member, instance, domain, operation, boundary)
         end)
 
-      EventHub.persist_batch(registry!(), :subs_doc_release_scan, 1, rows)
+      EventHub.batch_persist(registry!(), :subs_doc_release_scan, 1, rows)
     else
       false -> {:error, :private_membership_unverified}
       {:error, _} = error -> error

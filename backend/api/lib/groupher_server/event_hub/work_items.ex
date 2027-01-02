@@ -14,15 +14,15 @@ defmodule GroupherServer.EventHub.WorkItems do
   def register(event_id, listener_key, item_keys, now) do
     identities = Enum.map(item_keys, &{listener_key, event_id, &1})
 
-    with {:ok, _} <- register_many(identities, now) do
+    with {:ok, _} <- batch_register(identities, now) do
       {:ok, %{"items" => item_keys}}
     end
   end
 
   @doc false
-  def register_many([], _), do: {:ok, 0}
+  def batch_register([], _), do: {:ok, 0}
 
-  def register_many(identities, now) do
+  def batch_register(identities, now) do
     rows =
       for {listener, event, key} <- Enum.sort(identities) do
         %{

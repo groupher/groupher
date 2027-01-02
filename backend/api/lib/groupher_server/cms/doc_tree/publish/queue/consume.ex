@@ -60,7 +60,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Queue.Consume do
          {:ok, locked} <- lock_content(community, queue, ids),
          {:ok, clean_defaults} <- check_publications(community, locked, entries),
          {:ok, :pass} <- Dequeue.remove_members(locked),
-         {:ok, _} <- DefaultCopy.remove_many_if_unused(community, clean_defaults),
+         {:ok, _} <- DefaultCopy.batch_remove_if_unused(community, clean_defaults),
          {_count, nil} <-
            Repo.delete_all(
              from(c in DocsQueueTreeChange,

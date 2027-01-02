@@ -355,7 +355,7 @@ defmodule GroupherServer.CMS.Tickets.NoticeAuthority do
   alias CMS.Tickets.NoticeFact
 
   @doc "一批原事件只加载一次活动、回执和公开更新，每社区复用同一 Gate 与角色集合。"
-  def current_many(sources, scopes, viewer) do
+  def batch_current(sources, scopes, viewer) do
     {paged, simple} =
       Enum.split_with(sources, fn {_, event} ->
         NoticeFact.paged?(event.payload)

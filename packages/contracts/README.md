@@ -6,6 +6,10 @@ This package is intentionally framework-free. It may be imported by frontend app
 Node backend services, local tools, and tests without pulling in React, Hono,
 Next.js, filesystem code, or product business logic.
 
+## 维护与验证
+
+从仓库根目录执行 `pnpm contracts:report --json` 查看清单，`pnpm contracts:generate --only notice` 生成单项，`pnpm contracts:check` 只读核对全部合同。公开 GraphQL 签名报告保留 `pnpm contracts:report` 入口。详见[合同维护指南](../../docs/architecture/contracts-maintenance.md)。
+
 ## Belongs Here
 
 - Cookie names shared across Auth, Gateway, and browser clients.

@@ -237,7 +237,7 @@ D1 从单 Doc Queue member reader、Article draft-read / update 准入、现有 
 4. 正反例覆盖 Queue member 可读 / 保存、另一个 Doc 与移除后失权、co-author 不能经 default WorkingCopy read / save / create / fork / restore 绕开 Queue，也不能 Enqueue、改树、Approval 或 Release。
 5. D1 不增加 DDL，不改变 Queue owner、正文副本、revision / merge / approval / release 语义；D2 / D3 另按各自验收和批准执行。
 
-WorkspaceDelete 维持原有队列生命周期：先检查 Q-only 编辑及其 confirmation，再通过 `Queue.remove_many` 清理该操作拥有的队列成员，随后写入 Trash 与树变更。WorkspaceTrashPurge 与 HistoryPurge 分别保留对尚存 Queue 引用的保护；D0 / D3 仍负责判定历史数据最终处置，不能将合法活动成员一概视为删除 blocker，也不能级联清理历史正文。
+WorkspaceDelete 维持原有队列生命周期：先检查 Q-only 编辑及其 confirmation，再通过 `Queue.batch_remove` 清理该操作拥有的队列成员，随后写入 Trash 与树变更。WorkspaceTrashPurge 与 HistoryPurge 分别保留对尚存 Queue 引用的保护；D0 / D3 仍负责判定历史数据最终处置，不能将合法活动成员一概视为删除 blocker，也不能级联清理历史正文。
 
 外键顺序按真实引用确认：旧 docs_queue_articles(article_id, source_snapshot_id) 引用 article_snapshots(article_id, id)，不引用 ReleaseArticle.snapshot_id。Release 列 rename 本身不要求先删除 Queue FK，PostgreSQL 会保留列身份及关联约束；真正删除旧 Queue 副本 / Snapshot / Body 前，必须先清理或迁移所有引用，并先证明历史保留引用仍完整。D0 输出依赖清单，D3 在克隆数据库验证该顺序，禁止为消除 FK 报错 CASCADE 删除历史。
 
@@ -266,7 +266,7 @@ WorkspaceDelete 维持原有队列生命周期：先检查 Q-only 编辑及其 c
 | 共享评论 / reaction / Review                                                         | X / Y 读取同一评论，跨站回复 / 互动不复制；平台隐藏 / 恢复各入口一致，Community Admin 不得误获全局审核权                                                                                        |
 | 正文 / 目录 Diff、旧 Release 历史                                                    | 权限分离、身份和来源清晰，无正文审批基线或站点正文副本                                                                                                                                          |
 
-组合视图的 publicVisible 必须按 Passport §4.4.2 在同一 entries SQL 中批量投影；Doc group 用 Gate 公开 Scope 组合的 EXISTS 判任一页面，不逐条加载或调用 Gate，不跨请求缓存。D2 验收多 group / 多成员下查询次数不随条目增长；P2B 验收非 Doc 恒 false、固定 "1" token 与重新下线新 id 的保护。查询的 thread 入参及 item 均使用四值 CommunityArticleTrashThread，同源生成与 adapter 映射一致。其合同独立归 packages/contracts/community-article-trash.contract.json，不加入 Gate 权限目录。Doc item.id 为 TrashAction.hash_id，详情 / restore / purge 同义，恢复复用 WorkspaceRestore.run/8 的 action_id，内部 groupKey 与该公开 id 一致且不单独公开。D2 另验混合 subtree：一页已 Release、一页 pending 时 status=effective、removedMemberCount=1、pendingMemberCount=1，与详情成员状态一致；publicVisible 单独按公开条件计算，UI 显示“部分已下线、1 项待 Release”。D2 另验多页 group 在 entries 恰好一行、按 TrashAction 单元顺序分页无重复 / 无遗漏；禁止展开页面 join 改变条目数。
+组合视图的 publicVisible 必须按 Passport §4.4.2 在同一 entries SQL 中批量投影；Doc group 用 Gate 公开 Scope 组合的 EXISTS 判任一页面，不逐条加载或调用 Gate，不跨请求缓存。D2 验收多 group / 多成员下查询次数不随条目增长；P2B 验收非 Doc 恒 false、固定 "1" token 与重新下线新 id 的保护。查询的 thread 入参及 item 均使用四值 CommunityArticleTrashThread，同源生成与 adapter 映射一致。其合同独立归 packages/contracts/community-article-trash.json，不加入 Gate 权限目录。Doc item.id 为 TrashAction.hash_id，详情 / restore / purge 同义，恢复复用 WorkspaceRestore.run/8 的 action_id，内部 groupKey 与该公开 id 一致且不单独公开。D2 另验混合 subtree：一页已 Release、一页 pending 时 status=effective、removedMemberCount=1、pendingMemberCount=1，与详情成员状态一致；publicVisible 单独按公开条件计算，UI 显示“部分已下线、1 项待 Release”。D2 另验多页 group 在 entries 恰好一行、按 TrashAction 单元顺序分页无重复 / 无遗漏；禁止展开页面 join 改变条目数。
 
 D2 的恢复目标和读事务合同统一见 Passport §4.4.2：缺省恢复到回收快照的原父 / 原顺序，原父缺失返回现有 docs_restore_parent_missing，父仅移动且仍合法不拒绝；显式 targetParentNodeId / targetIndex 支持用户选位，未提供与显式 NULL 选根必须区分，失败整笔回滚并保留 action。组合视图读不获取 docs_site advisory lock 或行写锁，需要同响应跨查询一致时使用同连接只读 REPEATABLE READ；读写并发验收不因站点锁互相等待，不把恢复写命令也改成无锁。当前分支已本地接线并定向验收“缺省 vs 显式 null / root / index-only 拒绝”这一 adapter 子合同，边界和剩余验收见 [D2 Restore Target Adapter 本地验收记录](./evidence/docs-d2-restore-target-acceptance-20261122.md)；这不代表 D2 整体完成。
 

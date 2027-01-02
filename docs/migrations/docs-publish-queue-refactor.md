@@ -768,7 +768,14 @@ Review 进展：新 Release 在事务内登记基于 Snapshot 的 Doc 审核请�
 
 **历史阶段记录：** 目录成员和字段贡献者的正式迁移为 `backend/api/priv/repo/migrations/20261111110000_create_docs_queue_tree_changes.exs`。在无 Branch 的目录事件表及同站外键建立前，CHECK 强制 `source_event_id` 为空；切换迁移必须用该外键替换 CHECK。内部目录队列存储可在调用方持有站点锁并确认公开基线后，按完整目标树重算净成员和字段贡献；隔离库 `scripts/docs_queue_tree_verify.exs` 验证回退、重排归属、无变化、并发和失败回滚。当前尚未接入真实目录命令；调用方必须校验基线、节点归属、正文依赖，记录来源事件并处理 Gate、Receipt、通知和回滚。
 
-**历史阶段记录：** 正文成员存储原语可登记一批已由调用方固定并 fork 的 Q，按 Article / Binding / WorkingCopy / Snapshot 的稳定 ID 顺序锁定并复核站点、D revision、Q scope 与来源内容；整批写成员及入队者后只推进一次队列版本。内容实际变更的贡献者去重登记，成员移除时由外键清理活动贡献记录。隔离库执行 DDL 后运行 `MIX_ENV=test TEST_DB_NAME=<库名> DOCS_B0_DISPOSABLE_DATABASE=<库名> mix run scripts/docs_queue_members_verify.exs`，覆盖跨站、错误来源、过期 D、错误 Q scope、Q 内容不符、批次回滚及 D 并发保存。调用方须完成 Gate / Lifecycle、可发布性、目录依赖、待解决冲突和事务回滚编排。现已接入入队命令；上述存储演练本身不能代表完整 B1 验收。
+**历史阶段记录：** 正文成员存储原语可登记一批已由调用方固定并 fork 的 Q，按 Article / Binding / WorkingCopy / Snapshot 的稳定 ID 顺序锁定并复核站点、D revision、Q scope 与来源内容；整批写成员及入队者后只推进一次队列版本。内容实际变更的贡献者去重登记，成员移除时由外键清理活动贡献记录。已退役的 B0 存储演练见[退役前的脚本原文](https://github.com/groupher/groupher/blob/2004094a5ac483465b6566671022bae6f6aedf82/backend/api/scripts/docs_queue_members_verify.exs)（历史提交 `2004094a5ac483465b6566671022bae6f6aedf82`，退役提交 `087265fcf`），覆盖跨站、错误来源、过期 D、错误 Q scope、Q 内容不符、批次回滚及 D 并发保存。调用方须完成 Gate / Lifecycle、可发布性、目录依赖、待解决冲突和事务回滚编排。现已接入入队命令；上述存储演练本身不能代表完整 B1 验收。
+
+先在仓库根目录运行 `pnpm devhub db status --target test`，核对当前工作树专属测试库的归属与迁移状态。将确认过的独立库名设为 `TEST_DB_NAME`，进入 `backend/api` 运行以下 ExUnit 用例，分别核验批量入队、锁与权限、消费清理、审批后草稿对齐和发布回滚。旧脚本依赖历史字段和选版接口，不再作为验收入口。
+
+```bash
+test "${TEST_DB_NAME:?请先指定已核验的独立测试库}" != groupher_server_test && \
+  TEST_DB_NAME="$TEST_DB_NAME" mix test test/groupher_server/cms/doc_tree/{batch_enqueue_persist,gate_docs_batch,batch_release_cleanup,approved_default_alignment,release_effects}_test.exs
+```
 
 **历史阶段记录：** 批量入队内部原语在同一调用事务校验整批 D revision、同站点 Lifecycle 状态及其 D 引用，再固定 Snapshot、fork Q 和登记成员；失败须由外层回滚，不能留下部分副本或 Snapshot。隔离演练覆盖删除状态拒绝入队、后项 scope 占用导致前项全部回滚、批次成功时只推进一次 Queue、重复请求拒绝及独立连接并发保存 D 后拒绝过期入队。该原语不承担 Gate、目录依赖或 Receipt，尚不是用户命令。成员演练要求先将隔离库的 B0 Lifecycle 表切换到目标表名；消费演练还要求切换 Release 和树快照目标表。
 

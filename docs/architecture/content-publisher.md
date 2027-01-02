@@ -654,7 +654,7 @@ Article WorkingCopy 冲突使用 `4561`，映射为 HTTP `409` / `revision_confl
 Article 外部字段使用 `revision`，不使用 `expectedVersion`。服务 scope 拒绝使用字符串 code
 `SERVICE_SCOPE_FORBIDDEN`，映射为 HTTP `403` / `forbidden`。其他业务域数字 code 不得借作冲突或
 权限判断，避免将 community/profile 错误误分类。两个数字 code 由
-`packages/contracts/content-publish.contract.json` 唯一拥有，并生成 TypeScript 与 Elixir 合同；
+`packages/contracts/content-publish.json` 唯一拥有，并生成 TypeScript 与 Elixir 合同；
 Phoenix ErrorCat 和 Node adapter 都必须消费生成值，contracts freshness check 阻止漂移。
 
 GraphQL 返回多个错误时，host adapter 不依赖数组顺序，采用稳定优先级：service authorization

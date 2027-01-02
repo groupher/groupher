@@ -29,6 +29,10 @@ Cloudflare evicts matching public objects
 next public GET -> MISS/EXPIRED -> Community SSR -> fresh HTML + hydration
 ```
 
+Docs 的共享正文在发布事务内为其他仍有正式公开页面的社区登记独立 CDN 与 Press 任务。
+受众限于公开可读社区的未归档集合，按文章和社区去重；CDN 固化目标社区的 `inner_id`，并保留源发布的 Snapshot 与 Release。
+原社区仍由逐篇事实分发。详见[共享 Docs 缓存受众](../press/effect-delivery.md#共享-docs-的缓存受众)。
+
 Community 只负责在自己生成的公共 response 上输出 canonical `Cache-Tag` 和 `Cache-Control`；它不决定何时 purge，
 也不调用 Cloudflare。浏览器、Dash、Community GraphQL proxy 和 mutation response 都不参与 CDN 失效执行。
 
@@ -227,7 +231,7 @@ Phoenix 生成 purge tag，Community 生成 response tag；两端必须消费同
 `packages/contracts` 的共享目录，不建立第二套 contract 系统：
 
 ```text
-packages/contracts/public-cache.contract.json
+packages/contracts/public-cache.json
   ├─ packages/contracts/src/public-cache.ts
   │    └─ Community / Core 的 canonical constructors
   ├─ backend/api/lib/groupher_server/public_cache/tags.ex
@@ -238,7 +242,7 @@ packages/contracts/public-cache.contract.json
 
 职责：
 
-- `public-cache.contract.json`：tag version、scope 名称、template 和输入规则的唯一来源；
+- `public-cache.json`：tag version、scope 名称、template 和输入规则的唯一来源；
 - `public-cache.ts`：Community/Core 使用的 TypeScript constructors 和 validator；
 - `tags.ex`：Phoenix 使用的同构实现和 validator；
 - `public-cache-tags-v1.json`：跨语言 golden vectors；contract 变更必须同时更新两端测试。
@@ -524,7 +528,7 @@ id 的旧式入口必须被标记为 non-replayable，不得把每次随机 UUID
 
 不设置兼容中间层：
 
-1. 增加 `public-cache.contract.json`、双端生成器、stale check 和 golden vectors；
+1. 增加 `public-cache.json`、双端生成器、stale check 和 golden vectors；
 2. 建立 `PublicCache.Const/Invalidation/Scope/Tags/DeliveryConfig/Cloudflare`；
 3. 建立 outbox migration 和 `Jobs.PublicCachePurge`；
 4. 所有 content/publish/visibility/config command 在事务内写 typed invalidation；

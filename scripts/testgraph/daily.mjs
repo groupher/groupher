@@ -1,3 +1,4 @@
+import { localVerification } from './environment.mjs'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
@@ -13,7 +14,16 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { digest } from '../verification/plan.mjs'
 import { planFull } from '../verification/testgraph.mjs'
-import { available, collector, collectorVersion, relations, relevant } from './relations.mjs'
+import {
+  available,
+  collector,
+  collectorVersion,
+  relations,
+  relevant,
+  resolverSources,
+  resolverBinding,
+  validResolverCall,
+} from './relations.mjs'
 import { beginCost, finishCost } from './dev-cost.mjs'
 import { checkMonitorBatch, monitorBinding, monitorRunner } from './monitor-audit.mjs'
 import { normalize, scan, inventory, key, pack, unpack, priorities, refresh } from './archive.mjs'
@@ -96,19 +106,125 @@ export function runMix({ api, args, path, dry, files, stale, trace, audit, strea
 }
 
 // 只读的发现缓存和失败提示分离。运行结果不能成为缩小下次验证范围的依据。
+/** 共享完整发现与连续反馈的版本绑定，包含本树、原生命令、工具和环境。 */
+export function discoveryContext(api, args, snapshot = scan(api)) {
+  const tool = execFileSync('elixir', ['--version'], { cwd: api, encoding: 'utf8' })
+  const version = digest({
+    schema: 3,
+    collectorVersion,
+    api,
+    args,
+    tool,
+    formatter: read(formatter),
+    lock: snapshot.files['mix.lock'],
+    project: snapshot.files['mix.exs'],
+    config: Object.entries(snapshot.files).filter(([path]) => path.startsWith('config/')),
+    env: Object.keys(process.env)
+      .filter((key) =>
+        /^(CI$|GITHUB_ACTIONS$|MIX_|ERL_|ELIXIR_|TEST_|SCENARIO_|INTERACTION_|EVENT_HUB_|MCP_|GRAPHQL_|TZ$)/.test(
+          key,
+        ),
+      )
+      .sort()
+      .map((name) => [name, process.env[name]]),
+  })
+  return { snapshot, version, tool }
+}
+
+/** 只读核对本树热档案；Resolver 模块级历史直接调用仅提供优先反馈。 */
+export function historicalResolverFeedback({ root, args, changed }) {
+  const scope = 'resolver-module'
+  const rejected = (reason) => ({ scope, reason, files: [], hits: 0 })
+  const targets = new Set(resolverSources.map((file) => 'backend/api/' + file))
+  const changedResolvers = changed.filter((file) => targets.has(file))
+  if (!changedResolvers.length) return rejected('no-target-resolver-change')
+  if (
+    changed.some(
+      (file) =>
+        file.startsWith('backend/api/') &&
+        !changedResolvers.includes(file) &&
+        !/^(backend\/api\/test|backend\/api\/dev\/seed\/(cases\/)?__test__)\/.+_test\.exs$/.test(
+          file,
+        ),
+    )
+  ) {
+    return rejected('shared-api-input-change')
+  }
+  const path = join(root, '.playwright/testgraph/discovery.json')
+  if (!existsSync(path)) return rejected('cold')
+  try {
+    if (process.env.MIX_TEST_PARTITION || process.env.MIX_TEST_PARTITIONS || process.env.MIX_EXS) {
+      return rejected('unsupported-mix-context')
+    }
+    const api = join(root, 'backend/api')
+    const { snapshot, version } = discoveryContext(api, args)
+    if (!available(snapshot)) return rejected('missing-target-source')
+    const raw = read(path)
+    const cached = unpack(raw, version)
+    if (!cached.data) return rejected(cached.reason)
+    const archive = cached.data
+    const binding = resolverBinding(snapshot)
+    if (
+      !archive.resolverBinding ||
+      archive.resolverBinding.shared !== binding.shared ||
+      Object.keys(archive.resolverBinding.targets ?? {}).length !== resolverSources.length ||
+      resolverSources.some(
+        (file) =>
+          typeof archive.resolverBinding.targets[file] !== 'string' ||
+          (!changedResolvers.includes('backend/api/' + file) &&
+            archive.resolverBinding.targets[file] !== binding.targets[file]),
+      )
+    ) {
+      return rejected('resolver-baseline-mismatch')
+    }
+    inventory(archive.rows, snapshot.tests)
+    if (
+      Object.keys(archive.hashes).length !== snapshot.tests.length ||
+      snapshot.tests.some((file) => archive.hashes[file] !== snapshot.files[file])
+    ) {
+      return rejected('test-input-change')
+    }
+    if (
+      archive.rows.some(
+        (row) =>
+          !['passed', 'skipped', 'excluded'].includes(row.status) ||
+          (row.calls != null &&
+            (!Array.isArray(row.calls) ||
+              row.calls.some((mfa) => !validResolverCall(mfa)) ||
+              (row.calls.length && row.status !== 'passed'))),
+      )
+    ) {
+      return rejected('invalid-resolver-identities')
+    }
+    const hits = relevant(archive.rows, changed, snapshot, archive)
+    if (read(path) !== raw || scan(api).head !== snapshot.head) return rejected('input-drift')
+    return {
+      scope,
+      reason: hits.length ? 'verified-historical-calls' : 'no-resolver-hits',
+      files: [...new Set(hits.map((row) => row.file))],
+      hits: hits.length,
+      archiveDigest: digest(raw),
+      version,
+    }
+  } catch (error) {
+    return rejected('unavailable: ' + error.message)
+  }
+}
+
 /** 协调原生验证、发现缓存和 V3 收据发布；缓存及影子提示不授予缩小范围的权限。 */
 export async function daily({
   root,
   workspace,
   checkpoint,
+  onProgress,
   args,
   changed,
   full,
   dir,
   run = runMix,
-  measureCost = !process.env.CI && process.env.TESTGRAPH_DEV_COST !== '0',
-  auditDomains = measureCost && process.env.TESTGRAPH_DOMAIN_AUDIT !== '0' && !process.env.CI,
-  auditMonitor = process.env.TESTGRAPH_MONITOR_AUDIT === '1' && !process.env.CI,
+  measureCost = localVerification() && process.env.TESTGRAPH_DEV_COST !== '0',
+  auditDomains = measureCost && process.env.TESTGRAPH_DOMAIN_AUDIT !== '0' && localVerification(),
+  auditMonitor = process.env.TESTGRAPH_MONITOR_AUDIT === '1' && localVerification(),
   predict,
 }) {
   if (process.env.MIX_TEST_PARTITION || process.env.MIX_TEST_PARTITIONS || process.env.MIX_EXS) {
@@ -129,26 +245,7 @@ export async function daily({
   const summary = { id, full, times, batches: [], failures: [], issues: [], feedbackOnly: true }
   const snapshot = scan(api)
   times.scan = elapsed(start)
-  const tool = execFileSync('elixir', ['--version'], { cwd: api, encoding: 'utf8' })
-  const version = digest({
-    schema: 2,
-    collectorVersion,
-    api,
-    args,
-    tool,
-    formatter: read(formatter),
-    lock: snapshot.files['mix.lock'],
-    project: snapshot.files['mix.exs'],
-    config: Object.entries(snapshot.files).filter(([path]) => path.startsWith('config/')),
-    env: Object.keys(process.env)
-      .filter((key) =>
-        /^(CI$|GITHUB_ACTIONS$|MIX_|ERL_|ELIXIR_|TEST_|SCENARIO_|INTERACTION_|EVENT_HUB_|MCP_|GRAPHQL_|TZ$)/.test(
-          key,
-        ),
-      )
-      .sort()
-      .map((name) => [name, process.env[name]]),
-  })
+  const { version, tool } = discoveryContext(api, args, snapshot)
   times.tools = elapsed(start) - times.scan
   let cost, shadowDigest, publishShadow
   if (measureCost) {
@@ -437,6 +534,10 @@ export async function daily({
         summary.firstFailure = { file, module, name, atUs }
       }
       summary.failures.push(...failures.map(key))
+      summary.failureFiles = [
+        ...new Set([...(summary.failureFiles ?? []), ...failures.map((row) => row.file)]),
+      ]
+      if (failures.length) onProgress?.({ failures: summary.failureFiles, receipt: path })
       console.log('[TestGraph]', label, rows.length, '项，失败', failures.length)
     } catch (error) {
       summary.issues.push(label + ': ' + error.message)
@@ -485,6 +586,7 @@ export async function daily({
             if (links.has(key(row))) row.calls = links.get(key(row))
           }
           summary.trace.collected = links.size
+          archive.resolverBinding = resolverBinding(snapshot)
           publish(index, archive)
         }
       } finally {
@@ -600,7 +702,7 @@ export async function daily({
 }
 
 /** 为本地日常验证绑定工作树输入、监听漂移并管理本轮独占资源。 */
-export async function runDaily(args, full, changed, base) {
+export async function runDaily(args, full, changed, base, { details = false, onProgress } = {}) {
   const root = resolve('.')
   const dir = join(root, '.playwright/testgraph')
   let watcher,
@@ -623,7 +725,28 @@ export async function runDaily(args, full, changed, base) {
       if (!request.dry) launched = true
       return runMix(request)
     }
-    return (await daily({ root, dir, args, changed, full, workspace, checkpoint, run })).exit
+    const result = await daily({
+      root,
+      dir,
+      args,
+      changed,
+      full,
+      workspace,
+      checkpoint,
+      run,
+      onProgress,
+    })
+    return details
+      ? {
+          exit: result.exit,
+          inputDigest: digest(workspace),
+          id: result.id,
+          bind: result.bind,
+          failures: result.failureFiles ?? [],
+          complete: result.exit === 0 && result.reconciled > 0 && !result.issues.length,
+          receipt: join(dir, result.id, 'result.json'),
+        }
+      : result.exit
   } catch (error) {
     if (launched) throw error
     console.warn('[TestGraph] 无法安全规划，保留原生验证', error.message)
@@ -632,8 +755,49 @@ export async function runDaily(args, full, changed, base) {
       stdio: 'inherit',
     })
     if (result.error) throw result.error
-    return result.status ?? 1
+    const exit = result.status ?? 1
+    return details ? { exit, failures: [], complete: false, receipt: null } : exit
   } finally {
     await watcher?.close()
   }
+}
+
+/** 连续反馈最多两批原生 Mix，历史失败先行，其余反馈合并，逐批核对执行身份。 */
+export async function runContinuousFeedback({
+  root = resolve('.'),
+  args,
+  files,
+  priorityFiles = [],
+  session,
+  attempt,
+  onProgress,
+}) {
+  const folder = join(
+    root,
+    '.playwright/testgraph/continuous',
+    session + '-' + attempt + '-' + randomUUID(),
+  )
+  mkdirSync(folder, { recursive: true })
+  const api = join(root, 'backend/api')
+  const result = { exit: 0, failures: [], complete: false, feedbackOnly: true, files, batches: [] }
+  const receipt = join(folder, 'result.json')
+  const priority = new Set(priorityFiles)
+  const batches = [
+    files.filter((file) => priority.has(file)),
+    files.filter((file) => !priority.has(file)),
+  ].filter((batch) => batch.length)
+  for (const [index, batchFiles] of batches.entries()) {
+    const path = join(folder, 'batch-' + index + '.jsonl')
+    const exit = await runMix({ api, args, path, files: batchFiles, stream: true })
+    result.exit ||= exit
+    const rows = collect(path, exit, false, api)
+    inventory(rows, batchFiles)
+    result.failures.push(...rows.filter((row) => row.status === 'failed').map((row) => row.file))
+    result.batches.push({ files: batchFiles, exit, events: path, rows })
+    writeFileSync(receipt, JSON.stringify(result))
+    onProgress?.({ failures: result.failures, receipt })
+  }
+  result.failures = [...new Set(result.failures)]
+  writeFileSync(receipt, JSON.stringify(result))
+  return { ...result, receipt }
 }

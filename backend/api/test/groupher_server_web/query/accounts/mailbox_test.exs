@@ -47,9 +47,9 @@ defmodule GroupherServer.Test.Query.Accounts.Mailbox do
     result
   end
 
-  test "update_status_many returns error when any user update fails" do
+  test "batch_update_status returns error when any user update fails" do
     assert {:error, %ErrorCat.Error{reason: :not_exist}} =
-             Accounts.Mailbox.update_status_many([-1])
+             Accounts.Mailbox.batch_update_status([-1])
   end
 
   test "新收件人的两类未读摘要均为空" do

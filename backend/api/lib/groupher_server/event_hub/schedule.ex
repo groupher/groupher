@@ -14,13 +14,13 @@ defmodule GroupherServer.EventHub.Schedule do
 
   @doc "补扫普通来源，交接已提交后才返回下游唤醒依据。"
   def sweep(registry) do
-    with {:ok, {roles, _}} <- sweep_batch(registry), do: {:ok, roles}
+    with {:ok, {roles, _}} <- batch_sweep(registry), do: {:ok, roles}
   end
 
   @doc "仅在本轮已处理来源且仍有到期来源时请求后继，避免空扫或锁冲突自旋。"
-  def sweep_batch(%{events: events}) when map_size(events) == 0, do: {:ok, {[], false}}
+  def batch_sweep(%{events: events}) when map_size(events) == 0, do: {:ok, {[], false}}
 
-  def sweep_batch(registry) do
+  def batch_sweep(registry) do
     with {:ok, result} <- Batch.dispatch(registry, 100),
          {:ok, more?} <- more_due(result) do
       listeners =

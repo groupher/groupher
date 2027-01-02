@@ -68,3 +68,20 @@ test('dev与test编译产物隔离，生成和回放前验证精确输入', () =
     )
   }
 })
+
+test('同步dev保留完整Phoenix/MCP合同且所有后端调用均执行', () => {
+  const backend = workflow('backend-tests'),
+    integration = backend.split('\n  integration:\n')[1].split('\n  plan:')[0]
+  assert.ok(integration.includes('run: pnpm run contracts:check'))
+  assert.equal(backend.split('run: pnpm run contracts:check').length, 2)
+  assert.ok(
+    integration.indexOf('Prepare JavaScript, compile application') <
+      integration.indexOf('run: pnpm run contracts:check'),
+  )
+  assert.ok(integration.includes('MIX_ENV: test'))
+  for (const file of ['build-workspace', 'deploy-workspace-worker']) {
+    const header = workflow(file).split('jobs:')[0]
+    assert.ok(header.includes("'packages/contracts/mcp/tools.contract.json'"))
+    assert.ok(!header.includes('  pull_request:'))
+  }
+})

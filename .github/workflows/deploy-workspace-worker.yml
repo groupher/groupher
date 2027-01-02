@@ -14,6 +14,7 @@ on:
       - dev
     paths:
       - 'frontend/workspace/**'
+      - 'packages/contracts/mcp/tools.contract.json'
       - 'frontend/core/**'
       - 'frontend/icons/**'
       - '!frontend/icons/app/**'
@@ -58,6 +59,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Check MCP tools contract
+        run: pnpm contracts:check --only mcp-tools
 
       - name: Run type-check
         run: pnpm --filter @groupher/frontend-workspace run type-check

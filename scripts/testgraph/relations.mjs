@@ -1,3 +1,4 @@
+import { domainModules } from './domains.mjs'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,36 +22,51 @@ export const collectorVersion = digest(
 /** 检查当前输入是否包含全部登记 Resolver 源文件，仅判断采集前提。 */
 export const available = (snapshot) => [...targets.values()].every((file) => snapshot.files[file])
 
-// 只接受本批直接命中。子进程、共享服务和 setup_all 不能推定归属。
-export const monitorModule = 'GroupherServer.Monitor.Findings.ApiQuery'
+/** 登记 Resolver 源路径，供连续反馈与完整采集共用目标边界。 */
+export const resolverSources = Object.freeze([...targets.values()])
 
-export const domainModules = Object.freeze({
-  monitor: [monitorModule],
-  messaging: ['DeliveryWindow', 'DeliverySchedule', 'DeliveryAttempt'].map(
-    (name) => 'GroupherServer.Messaging.' + name,
-  ),
-  interactions: ['Projection.Query', 'Projection.AsyncRead', 'DefaultViewerState'].map(
-    (name) => 'GroupherServer.CMS.Interactions.' + name,
-  ),
-})
+/** 绑定目标以外共享输入及各目标版本，不复制全部源码摘要。 */
+export function resolverBinding(snapshot) {
+  const excluded = new Set([...snapshot.tests, ...resolverSources])
+  return {
+    shared: digest(Object.entries(snapshot.files).filter(([file]) => !excluded.has(file))),
+    targets: Object.fromEntries(
+      resolverSources.map((file) => [file, snapshot.files[file] ?? null]),
+    ),
+  }
+}
+
+/** 仅接受登记模块的完整函数身份；模块范围命中不代表改动方法精确覆盖。 */
+export function validResolverCall(mfa) {
+  if (typeof mfa !== 'string') return false
+  return [...targets.keys()].some(
+    (module) =>
+      mfa.startsWith(module + '.') &&
+      /^(?:[a-zA-Z_]\w*[!?]?|-[a-zA-Z_]\w*[!?]?\/\d+-fun-\d+-)\/\d+$/.test(
+        mfa.slice(module.length + 1),
+      ),
+  )
+}
+
+export { domainModules }
+export const [monitorModule] = domainModules.monitor
 
 /** 核对 Resolver 与可选三域的共同追踪报告，仅返回 Resolver 的可靠直接命中。 */
 export function relations(report, rows, api, withMonitor = false, allDomains = false) {
   const modules = new Set(targets.keys())
   if (withMonitor) modules.add(monitorModule)
   if (allDomains) for (const module of Object.values(domainModules).flat()) modules.add(module)
-  return confirmedCalls(report, rows, api, modules, targets)
+  return confirmedCalls(report, rows, api, modules, targets, allDomains)
 }
 
 /** 对账完整测试身份、安装目标和调用计数；归属不明或状态不符时拒绝命中证据。 */
-export function confirmedCalls(report, rows, api, modules, selected) {
+export function confirmedCalls(report, rows, api, modules, selected, resolverOnly = false) {
   const check = (ok) => {
     if (!ok) throw new Error('invalid-trace')
   }
   check(
     report.dropped === 0 &&
-      report.unattributed === 0 &&
-      report.unknown.length === 0 &&
+      Array.isArray(report.unknown) &&
       report.targets.length === modules.size &&
       [...modules].every((m) => report.targets.includes(m)) &&
       report.result.failures === 0 &&
@@ -87,6 +103,14 @@ export function confirmedCalls(report, rows, api, modules, selected) {
     }
     hints.set(id, [...calls].sort())
   }
+  // 三域联合采集时，域外未归属调用只计入总账，不产生 Resolver 提示。域审计仍严格拒绝。
+  let unattributed = 0
+  for (const call of report.unknown) {
+    check(resolverOnly && !selected.has(call.module) && call.kind === 'unknown')
+    count(call)
+    unattributed += call.count
+  }
+  check(unattributed === report.unattributed)
   let ambiguous = 0
   for (const call of report.ambiguous_calls) {
     count(call)

@@ -64,11 +64,11 @@ defmodule GroupherServer.Test.Accounts.Mailbox do
       insert_notification(post, user2)
 
       {single_result, single_queries} =
-        capture_repo_queries(fn -> Accounts.Mailbox.update_status_many([user3.id]) end)
+        capture_repo_queries(fn -> Accounts.Mailbox.batch_update_status([user3.id]) end)
 
       {many_result, many_queries} =
         capture_repo_queries(fn ->
-          Accounts.Mailbox.update_status_many([
+          Accounts.Mailbox.batch_update_status([
             user3.id,
             user.id,
             nil,
@@ -106,7 +106,7 @@ defmodule GroupherServer.Test.Accounts.Mailbox do
       {:ok, user} = ORM.update_embed(user, :mailbox, mailbox_status(7))
 
       assert {:error, %ErrorCat.Error{reason: :not_exist}} =
-               Accounts.Mailbox.update_status_many([user.id, -1, user2.id])
+               Accounts.Mailbox.batch_update_status([user.id, -1, user2.id])
 
       persisted_user = Repo.get!(User, user.id)
       assert persisted_user.mailbox.unread_total_count == 7
@@ -122,7 +122,7 @@ defmodule GroupherServer.Test.Accounts.Mailbox do
       result =
         Ecto.Multi.new()
         |> Ecto.Multi.run(:update_mailbox, fn _, _ ->
-          Accounts.Mailbox.update_status_many_in_transaction([user.id])
+          Accounts.Mailbox.batch_update_status_in_transaction([user.id])
         end)
         |> Ecto.Multi.run(:force_rollback, fn _, _ -> {:error, rollback_error} end)
         |> Repo.transaction()
@@ -142,7 +142,7 @@ defmodule GroupherServer.Test.Accounts.Mailbox do
       stale_cached_user = %{user | mailbox: mailbox_struct(user.mailbox, 99)}
       {:ok, true} = FrontDeskCache.put_user(stale_cached_user)
 
-      assert {:ok, :pass} = Accounts.Mailbox.update_status_many([user.id])
+      assert {:ok, :pass} = Accounts.Mailbox.batch_update_status([user.id])
 
       {:ok, refreshed_user} = FrontDesk.resolve_user(user.login)
       assert refreshed_user.mailbox.unread_mentions_count == 1

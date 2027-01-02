@@ -18,8 +18,8 @@ defmodule GroupherServer.CMS.Snapshot.Projection do
   @default_opts [mode: :stale_first]
 
   @doc "Patches a flat list of snapshots for one type and optional thread."
-  @spec resolve_many(:user | :article | :comment, atom() | nil, [map()], keyword()) :: [map()]
-  def resolve_many(type, thread, snapshots, opts) do
+  @spec batch_resolve(:user | :article | :comment, atom() | nil, [map()], keyword()) :: [map()]
+  def batch_resolve(type, thread, snapshots, opts) do
     summary_by_id = resolve_summary_by_id(type, thread, snapshots, opts)
 
     Enum.map(snapshots, &patch_snapshot(&1, Map.get(summary_by_id, snapshot_id(type, &1))))

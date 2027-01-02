@@ -17,9 +17,9 @@ defmodule GroupherServer.CMS.DocTree.Publish.SelectPublic do
   alias CMS.Model.ArticlePublic
 
   @doc "在已锁定文章范围内批量核对公开头和候选正文，再统一选版。"
-  def select_many([], _actor, _now), do: {:ok, []}
+  def batch_select([], _actor, _now), do: {:ok, []}
 
-  def select_many(resources, %User{} = actor, now) do
+  def batch_select(resources, %User{} = actor, now) do
     ids = Enum.map(resources, & &1.row.article.id)
 
     heads =

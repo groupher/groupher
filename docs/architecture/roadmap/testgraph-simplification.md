@@ -1,6 +1,6 @@
 # TestGraph 架构精简评审
 
-> 状态：静态评审，尚未实施。基于 [PR #788](https://github.com/groupher/groupher/pull/788) 的 `b6133a595..4e43e67bc` 快照。配合 [TestGraph 路线](testgraph.md)和 [V3 运行证据](incremental-verification-evidence.md)阅读。
+> 状态：测试准备、三域清单和命中转换已在本地实施。以下评审保留原始快照和估算。基于 [PR #788](https://github.com/groupher/groupher/pull/788) 的 `b6133a595..4e43e67bc` 快照。配合 [TestGraph 路线](testgraph.md)和 [V3 运行证据](incremental-verification-evidence.md)阅读。
 
 ## 结论与范围
 
@@ -12,7 +12,16 @@
 git diff --numstat b6133a595 4e43e67bc
 ```
 
-**方向性目标为将同口径新增量收敛到约 15,600～16,400 行。** 预计净减约 1,200～2,000 行，尚未通过重构验证。表中各项可能重叠。若继续缩减需要删除独立断言、隐藏业务条件或引入更复杂的抽象，应提前停止。行数不作为验收门槛，也不代表测试提速或 Token 收益。
+精简不设行数目标。优先减少重复的维护入口，让模块职责清晰、依赖简单，完整保留功能、独立断言与安全校验。下表是评审时的历史估算，各项可能重叠，不能用来推断测试提速或 Token 收益。
+
+## 本地实施记录
+
+以 `34443f2f72ebd7b63ccb7a252c83811c083b37b2` 为基准，独立断言和原生验证边界继续保留。
+
+- **测试准备。** [共享夹具](../../../scripts/verification/test-fixtures.mjs)集中临时目录、清理、计划和执行记录默认值。[每日测试](../../../scripts/testgraph/daily.test.mjs)复用审计环境和预测样本，各用例保留故障输入及预期。回退原有 13 个测试文件时仍需保留共享夹具，直到 continuous.test.mjs 和 resolver-feedback.test.mjs 等使用者都已迁移。
+- **三域清单和命中转换。** [域清单](../../../scripts/testgraph/domains.json)登记七个模块，[静态预测](../../../scripts/testgraph/auto-shadow.mjs)和[运行采集](../../../scripts/testgraph/monitor-run.exs)共读该清单。[审计](../../../scripts/testgraph/monitor-audit.mjs)复用命中转换，顶层与分域结果独立生成。[对账](../../../scripts/testgraph/reconcile-shadow.mjs)按完整模块名和点分隔符核对方法。[混合采集测试](../../../scripts/testgraph/monitor-audit.test.mjs)仍手写独立目标和漏项负例。回退时只撤销域清单提取，保留 daily.mjs 所需的 resolverSources、resolverBinding、validResolverCall 及联合追踪校验。同步调整预测、采集、审计、对账与 daily.test.mjs，确认没有使用者后才能移除域清单和读取模块。
+
+定向验证入口见 [TestGraph 回归说明](../../../scripts/testgraph/README.md)，覆盖单域、三域、联合 Resolver、缺失安装、失败传播、缓存命中和证据漂移。在隔离副本交换 Messaging 和 Interactions 的两个模块后，静态分析摘要与采集绑定均发生变化。此次验证使用隔离样本，未覆盖真实业务库、完整 CI 和 Dev Hub 联调。
 
 ## 观察与候选改动
 

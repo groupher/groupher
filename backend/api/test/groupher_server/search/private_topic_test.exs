@@ -112,7 +112,7 @@ defmodule GroupherServer.Search.PrivateTopicTest do
       %{entry | key: "missing", member_id: nil}
     ]
 
-    assert {:ok, results} = Search.match_many(resource, candidates, ctx)
+    assert {:ok, results} = Search.batch_match(resource, candidates, ctx)
     assert {:ok, {:matched, proof}} = results["body"]
 
     assert %{
@@ -133,7 +133,7 @@ defmodule GroupherServer.Search.PrivateTopicTest do
              Search.match(Map.drop(resource, [:private_boundary, :community_id]), rule, ctx)
 
     assert {:ok, %{"body" => {:ok, :inaccessible}}} =
-             Search.match_many(%{resource | community_id: site.id + 1}, [entry], ctx)
+             Search.batch_match(%{resource | community_id: site.id + 1}, [entry], ctx)
 
     assert {:ok, tag} =
              CMS.Communities.create_tag(
@@ -147,7 +147,7 @@ defmodule GroupherServer.Search.PrivateTopicTest do
     assert {:ok, _} = CMS.Communities.set_tag(post, tag.id, owner, Ecto.UUID.generate())
 
     assert {:ok, %{"body" => {:ok, {:matched, current}}}} =
-             Search.match_many(resource, [entry], ctx)
+             Search.batch_match(resource, [entry], ctx)
 
     expected =
       [[tag.id, tag.slug]]
@@ -164,7 +164,7 @@ defmodule GroupherServer.Search.PrivateTopicTest do
     assert {:ok, _} = CMS.Communities.unset_tag(post, tag.id, owner, Ecto.UUID.generate())
 
     assert {:ok, %{"body" => {:ok, {:matched, removed}}}} =
-             Search.match_many(resource, [entry], ctx)
+             Search.batch_match(resource, [entry], ctx)
 
     assert removed.tag_digest == proof.tag_digest
 
@@ -173,7 +173,7 @@ defmodule GroupherServer.Search.PrivateTopicTest do
     assert {:ok, %{boundary: 3}} =
              CMS.update_private_membership(site, owner, Ecto.UUID.generate(), revoked)
 
-    assert {:ok, %{"body" => {:ok, :inaccessible}}} = Search.match_many(resource, [entry], ctx)
+    assert {:ok, %{"body" => {:ok, :inaccessible}}} = Search.batch_match(resource, [entry], ctx)
 
     assert {:ok, %{boundary: 4, receipt: %{"member_id" => renewed}}} =
              CMS.update_private_membership(site, owner, Ecto.UUID.generate(), %{
@@ -181,13 +181,13 @@ defmodule GroupherServer.Search.PrivateTopicTest do
                | boundary: 3
              })
 
-    assert {:ok, %{"body" => {:ok, :inaccessible}}} = Search.match_many(resource, [entry], ctx)
+    assert {:ok, %{"body" => {:ok, :inaccessible}}} = Search.batch_match(resource, [entry], ctx)
 
     assert {:ok, %{"body" => {:ok, :inaccessible}}} =
-             Search.match_many(resource, [%{entry | member_id: renewed}], ctx)
+             Search.batch_match(resource, [%{entry | member_id: renewed}], ctx)
 
     assert {:ok, %{"body" => {:ok, :inaccessible}}} =
-             Search.match_many(
+             Search.batch_match(
                %{resource | private_boundary: 4},
                [%{entry | member_id: renewed}],
                ctx

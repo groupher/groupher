@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { watch } from 'node:fs/promises'
 import { lstatSync, writeFileSync, unlinkSync } from 'node:fs'
-import { resolve, relative, dirname, join, basename } from 'node:path'
+import { resolve, relative, dirname, join, basename, sep } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
 import { inspectWorkspace } from './workspace.mjs'
@@ -11,6 +11,9 @@ import { inspectWorkspace } from './workspace.mjs'
 export async function monitor(root, dir, base = 'HEAD') {
   const git = (...args) =>
     execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+  const diagnose = (...details) => {
+    if (process.env.TESTGRAPH_DEBUG_DRIFT === '1') console.warn('[输入监测]', ...details)
+  }
   const controller = new AbortController()
   const pending = new Set()
   const renamed = new Set()
@@ -20,9 +23,13 @@ export async function monitor(root, dir, base = 'HEAD') {
     flushed
   const refPaths = new Set([resolve(root, git('rev-parse', '--git-path', 'HEAD').trim())])
   const ref = git('rev-parse', '--symbolic-full-name', 'HEAD').trim()
+  // packed-refs 是所有工作树共享的索引。只核对当前分支，保留独立引用和日志的瞬时变化检测。
+  const packed = resolve(root, git('rev-parse', '--git-path', 'packed-refs').trim())
+  const initialHead = git('rev-parse', '--verify', 'HEAD').trim()
   if (ref !== 'HEAD') {
     refPaths.add(resolve(root, git('rev-parse', '--git-path', ref).trim()))
-    refPaths.add(resolve(root, git('rev-parse', '--git-path', 'packed-refs').trim()))
+    refPaths.add(packed)
+    refPaths.add(resolve(root, git('rev-parse', '--git-path', 'logs/' + ref).trim()))
   }
   const start = async (path, recursive) => {
     try {
@@ -37,12 +44,17 @@ export async function monitor(root, dir, base = 'HEAD') {
           continue
         }
         const file = resolve(path, filename)
-        if (!recursive) {
+        if (file === packed) {
+          if (git('rev-parse', '--verify', 'HEAD').trim() !== initialHead) changed = true
+          continue
+        }
+        if (!recursive || refPaths.has(file)) {
           if (refPaths.has(file)) changed = true
           continue
         }
         if (file === marker) flushed = true
-        const name = relative(root, file)
+        const name = relative(root, file).split(sep).join('/')
+        if (/^\.git\/(?:(?:logs\/)?refs\/|packed-refs\.(?:new|lock)$)/.test(name)) continue
         if (!name || name.startsWith('../')) gap = true
         else if (!name.startsWith('.playwright/')) {
           pending.add(name)
@@ -55,17 +67,26 @@ export async function monitor(root, dir, base = 'HEAD') {
       if (!controller.signal.aborted) gap = true
     }
   }
-  const watches = [
-    start(root, true),
-    ...[...new Set([...refPaths].map((p) => dirname(p)))].map((p) => start(p, false)),
-  ]
+  const watches = [start(root, true)]
+  for (const parent of new Set([...refPaths].map((file) => dirname(file)))) {
+    // 非递归祖先不能覆盖以后创建的嵌套引用。缺少直接父目录时本轮不得签收。
+    try {
+      if (!lstatSync(parent, { throwIfNoEntry: false })?.isDirectory()) gap = true
+      else watches.push(start(parent, false))
+    } catch {
+      gap = true
+    }
+  }
   async function flush() {
     marker = join(dir, randomUUID())
     flushed = false
     writeFileSync(marker, '', { flag: 'wx' })
     try {
       for (let i = 0; i < 100 && !flushed && !gap; i++) await delay(15)
-      if (!flushed) gap = true
+      if (!flushed) {
+        diagnose('标记未收到')
+        gap = true
+      }
     } finally {
       unlinkSync(marker)
     }
@@ -104,7 +125,11 @@ export async function monitor(root, dir, base = 'HEAD') {
         if (e.status !== 1) gap = true
       }
       const skip = new Set(ignored.split('\0'))
-      if (names.some((name) => !skip.has(name))) changed = true
+      const inputs = names.filter((name) => !skip.has(name))
+      if (inputs.length) {
+        diagnose('输入事件', inputs.slice(0, 8))
+        changed = true
+      }
     }
   }
   function stamps() {
@@ -116,6 +141,7 @@ export async function monitor(root, dir, base = 'HEAD') {
         .map((file) => join(root, file)),
     ]
       .map((file) => {
+        if (file === packed) return git('rev-parse', '--verify', 'HEAD').trim()
         const s = lstatSync(file, { bigint: true, throwIfNoEntry: false })
         return s ? [s.ino, s.ctimeNs].join(':') : '-'
       })
@@ -136,7 +162,10 @@ export async function monitor(root, dir, base = 'HEAD') {
         let current = null
         try {
           current = inspectWorkspace(root, version.baseCommit)
-          if (stamps() !== initial) changed = true
+          if (stamps() !== initial) {
+            diagnose('文件元数据变化')
+            changed = true
+          }
           await flush()
         } catch {
           gap = true

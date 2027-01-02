@@ -246,7 +246,7 @@ defmodule GroupherServer.CMS.DocTree.Publish.Approval do
 
   defp freeze_members(locked, actor, command_id) do
     with {:ok, snapshots} <-
-           Snapshotter.freeze_locked_many(locked.rows, locked.documents, actor, command_id) do
+           Snapshotter.batch_freeze_locked(locked.rows, locked.documents, actor, command_id) do
       {:ok, Enum.map(snapshots, &%{article_id: &1.article_id, snapshot_id: &1.id})}
     end
   end

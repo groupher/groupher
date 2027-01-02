@@ -61,9 +61,9 @@ defmodule GroupherServer.CMS.Articles.Public do
     with true <- Repo.in_transaction?(),
          true <- length(ids) == length(Enum.uniq(ids)),
          {:ok, rows} <- projections(Enum.sort_by(resources, & &1.row.article.id), actor.id, now),
-         {:ok, heads} <- replace_many(ArticlePublic, @head_fields, Enum.map(rows, &elem(&1, 0))),
+         {:ok, heads} <- batch_replace(ArticlePublic, @head_fields, Enum.map(rows, &elem(&1, 0))),
          {:ok, bodies} <-
-           replace_many(ArticlePublicBody, @body_fields, Enum.map(rows, &elem(&1, 1))) do
+           batch_replace(ArticlePublicBody, @body_fields, Enum.map(rows, &elem(&1, 1))) do
       {:ok, Enum.map(ids, fn id -> %{Map.fetch!(heads, id) | body: Map.fetch!(bodies, id)} end)}
     else
       false ->
@@ -161,7 +161,7 @@ defmodule GroupherServer.CMS.Articles.Public do
     end
   end
 
-  defp replace_many(model, fields, rows) do
+  defp batch_replace(model, fields, rows) do
     fields = fields -- [:article_id, :inserted_at]
 
     case Repo.insert_all(model, rows,

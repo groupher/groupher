@@ -69,14 +69,14 @@ defmodule GroupherServer.CMS.Communities.Tags.Stats do
 
   ## Examples
 
-      CMS.Communities.Tags.Stats.update_many(article, [{tag, 1}, {other_tag, -1}])
+      CMS.Communities.Tags.Stats.batch_update(article, [{tag, 1}, {other_tag, -1}])
       #=> {:ok, :pass}
 
   """
-  @spec update_many(Ecto.Schema.t(), [{CommunityTag.t(), -1 | 1}]) :: T.domain_res(:pass)
-  def update_many(_article, []), do: done(:pass)
+  @spec batch_update(Ecto.Schema.t(), [{CommunityTag.t(), -1 | 1}]) :: T.domain_res(:pass)
+  def batch_update(_article, []), do: done(:pass)
 
-  def update_many(article, tag_deltas) do
+  def batch_update(article, tag_deltas) do
     trackable_tag_deltas =
       Enum.filter(tag_deltas, fn {tag, _delta} ->
         trackable_tag?(tag) and match?({:ok, true}, trackable_article?(article, tag.community_id))

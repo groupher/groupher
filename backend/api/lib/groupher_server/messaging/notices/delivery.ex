@@ -50,9 +50,9 @@ defmodule GroupherServer.Messaging.Notices.Dedup do
 
   ## Examples
 
-      Dedup.claim_many(["interaction:event-1:notification", "interaction:event-2:notification"])
+      Dedup.batch_claim(["interaction:event-1:notification", "interaction:event-2:notification"])
   """
-  def claim_many(keys) when is_list(keys) do
+  def batch_claim(keys) when is_list(keys) do
     now = DateTime.utc_now(:second)
     rows = Enum.map(keys, &%{delivery_key: &1, inserted_at: now})
 
@@ -89,9 +89,9 @@ defmodule GroupherServer.Messaging.Notices.Dedup do
 
   ## Examples
 
-      Dedup.attach_many(delivery_keys, notice)
+      Dedup.batch_attach(delivery_keys, notice)
   """
-  def attach_many(keys, %Notice{id: notice_id}) do
+  def batch_attach(keys, %Notice{id: notice_id}) do
     {count, _} =
       Repo.update_all(
         from(delivery in __MODULE__, where: delivery.delivery_key in ^keys),

@@ -78,7 +78,7 @@ defmodule GroupherServer.Jobs.EventHubWake do
 
   @doc false
   def wake(registry) do
-    with {:ok, {roles, more?}} <- EventHub.sweep_batch(registry),
+    with {:ok, {roles, more?}} <- EventHub.batch_sweep(registry),
          {:ok, count} <- enqueue_roles(roles),
          {:ok, _} <- continue(more?) do
       {:ok, count}

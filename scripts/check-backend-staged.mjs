@@ -26,7 +26,11 @@ if (!files.length) process.exit(0)
 const snapshot = mkdtempSync(path.join(tmpdir(), 'groupher-staged-'))
 const staged = path.join(snapshot, 'backend/api')
 const check = (command, args, cwd) => {
-  const result = spawnSync(command, args, { cwd, stdio: 'inherit' })
+  const result = spawnSync(command, args, {
+    cwd,
+    stdio: 'inherit',
+    env: { ...process.env, GIT_WORK_TREE: root },
+  })
   if (result.error) throw result.error
   if (result.status !== 0) process.exitCode = 1
 }

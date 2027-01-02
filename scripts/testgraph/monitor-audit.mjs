@@ -1,3 +1,4 @@
+import { matchesMethod } from './domains.mjs'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { digest } from '../verification/plan.mjs'
@@ -62,33 +63,26 @@ export function checkMonitorBatch(
       throw new Error('domain-missing-installation:' + module)
   }
   if (withResolvers) relations(r, rows, api, true, allDomains)
-  const calls = confirmedCalls(r, rows, api, withResolvers ? new Set(r.targets) : selected, only)
+  const targets = withResolvers ? new Set(r.targets) : selected
+  const hitsFor = (modules) => {
+    const calls = confirmedCalls(r, rows, api, targets, new Set(modules))
+    return rows.flatMap((row) => {
+      const id = key(row)
+      const methods = calls.get(id)
+      return methods.length ? [{ id, file: row.file, methods }] : []
+    })
+  }
+  const hits = hitsFor(domainModules.monitor)
   inventory(rows, [...new Set(rows.map((t) => t.file))])
-  const hits = rows.flatMap((t) => {
-    const methods = calls.get(key(t))
-    return methods.length ? [{ id: key(t), file: t.file, methods }] : []
-  })
   const domains = {}
   if (allDomains) {
     for (const [domain, modules] of Object.entries(domainModules)) {
       const set = new Set(modules)
-      const domainCalls = confirmedCalls(
-        r,
-        rows,
-        api,
-        withResolvers ? new Set(r.targets) : selected,
-        set,
-      )
       domains[domain] = {
-        hits: rows.flatMap((row) => {
-          const methods = domainCalls.get(key(row))
-          return methods.length ? [{ id: key(row), file: row.file, methods }] : []
-        }),
-        installed: r.installed
-          .filter((mfa) => modules.some((module) => mfa.startsWith(module + '.')))
-          .sort(),
+        hits: hitsFor(modules),
+        installed: r.installed.filter((mfa) => matchesMethod(modules, mfa)).sort(),
         callCount: Object.entries(r.counters)
-          .filter(([mfa]) => modules.some((module) => mfa.startsWith(module + '.')))
+          .filter(([mfa]) => matchesMethod(modules, mfa))
           .reduce((sum, [, count]) => sum + count, 0),
         ambiguous: 0,
         asyncCalls: null,

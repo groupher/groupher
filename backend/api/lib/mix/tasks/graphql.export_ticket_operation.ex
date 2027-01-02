@@ -24,9 +24,10 @@ defmodule Mix.Tasks.Graphql.ExportTicketOperation do
 
     if args == ["--check"] do
       if File.read(@target) != {:ok, output} do
-        Mix.raise("Browser ticket operation is stale. Run mix graphql.export_ticket_operation.")
+        Mix.raise("Browser ticket operation is stale: #{@target}", exit_status: 10)
       end
     else
+      File.mkdir_p!(Path.dirname(@target))
       File.write!(@target, output)
     end
   end

@@ -4,7 +4,7 @@ defmodule GroupherServer.Messaging.Commands.SendNotice do
 
       SendNotice
           -> Notices.Persist
-          -> Accounts.mailbox_update_status_many_in_transaction/1
+          -> Accounts.batch_mailbox_update_status_in_transaction/1
           -> commit -> Accounts.mailbox_invalidate_users/1
   """
 
@@ -25,7 +25,7 @@ defmodule GroupherServer.Messaging.Commands.SendNotice do
 
     change(fn attrs, _operation_ref ->
       with {:ok, delivery} <- deliver(attrs, from_user),
-           {:ok, users} <- Accounts.mailbox_update_status_many_in_transaction(delivery.user_ids) do
+           {:ok, users} <- Accounts.batch_mailbox_update_status_in_transaction(delivery.user_ids) do
         {:ok, %{result: delivery.result, users: users}}
       end
     end)
@@ -83,7 +83,7 @@ defmodule GroupherServer.Messaging.Commands.SendNotice do
              deliveries,
              &(is_struct(&1.actor, User) and match?({:ok, _}, validate(attrs, &1.actor)))
            ),
-         {:ok, claimed} <- Dedup.claim_many(keys) do
+         {:ok, claimed} <- Dedup.batch_claim(keys) do
       pending = Enum.filter(deliveries, &MapSet.member?(claimed, &1.delivery_key))
 
       case pending do
@@ -92,7 +92,7 @@ defmodule GroupherServer.Messaging.Commands.SendNotice do
 
         deliveries ->
           with {:ok, notice} <- Persist.upsert_group(attrs, Enum.map(deliveries, & &1.actor)),
-               {:ok, :pass} <- Dedup.attach_many(Enum.map(deliveries, & &1.delivery_key), notice) do
+               {:ok, :pass} <- Dedup.batch_attach(Enum.map(deliveries, & &1.delivery_key), notice) do
             {:ok, %{result: notice, user_ids: [notice.user_id]}}
           end
       end

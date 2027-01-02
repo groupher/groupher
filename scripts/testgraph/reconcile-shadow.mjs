@@ -1,20 +1,8 @@
 import { digest } from '../verification/plan.mjs'
 import { key } from './archive.mjs'
+import { domainModules, matchesMethod } from './domains.mjs'
 
-const domains = ['monitor', 'messaging', 'interactions']
-const methodPrefixes = {
-  monitor: ['GroupherServer.Monitor.Findings.ApiQuery.'],
-  messaging: [
-    'GroupherServer.Messaging.DeliveryWindow.',
-    'GroupherServer.Messaging.DeliverySchedule.',
-    'GroupherServer.Messaging.DeliveryAttempt.',
-  ],
-  interactions: [
-    'GroupherServer.CMS.Interactions.Projection.Query.',
-    'GroupherServer.CMS.Interactions.Projection.AsyncRead.',
-    'GroupherServer.CMS.Interactions.DefaultViewerState.',
-  ],
-}
+const domains = Object.keys(domainModules)
 const sorted = (values) => [...new Set(values)].sort()
 const ms = (value) => (Number.isFinite(value) && value >= 0 ? value : null)
 const safePath = (file) =>
@@ -225,7 +213,7 @@ export function reconcileShadow({ report, shadow, shadowDigest, plan, audit, sum
                 (method) =>
                   typeof method !== 'string' ||
                   !/\.[a-zA-Z_][a-zA-Z0-9_!?]*\/\d+$/.test(method) ||
-                  !methodPrefixes[domain].some((prefix) => method.startsWith(prefix)),
+                  !matchesMethod(domainModules[domain], method),
               )
             ) {
               issues.push(`invalid-hit:${domain}`)
@@ -364,15 +352,14 @@ function explainStates({ report, shadow, issues, collectionChecked, results }) {
   )
   for (const item of unknown) {
     item.disposition = 'unresolved'
-    const scoped =
-      /^(monitor|messaging|interactions):(runtime-dispatch-unobserved|contract-completeness-unproven)$/.exec(
-        item.reason,
-      )
-    const domainSource = /^shadow\.domains\.(monitor|messaging|interactions)\.unknown$/.exec(
-      item.source,
+    const scoped = /^([^:]+):(runtime-dispatch-unobserved|contract-completeness-unproven)$/.exec(
+      item.reason,
     )
-    const domain = scoped?.[1] ?? domainSource?.[1]
-    const kind = scoped?.[2] ?? (domainSource ? item.reason : null)
+    const domainSource = /^shadow\.domains\.([^.]+)\.unknown$/.exec(item.source)
+    const domain = domains.includes(scoped?.[1])
+      ? scoped[1]
+      : domains.find((name) => name === domainSource?.[1])
+    const kind = domain === scoped?.[1] ? scoped?.[2] : item.reason
     if (domain && kind === 'contract-completeness-unproven') {
       item.disposition = 'unproven-contract'
       item.scope = 'long-term-contract-remains-unproven'

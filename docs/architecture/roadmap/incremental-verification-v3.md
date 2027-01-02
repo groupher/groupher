@@ -69,6 +69,16 @@ CLI 可在 Hub 离线时执行不依赖 Hub 的检查并保存产物。需要受
 
 [TestGraph](testgraph.md) 接入后向 V3 规划器提供影响证据，规划器合并必测合同并决定执行范围。Agent 统一通过 [Dev Hub MCP 查询已有计划和结果](incremental-verification-mcp.md#agent-工具选择)，无需注册独立的 TestGraph MCP。V3.4 可先验证只读查询，TestGraph 的接入与验收归入 T4。
 
+## Contracts 与场景的后续接入
+
+本节仅为规划，不改变现有执行入口或选测门禁。[Contracts](../contracts-maintenance.md#跨模块职责与稳定引用)登记协议与一致性任务；V3 按稳定合同 ID、任务 ID 合并必测，不复制文件目录和命令链，也不把路径或命令字符串作为任务身份。
+
+TestGraph 提供源码静态、构建与可用运行时影响证据；隐式依赖、场景及发布触发仍由所属配置维护。V3 决定计划，Evidence 统一绑定版本、输入快照、环境、时效与结果复用。Contracts 的局部成功或机器可读报告尚不等于同版本的完整验证证据。CLI 与 CI 独立运行，Dev Hub MCP 通过已有 impact、verification、diagnostics 解释记录，不建立 Contracts MCP。
+
+Seed Catalog 负责可发现的场景与资源要求，沿用[Seed 工具箱](../local-seed-toolkit.md#后续-seed-catalog-与开发-mcp)的资源归属和清理合同。未来同一开发 MCP Server 按能力分级授权：catalog/status 为只读查询，prepare/cleanup 分别取得执行授权。固定少量工具通过目录动态发现场景，不为每个 Seed 注册工具，也不因读目录而准备资源。
+
+SQL 比较须由 Fixture/Seed 身份、角色、数据规模、采样参数与运行环境证明可比；缺少基线或环境不一致时报告不可比。具体规则分别归[证据判定](incremental-verification-evidence.md#contracts-任务与复用规划)和[TestGraph 场景关联](testgraph.md#t6-sql-场景自动关联后续规划)，此处不新增预算或选测条件。
+
 ## 第一条可用链路
 
 先用一次评论分页修改贯穿 V3.1–V3.4。V3.1 用固定样本验明身份、结果和异常，V3.2 由 CLI 记录编译、ExUnit 与 `comment.page` 常规 SQL，V3.3 让页面中途打开并恢复进度，V3.4 让 Agent 读取同一轮结果。可先用一个写入方和本地产物。跨执行器的身份校验、脱敏、清理和失败判定从第一轮保留。趋势图、跨运行聚合和更多执行器按需接入。

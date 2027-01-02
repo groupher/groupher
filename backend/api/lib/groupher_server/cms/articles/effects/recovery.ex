@@ -190,7 +190,8 @@ defmodule GroupherServer.CMS.Articles.Effects.Recovery do
   end
 
   defp valid_scope?(event) do
-    is_integer(event.data["community_id"]) and is_integer(event.data["inner_id"]) and
+    is_integer(release_community(event)) and is_integer(event.data["community_id"]) and
+      is_integer(event.data["inner_id"]) and
       match?({:ok, _}, Ecto.UUID.cast(event.resource_id)) and
       match?({:ok, _}, Ecto.UUID.cast(event.data["snapshot_id"]))
   end
@@ -248,7 +249,16 @@ defmodule GroupherServer.CMS.Articles.Effects.Recovery do
     end
   end
 
+  defp release_community(%{event: "article.cdn_purge", data: %{"release_community_id" => id}}) do
+    id
+  end
+
+  defp release_community(event), do: event.data["community_id"]
+
   defp docs_replacement(event, kinds, release_id) do
+    # 镜像清理的目标由 candidates 校验，发布链始终属于发布方。
+    owner_id = release_community(event)
+
     old_member? =
       Repo.exists?(
         from(release in DocsRelease,
@@ -256,7 +266,7 @@ defmodule GroupherServer.CMS.Articles.Effects.Recovery do
           on: member.release_id == release.id,
           where:
             release.id == ^release_id and release.sealed and
-              release.community_id == ^event.data["community_id"],
+              release.community_id == ^owner_id,
           where: member.article_id == ^event.resource_id and member.action == :publish,
           where: fragment("?::text", member.snapshot_id) == ^event.data["snapshot_id"]
         )
@@ -271,7 +281,7 @@ defmodule GroupherServer.CMS.Articles.Effects.Recovery do
           join: parent in "effect_release_lineage",
           on: release.base_release_id == parent.id,
           where:
-            release.sealed and release.community_id == ^event.data["community_id"] and
+            release.sealed and release.community_id == ^owner_id and
               release.id > parent.id,
           select: %{id: release.id}
         )
