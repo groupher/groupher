@@ -14,6 +14,12 @@
 
 `scenario:list`、`check:scenarios` 和 `--list` 仅发现和校验用例。`scenario:run` 将计划与结构化结果写到 `.playwright/scenarios/runs/`，也可用 `--output` 指定新目录。
 
+## SQL 选测边界
+
+SQL 选择先保留原生测试来源、Registry、预算与显式追加触发。后端公共代码、配置、迁移、性能 support、未知脚本及跨域公共输入继续保守展开。普通 UI、图标与 Community 共用入口不再仅因前端共享路径展开全部 SQL；所属业务领域与 GraphQL 选集路径仍可触发。已核对的前端测试规划及汇总工具不作为 SQL 公共输入，但其已批准预算触发继续生效。
+
+统一 PR Planner 对 `backend/api/test/performance/` 下的测试及 support 同时选择后端验证与性能工作流。SQL 内部仍按测试来源和预算计算执行键，support 选择全部 SQL。普通后端测试保留原有验证范围。
+
 ## 登记与维护
 
 1. 在发现范围内编写 `*.live.spec.ts`。参照 [About](../frontend/e2e/scenarios/community/about.live.spec.ts)，在 `test` 第二个参数中设置 `{ annotation: { type: 'e2e-key', description: 'community.about.read' } }`。每条测试静态定义一个全局唯一的 E2E 执行键，同文件多条测试分别定义。
@@ -23,6 +29,12 @@
 ```json
 { "id": "community.about", "checks": { "e2e": { "tests": ["community.about.read"] } } }
 ```
+
+### 浏览器服务和数据前置
+
+已证明依赖闭包的原生文件可在现有 `checks.e2e` 中声明 `runtime`，包含 `closed: true`、相对于 E2E scenarios 的 `source`、直接 `services`、`data` 和源码 SHA256 `proof`。现有五条游客读取声明示例见 [Community About](registry/community.json)。声明随原场景计划冻结，CI 成本分片按文件复核证据并展开服务传递依赖；Community 和 home 数据依赖 Auth/Phoenix。来源变化、生产依赖变化、缺证、同来源歧义或未知数据前置均回退原全栈，不能通过声明减少原生测试覆盖。
+
+`proof`记录已人工审阅的测试、共享 fixture 与数据准备源文件。新增动作或更换 fixture 后须重新审阅闭包；摘要更新本身不构成证明。当前仅 `home` 数据闭包允许减少服务启动，写入/角色/Monitor/Inbox 等未证明范围保留原独立库、完整应用与场景 fixture。详见[前端 CI 模块](../scripts/ci/FRONTEND.md)。
 
 ## System 登记和核销
 

@@ -45,7 +45,15 @@
             "type": "object",
             "required": ["tests"],
             "additionalProperties": false,
-            "properties": { "tests": { "$ref": "#/$defs/refs" } }
+            "properties": {
+              "tests": { "$ref": "#/$defs/refs" },
+              "runtime": {
+                "oneOf": [
+                  { "$ref": "#/$defs/runtime" },
+                  { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/runtime" } }
+                ]
+              }
+            }
           },
           "ssr": { "$ref": "#/$defs/cases" },
           "sql": { "$ref": "#/$defs/cases" },
@@ -61,6 +69,44 @@
     }
   },
   "$defs": {
+    "runtime": {
+      "type": "object",
+      "required": ["closed", "source", "services", "data", "proof"],
+      "additionalProperties": false,
+      "properties": {
+        "closed": {
+          "const": true
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_./-]+\\.live\\.spec\\.ts$"
+        },
+        "services": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["phoenix", "auth", "community", "workspace"]
+          }
+        },
+        "data": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["home", "scenario-fixtures", "search-ownership"]
+          }
+        },
+        "proof": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
     "refs": {
       "type": "array",
       "minItems": 1,

@@ -36,18 +36,56 @@ defmodule InboxEvidence do
     output(%{merged: await_merge(evidence, deadline)})
   end
 
+  # 仅在用例结束后读取本命令的持久状态，不触发派发或补扫。
+  def run([run, "timeline", command, message]) do
+    {owner, member, _site} = admit(run, [command])
+    receipt = receipt!(command, owner.id)
+    message = String.to_integer(message)
+    true = message >= 0
+    output(timeline(receipt, member.id, message))
+  end
+
   defp admit(run, commands) do
-    unless System.get_env("RUNNER_ENVIRONMENT") == "github-hosted" and
-             System.get_env("GITHUB_JOB") == "scenarios" and
-             System.get_env("SCENARIO_INBOX") == "1" and
-             System.get_env("CI") == "true" and
-             Regex.match?(~r/\Ae2e-[0-9a-f]{8}-[0-9a-f]{3}\z/, run) and
-             Enum.all?(commands, &(Ecto.UUID.cast(&1) == {:ok, &1})),
-           do: raise("Unexpected inbox evidence target")
+    ci? = System.get_env("CI") == "true"
+
+    if ci? do
+      unless System.get_env("RUNNER_ENVIRONMENT") == "github-hosted" and
+               System.get_env("GITHUB_JOB") == "scenarios" and
+               System.get_env("SCENARIO_INBOX") == "1" do
+        raise("Unexpected inbox evidence target")
+      end
+    else
+      local = System.fetch_env!("INBOX_LOCAL_OBSERVATION") |> Jason.decode!()
+      {root, 0} = System.cmd("git", ["rev-parse", "--show-toplevel"])
+      {head, 0} = System.cmd("git", ["rev-parse", "HEAD"])
+      true = System.get_env("DEV_HUB_MANAGED_ENVIRONMENT") == "true"
+      true = System.get_env("GITHUB_ACTIONS") != "true"
+      true = Path.expand("../..") == local["root"] and String.trim(root) == local["root"]
+      true = String.trim(head) == local["head"]
+      true = Regex.match?(~r/\A[0-9a-f]{16}\z/, local["worktreeId"])
+      true = String.ends_with?(local["database"], "_" <> local["worktreeId"] <> "_dev")
+      true = Repo.config()[:database] == local["database"]
+
+      true =
+        Application.fetch_env!(:groupher_server, :managed_database_target)[:database] ==
+          local["database"]
+    end
+
+    unless Regex.match?(~r/\Ae2e-[0-9a-f]{8}-[0-9a-f]{3}\z/, run) and
+             Enum.all?(commands, &(Ecto.UUID.cast(&1) == {:ok, &1})) do
+      raise("Unexpected inbox evidence ownership")
+    end
 
     {:ok, _} = Application.ensure_all_started(:ecto_sql)
     {:ok, _} = Application.ensure_all_started(:postgrex)
-    {:ok, _} = Repo.start_link(pool_size: 1)
+
+    {:ok, _} =
+      Repo.start_link(
+        pool_size: 1,
+        parameters:
+          Keyword.put(Repo.config()[:parameters] || [], :default_transaction_read_only, "on")
+      )
+
     {:ok, :pass} = Seed.Target.admit()
     {:ok, owner, binding} = Seed.Run.user(run, "owner")
     {:ok, member, _} = Seed.Run.user(run, "member")
@@ -138,6 +176,152 @@ defmodule InboxEvidence do
       )
 
     Repo.exists?(query)
+  end
+
+  defp timeline(receipt, recipient, message) do
+    origin = receipt.inserted_at
+    captured = DateTime.utc_now()
+    true = DateTime.diff(captured, origin) in 0..300
+
+    events =
+      Repo.all(
+        from(e in Event,
+          where: e.operation_ref == ^receipt.operation_ref,
+          order_by: [e.inserted_at, e.id],
+          limit: 101,
+          select: %{
+            id: e.id,
+            type: e.type,
+            causation_id: e.causation_id,
+            occurred_at: e.occurred_at,
+            inserted_at: e.inserted_at,
+            available_at: e.available_at,
+            dispatched_at: e.dispatched_at,
+            dispatch_status: e.dispatch_status,
+            attempts: e.attempts
+          }
+        )
+      )
+
+    ids = Enum.map(events, & &1.id)
+
+    work =
+      Repo.all(
+        from(w in WorkItem,
+          where: w.event_id in ^ids,
+          order_by: [w.inserted_at, w.id],
+          limit: 201,
+          select: %{
+            event_id: w.event_id,
+            listener: w.listener_key,
+            partition: w.partition,
+            inserted_at: w.inserted_at,
+            available_at: w.available_at,
+            completed_at: w.completed_at,
+            updated_at: w.updated_at,
+            status: w.status,
+            attempts: w.attempts
+          }
+        )
+      )
+
+    lower = DateTime.add(origin, -2, :second)
+    workers = ["GroupherServer.Jobs.EventHubWake", "GroupherServer.Jobs.EventHubConsume"]
+
+    jobs =
+      Repo.all(
+        from(j in Oban.Job,
+          prefix: "public",
+          where:
+            j.worker in ^workers and j.attempted_at >= ^lower and j.attempted_at <= ^captured,
+          order_by: [j.attempted_at, j.id],
+          limit: 201,
+          select: %{
+            worker: j.worker,
+            args: j.args,
+            meta: j.meta,
+            state: j.state,
+            attempt: j.attempt,
+            inserted_at: j.inserted_at,
+            scheduled_at: j.scheduled_at,
+            attempted_at: j.attempted_at,
+            completed_at: j.completed_at
+          }
+        )
+      )
+
+    persisted =
+      Repo.one(
+        from(m in "messages",
+          prefix: "messaging",
+          where: m.id == ^message and m.recipient_id == ^recipient,
+          select: %{
+            inserted_at: type(m.inserted_at, :utc_datetime),
+            updated_at: type(m.updated_at, :utc_datetime)
+          }
+        )
+      )
+
+    event_indexes =
+      events |> Enum.with_index() |> Map.new(fn {event, index} -> {event.id, index} end)
+
+    %{
+      status: "captured",
+      captured_at: DateTime.to_iso8601(captured),
+      command_kind: receipt.command,
+      counts: %{events: length(events), work: length(work), jobs: length(jobs)},
+      origin: "command_receipt.inserted_at",
+      origin_at: DateTime.to_iso8601(origin),
+      truncated: length(events) > 100 or length(work) > 200 or length(jobs) > 200,
+      limitations: [
+        "Event/WorkItem timestamps have second precision; jobs are temporal candidates, not causal proof.",
+        "Jobs from concurrent cases may share this bounded window; current args and latest attempt only.",
+        "completed_at is settlement time, not a separately observed claim/start time."
+      ],
+      events:
+        events
+        |> Enum.take(100)
+        |> Enum.map(fn event ->
+          event
+          |> Map.drop([:id, :causation_id])
+          |> times(origin)
+          |> Map.put(:event_index, event_indexes[event.id])
+          |> Map.put(:caused_by_index, event_indexes[event.causation_id])
+        end),
+      work:
+        work
+        |> Enum.take(200)
+        |> Enum.map(fn item ->
+          item
+          |> Map.delete(:event_id)
+          |> times(origin)
+          |> Map.put(:event_index, event_indexes[item.event_id])
+        end),
+      jobs:
+        jobs
+        |> Enum.take(200)
+        |> Enum.map(fn job ->
+          job
+          |> Map.drop([:args, :meta])
+          |> times(origin)
+          |> Map.put(:cron, job.meta["cron"] == true)
+          |> Map.put(:direct_operation_match, job.args["operation_ref"] == receipt.operation_ref)
+          |> Map.put(:listener, job.args["listener"])
+          |> Map.put(:partition, job.args["partition"])
+        end),
+      message: if(persisted, do: times(persisted, origin), else: nil)
+    }
+  end
+
+  defp times(row, origin) do
+    Map.new(row, fn
+      {key, %DateTime{} = time} ->
+        {key,
+         %{utc: DateTime.to_iso8601(time), offset_ms: DateTime.diff(time, origin, :millisecond)}}
+
+      pair ->
+        pair
+    end)
   end
 
   defp inspect_command(command, actor, recipient, community) do

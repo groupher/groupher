@@ -1,18 +1,14 @@
 name: e2e
 
 on:
-  pull_request:
-    paths:
-      - 'frontend/workspace/**'
-      - 'frontend/landing/**'
-      - 'frontend/core/**'
-      - 'frontend/mock-server/**'
-      - 'frontend/e2e/**'
-      - 'backend/auth/**'
-      - 'packages/contracts/**'
-      - 'packages/service/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches:
       - dev
@@ -46,24 +42,11 @@ jobs:
       shared: ${{ steps.filter.outputs.shared }}
     steps:
       - uses: actions/checkout@v7
-      - uses: dorny/paths-filter@v4
+      - name: Consume trusted critical entry targets
         id: filter
-        with:
-          filters: |
-            workspace:
-              - 'frontend/workspace/**'
-            landing:
-              - 'frontend/landing/**'
-            shared:
-              - 'frontend/core/**'
-              - 'frontend/mock-server/**'
-              - 'frontend/e2e/**'
-              - 'package.json'
-              - 'pnpm-lock.yaml'
-            auth:
-              - 'backend/auth/**'
-              - 'packages/contracts/**'
-              - 'packages/service/**'
+        env:
+          CI_PLAN: ${{ inputs.ci-plan }}
+        run: node scripts/ci/frontend-targets.mjs e2e
 
   e2e-workspace:
     name: playwright (workspace)
@@ -81,6 +64,8 @@ jobs:
           install: false
 
       - uses: ./.github/actions/setup-bun-runtime
+        with:
+          defer-unzip: 'true'
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
@@ -99,6 +84,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
+          overwrite: true
           name: playwright-report-workspace
           path: |
             .playwright/report
@@ -120,6 +106,8 @@ jobs:
           install: false
 
       - uses: ./.github/actions/setup-bun-runtime
+        with:
+          defer-unzip: 'true'
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
@@ -134,6 +122,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
+          overwrite: true
           name: playwright-report-landing
           path: |
             .playwright/report
@@ -145,7 +134,7 @@ jobs:
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.65.1-noble
     timeout-minutes: 30
-    if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.auth == 'true' || needs.changes.outputs.workspace == 'true'
+    if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.auth == 'true'
 
     steps:
       - uses: actions/checkout@v7
@@ -155,6 +144,8 @@ jobs:
           install: false
 
       - uses: ./.github/actions/setup-bun-runtime
+        with:
+          defer-unzip: 'true'
 
       - name: Install deps
         run: pnpm install --frozen-lockfile
@@ -169,7 +160,45 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
+          overwrite: true
           name: playwright-report-auth
           path: |
             .playwright/report
             .playwright/test-results
+
+  receipt:
+    name: Reconcile isolated browser tests
+    if: always()
+    needs: [changes, e2e-workspace, e2e-landing, e2e-auth]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Require every selected browser target
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          CI_PLAN_ID: ${{ inputs.ci-plan-id }}
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_DOMAIN: e2e
+          CI_TARGET: critical
+        run: |
+          node --input-type=module - <<'JS'
+          import { execFileSync } from 'node:child_process'
+          const needs = JSON.parse(process.env.RESULTS)
+          if (needs.changes.result !== 'success') throw Error('浏览器分类未成功')
+          const changed = needs.changes.outputs
+          const commands = {}
+          for (const target of ['workspace','landing','auth']) {
+            const required = changed.shared === 'true' || changed[target] === 'true'
+            const result = needs[`e2e-${target}`].result
+            if (required ? result !== 'success' : result !== 'skipped') throw Error(`浏览器目标 ${target}: ${result}`)
+            if (required) commands[target] = result
+          }
+          execFileSync(process.execPath, ['scripts/ci/frontend-receipt.mjs'], { stdio: 'inherit', env: { ...process.env, CI_COMMAND_RESULTS: JSON.stringify(commands), CI_SELECTION: JSON.stringify(changed) } })
+          JS
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          overwrite: true
+          name: ci-e2e-receipt
+          path: .playwright/ci-receipts/e2e-critical.json
+          if-no-files-found: error

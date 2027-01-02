@@ -2,14 +2,24 @@ import { randomUUID } from 'node:crypto'
 
 import { visitSignedIn } from './account-menu'
 import { assertDenied, data, session } from './member-graphql'
+import { observe } from './observation'
 import { expect, type test } from './users'
 
 export async function privateMember({ users, sites }: Parameters<Parameters<typeof test>[2]>[0]) {
   const home = new URL('/home/post', sites.community).href
   const owner = await users.open('owner')
   const recipient = await users.open('member')
-  await visitSignedIn(owner, home)
-  await visitSignedIn(recipient, home)
+  // 两个独立上下文的导航互不依赖，权限变更仍在两者完成后按原顺序执行。
+  await observe('fixture.identity-navigation', async () => {
+    const results = await Promise.allSettled([
+      observe('fixture.owner-navigation', () => visitSignedIn(owner, home)),
+      observe('fixture.member-navigation', () => visitSignedIn(recipient, home)),
+    ])
+    const failures = results.flatMap((result) =>
+      result.status === 'rejected' ? [result.reason] : [],
+    )
+    if (failures.length) throw new AggregateError(failures, 'Private identity navigation failed')
+  })
   const reader = (await session(recipient)).user
   expect(reader).toBeTruthy()
   const memberIdentity = users.memberIdentity()
@@ -31,9 +41,11 @@ export async function privateMember({ users, sites }: Parameters<Parameters<type
       command: randomUUID(),
       user: action === 'PRIVATE' ? '0' : String(memberIdentity.id),
     }
-    const result = await data<{
-      updatePrivateMembership: { memberId: string; boundary: number; currentBoundary: number }
-    }>(owner, mutation, variables)
+    const result = await observe(`membership.${action.toLowerCase()}`, () =>
+      data<{
+        updatePrivateMembership: { memberId: string; boundary: number; currentBoundary: number }
+      }>(owner, mutation, variables),
+    )
     expect(result.updatePrivateMembership).toMatchObject({
       boundary: boundary + 1,
       currentBoundary: boundary + 1,

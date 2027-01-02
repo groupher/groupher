@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react'
 
+import { DEFAULT_ENABLE } from '~/const/dashboard'
 import { DASHBOARD_LINK_TYPE } from '~/const/dashboard_link'
 import { ROUTE } from '~/const/route'
 import { THREAD_PATH } from '~/const/thread'
@@ -7,51 +8,67 @@ import { makeStoreWrapper } from '~/hooks/__test__/makeStoreWrapper'
 import useHeaderLinks from '~/hooks/useHeaderLinks'
 import { MORE_TAB } from '~/hooks/useHeaderLinks/constant'
 import { isMoreTabGroup } from '~/hooks/useHeaderLinks/helper'
-import type { TCommunityThread } from '~/spec'
+import usePublicThreads from '~/hooks/usePublicThreads'
+import type { TCommunityThread, TNameAlias, TLinkItem } from '~/spec'
 
-describe('useHeaderLinks', () => {
-  it('keeps ABOUT on main axis when no custom main links exist', () => {
-    const threads: readonly TCommunityThread[] = [
-      { slug: THREAD_PATH.POST, title: 'Posts', index: 1 },
-      { slug: THREAD_PATH.ABOUT, title: 'About', index: 2 },
-    ]
+describe('Header links and public threads', () => {
+  const threads: readonly TCommunityThread[] = [
+    { slug: THREAD_PATH.POST, title: 'Posts', index: 1 },
+    { slug: THREAD_PATH.ABOUT, title: 'About', index: 2 },
+    { slug: THREAD_PATH.DOC, title: 'Docs', index: 3 },
+  ]
 
+  const nameAlias = [
+    { group: 'kanban', slug: THREAD_PATH.POST, name: 'Ideas' },
+    { group: 'kanban', slug: THREAD_PATH.ABOUT, name: 'About (alias)' },
+  ] satisfies readonly TNameAlias[]
+
+  function navigation(headerLinks: TLinkItem[]) {
     const wrapper = makeStoreWrapper({
       community: { slug: 'acme', threads },
-      dashboard: {
-        headerLinks: [],
-      },
+      dashboard: { enable: { ...DEFAULT_ENABLE, doc: false }, headerLinks, nameAlias },
     })
-
-    const { result } = renderHook(() => useHeaderLinks(), { wrapper })
-    const custom = result.current.getCustomLinks()
-    const aboutPath = `/acme/${ROUTE.ABOUT}`
-
-    expect(custom.some((l) => l.type === DASHBOARD_LINK_TYPE.LINK && l.url === aboutPath)).toBe(
-      false,
+    const { result } = renderHook(
+      () => ({
+        threads: usePublicThreads(),
+        links: useHeaderLinks().getCustomLinks(),
+      }),
+      { wrapper },
     )
-    expect(custom.some(isMoreTabGroup)).toBe(false)
+    return result.current
+  }
+
+  it('keeps ABOUT on the main axis without custom links and applies enable and aliases', () => {
+    const { threads, links } = navigation([])
+    const slugs = threads.map((t) => t.slug)
+    expect.soft(slugs).toContain(THREAD_PATH.POST)
+    expect.soft(slugs).not.toContain(THREAD_PATH.DOC)
+    expect.soft(slugs).toContain(THREAD_PATH.ABOUT)
+    expect.soft(threads.find((t) => t.slug === THREAD_PATH.POST)?.title).toBe('Ideas')
+    expect(
+      links.some((l) => l.type === DASHBOARD_LINK_TYPE.LINK && l.url === `/acme/${ROUTE.ABOUT}`),
+    ).toBe(false)
+    expect(links.some(isMoreTabGroup)).toBe(false)
   })
 
-  it('folds ABOUT to MORE when custom main links exist', () => {
-    const threads: readonly TCommunityThread[] = [
-      { slug: THREAD_PATH.POST, title: 'Posts', index: 1 },
-      { slug: THREAD_PATH.ABOUT, title: 'About', index: 2 },
-    ]
+  it('moves ABOUT from the main axis to MORE when a custom link exists', () => {
+    const { threads, links } = navigation([
+      { id: 'docs', type: DASHBOARD_LINK_TYPE.LINK, title: 'Docs', url: '/docs' },
+    ])
+    expect.soft(threads.map((t) => t.slug)).not.toContain(THREAD_PATH.ABOUT)
+    expect(links.find(isMoreTabGroup)?.links.some((l) => l.url === `/acme/${ROUTE.ABOUT}`)).toBe(
+      true,
+    )
+  })
 
-    const wrapper = makeStoreWrapper({
-      community: { slug: 'acme', threads },
-      dashboard: {
-        headerLinks: [{ id: 'docs', type: DASHBOARD_LINK_TYPE.LINK, title: 'Docs', url: '/docs' }],
-      },
-    })
-
-    const { result } = renderHook(() => useHeaderLinks(), { wrapper })
-    const custom = result.current.getCustomLinks()
-    const aboutPath = `/acme/${ROUTE.ABOUT}`
-
-    const more = custom.find(isMoreTabGroup)
-    expect(more?.links.some((l) => l.url === aboutPath)).toBe(true)
+  it('keeps ABOUT when persisted data only contains system ABOUT', () => {
+    const { threads } = navigation([
+      { id: 'about-menu', type: DASHBOARD_LINK_TYPE.LINK, title: 'About menu', url: '/acme/about' },
+    ])
+    const slugs = threads.map((t) => t.slug)
+    expect.soft(slugs).toContain(THREAD_PATH.POST)
+    expect.soft(slugs).not.toContain(THREAD_PATH.DOC)
+    expect.soft(slugs).toContain(THREAD_PATH.ABOUT)
   })
 
   it('drops persisted ABOUT links from custom links', () => {

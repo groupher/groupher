@@ -113,6 +113,9 @@ defmodule GroupherServer.EventHub do
   @doc "由事务所有者提交事实与事件，按实际新增记录发送发布信号。"
   defdelegate transact(callback), to: GroupherServer.EventHub.Publication
 
+  @doc "保留 Ecto 事务合同，由提交所有者在新增事实后尽力提示公共补扫。"
+  defdelegate transaction(callback, options), to: GroupherServer.EventHub.Publication
+
   @doc "为已保存事实登记全部去向，返回首次交接凭据。"
   defdelegate handoff(registry, event_id, items), to: GroupherServer.EventHub.Handoff
 

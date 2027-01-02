@@ -1,14 +1,14 @@
 name: Dev Hub
 
 on:
-  pull_request:
-    paths:
-      - "local/dev-hub/**"
-      - "backend/api/config/linked_checkout_guard.exs"
-      - "pnpm-lock.yaml"
-      - "package.json"
-      - "pnpm-workspace.yaml"
-      - ".github/workflows/dev-hub.yml"
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches: [dev, main]
     paths:

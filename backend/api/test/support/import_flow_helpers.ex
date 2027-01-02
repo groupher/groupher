@@ -74,6 +74,9 @@ defmodule GroupherServer.CMS.Import.FlowHelpers do
         Repo.delete_all(from(m in schema, where: m.community_id == ^site.id))
       end
 
+      # 先级联回收本夹具任务及其 targets，避免社区级联顺序先删除被引用集合。
+      Repo.delete_all(from(j in Job, where: j.community_id == ^site.id))
+
       CMS.Seeds.FullCommunity.delete(site.slug)
     end)
   end

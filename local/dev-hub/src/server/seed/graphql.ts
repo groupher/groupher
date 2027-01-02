@@ -95,6 +95,8 @@ export function localSeedRequest(phoenix: URL, secret: string, run: string, body
       return request('list_seed_users', { run })
     case 'case.monitor-v3':
       return request('prepare_seed_monitor', {run, alias: input.alias, community: input.community})
+    case 'home.observe':
+      return request('observe_seed_home', {})
     case 'home.prepare':
       return request('prepare_seed_home', {})
     case 'user.grant':

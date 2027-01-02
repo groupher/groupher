@@ -1,5 +1,10 @@
-import { runBusinessOperation } from '../graphql.ts'
 import { SeedCaseError } from '../../local-test-error.ts'
+import { runBusinessOperation } from '../graphql.ts'
+import { measureSeed } from '../observation.ts'
+import { themeSeedRoles } from './roles.ts'
+
+export type ThemeSession = { login: string; accessToken: string; accessExpiresAt: string }
+export type ThemeLogin = (alias: string, session: ThemeSession) => void
 
 async function atPhase<T>(phase: SeedCaseError['phase'], operation: () => Promise<T>) {
   try {
@@ -16,14 +21,32 @@ export async function prepareCase(
   slug: string,
   phoenix: URL,
   local: (input: Record<string, unknown>) => Promise<any>,
+  roles?: string,
+  onLogin?: ThemeLogin,
 ) {
+  const measure = <T>(phase: SeedCaseError['phase'], operation: () => Promise<T>) =>
+    atPhase(phase, () => measureSeed(run, `phase.${phase}`, operation))
+  const selectedRoles = themeSeedRoles(roles)
   const user = async (alias: string) => {
-    const profile = await atPhase('create-user', () => local({ command: 'user.create', alias }))
-    const session = await atPhase('login-user', () => local({ command: 'user.login', alias }))
+    const profile = await measure('create-user', () => local({ command: 'user.create', alias }))
+    const session = await measure('login-user', async () => {
+      const session = await local({ command: 'user.login', alias })
+      if (type === 'case.theme-edit-permission' && onLogin) {
+        if (
+          profile?.alias !== alias ||
+          typeof profile.login !== 'string' ||
+          !profile.login ||
+          session?.login !== profile.login
+        )
+          throw new Error('Invalid theme seed session identity')
+        onLogin(alias, session)
+      }
+      return session
+    })
     return { profile, token: session.accessToken }
   }
   const owner = await user('owner')
-  await atPhase('grant-owner', () =>
+  await measure('grant-owner', () =>
     local({
       command: 'user.grant',
       alias: 'owner',
@@ -31,7 +54,7 @@ export async function prepareCase(
       permissions: { 'community.create': true },
     }),
   )
-  const community = await atPhase('create-community', () =>
+  const community = await measure('create-community', () =>
     runBusinessOperation(
       'community.create',
       { run, owner: 'owner', slug },
@@ -47,7 +70,7 @@ export async function prepareCase(
     accept: boolean,
   ) => {
     const subject = await user(name)
-    const request = await atPhase('invite-admin', () =>
+    const request = await measure('invite-admin', () =>
       runBusinessOperation(
         'admin.invite',
         { run, community: slug, by: 'owner', to: name, key, permissions },
@@ -58,7 +81,7 @@ export async function prepareCase(
     )
     if (!accept && request.status !== 'pending') throw new Error('local_test_case_state_conflict')
     const result = accept
-      ? await atPhase('accept-admin', () =>
+      ? await measure('accept-admin', () =>
           runBusinessOperation(
             'admin.accept',
             { run, as: name, invite: key },
@@ -71,16 +94,18 @@ export async function prepareCase(
     return { profile: subject.profile, result }
   }
   if (type === 'case.theme-edit-permission') {
-    const editor = await invite('editor', 'case-editor', { 'dashboard.theme.update': true }, true)
-    const limited = await invite('limited', 'case-limited', {}, true)
-    return {
-      owner: owner.profile,
-      community,
-      editor: editor.profile,
-      limited: limited.profile,
-      editor_invite: editor.result,
-      limited_invite: limited.result,
+    const prepared: Record<string, unknown> = { owner: owner.profile, community }
+    for (const role of selectedRoles) {
+      const subject = await invite(
+        role,
+        `case-${role}`,
+        role === 'editor' ? { 'dashboard.theme.update': true } : {},
+        true,
+      )
+      prepared[role] = subject.profile
+      prepared[`${role}_invite`] = subject.result
     }
+    return prepared
   }
   const invitee = await invite(
     'invitee',

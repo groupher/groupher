@@ -1,14 +1,14 @@
 name: Typecheck parity
 
 on:
-  pull_request:
-    paths:
-      - 'scripts/ci/typecheck.mjs'
-      - '.github/workflows/typecheck-parity.yml'
-      - 'scenarios/.bun-version'
-      - '**/package.json'
-      - '**/tsconfig*.json'
-      - 'pnpm-lock.yaml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   workflow_dispatch:
 
 permissions:

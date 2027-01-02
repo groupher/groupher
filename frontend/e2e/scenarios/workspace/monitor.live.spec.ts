@@ -1,16 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type BrowserContextOptions, type Page } from '@playwright/test'
 
+import type { MonitorAlias as Alias } from '../../../../local/dev-hub/src/server/seed/cases/monitor'
 import {
   GROUPHER_AUTH_SIGNED_IN_COOKIE,
   GROUPHER_AUTH_TOKEN_COOKIE,
 } from '../../../../packages/contracts/src/auth'
 import { exerciseApiToken } from '../../fixtures/api-token-lifecycle'
-import { hub, seed, seedAs } from '../../fixtures/seed'
+import { isolatedReads } from '../../fixtures/isolated-reads'
+import { observeRequestOrigins } from '../../fixtures/observation'
+import { hub, monitorCase, seed } from '../../fixtures/seed'
 
-type Alias = 'owner' | 'only-mcp' | 'no-access' | 'platform-api-only'
 type Prepared = {
   run: string
   workspace: string
@@ -20,7 +22,11 @@ type Prepared = {
   tokens: Map<Alias, string>
 }
 type Monitor = {
-  open: (alias: Alias, path: string) => Promise<Page>
+  open: (
+    alias: Alias,
+    path: string,
+    display?: Pick<BrowserContextOptions, 'viewport' | 'colorScheme'>,
+  ) => Promise<Page>
   workspace: string
   other: string
 }
@@ -46,85 +52,14 @@ const test = base.extend<{ monitor: Monitor; workspaceSession: Monitor }, { prep
       }
       let finished = false
       try {
-        if (!supplied) {
-          for (const alias of ['owner', 'only-mcp', 'no-access', 'platform-api-only'])
-            await seed(run, 'user', 'create', '--alias', alias)
-          await seed(run, 'user', 'grant', '--as', 'owner', '--community', 'home', '--role', 'lord')
-          await seed(
-            run,
-            'user',
-            'grant',
-            '--as',
-            'owner',
-            '--scope',
-            'global',
-            '--permissions',
-            'community.create,mcp.insights.read,mcp.insights.manage,logger.platform.read,api.monitor.platform.read',
-          )
-          const owner = (await seed<{ accessToken: string }>(run, 'user', 'login', '--as', 'owner'))
-            .accessToken
-          state.tokens.set('owner', owner)
-          for (const alias of ['only-mcp', 'no-access', 'platform-api-only'] as const) {
-            await seedAs(
-              run,
-              owner,
-              'admin',
-              'invite',
-              '--community',
-              'home',
-              '--by',
-              'owner',
-              '--to',
-              alias,
-              '--key',
-              `monitor-${alias}`,
-              '--permissions',
-              alias === 'only-mcp' ? 'mcp.community.read' : 'dashboard.theme.update',
-            )
-            const token = (await seed<{ accessToken: string }>(run, 'user', 'login', '--as', alias))
-              .accessToken
-            state.tokens.set(alias, token)
-            await seedAs(
-              run,
-              token,
-              'admin',
-              'accept',
-              '--as',
-              alias,
-              '--invite',
-              `monitor-${alias}`,
-            )
-          }
-          await seed(
-            run,
-            'user',
-            'grant',
-            '--as',
-            'platform-api-only',
-            '--scope',
-            'global',
-            '--permissions',
-            'api.monitor.platform.read',
-          )
-          await seedAs(
-            run,
-            owner,
-            'community',
-            'create',
-            '--owner',
-            'owner',
-            '--slug',
-            state.other,
-            '--title',
-            'Monitor scope isolation',
-          )
-        }
+        if (!supplied) state.tokens = await monitorCase(run)
         await use(state)
         finished = true
       } finally {
         if (!supplied && finished && !state.failed) {
           await seed(run, 'cleanup', 'run')
-          await seed(run, 'cleanup', 'run', '--apply')
+          const cleanup = await seed<{ status: string }>(run, 'cleanup', 'run', '--apply')
+          expect(cleanup.status).toBe('cleaned')
         }
       }
     },
@@ -138,13 +73,14 @@ const test = base.extend<{ monitor: Monitor; workspaceSession: Monitor }, { prep
     await use(workspaceSession)
   },
   workspaceSession: async ({ browser, prepared }, use, testInfo) => {
+    const requestEvidence: (() => Promise<void>)[] = []
     const contexts = [] as Awaited<ReturnType<typeof browser.newContext>>[]
     testInfo.annotations.push({ type: 'seed run', description: prepared.run })
     try {
       await use({
         workspace: prepared.workspace,
         other: prepared.other,
-        open: async (alias, path) => {
+        open: async (alias, path, display) => {
           let token = prepared.tokens.get(alias)
           if (!token) {
             token = (
@@ -152,8 +88,9 @@ const test = base.extend<{ monitor: Monitor; workspaceSession: Monitor }, { prep
             ).accessToken
             prepared.tokens.set(alias, token)
           }
-          const context = await browser.newContext({ colorScheme: 'light' })
+          const context = await browser.newContext({ colorScheme: 'light', ...display })
           contexts.push(context)
+          requestEvidence.push(observeRequestOrigins(context))
           await context.addCookies([
             {
               name: GROUPHER_AUTH_TOKEN_COOKIE,
@@ -169,6 +106,7 @@ const test = base.extend<{ monitor: Monitor; workspaceSession: Monitor }, { prep
         },
       })
     } finally {
+      await Promise.all(requestEvidence.map((flush) => flush()))
       if (testInfo.status !== testInfo.expectedStatus) prepared.failed = true
       await Promise.all(contexts.map((context) => context.close()))
     }
@@ -179,10 +117,12 @@ test(
   'Overview mounts independent authorized sources and does not leak community observations',
   { annotation: { type: 'e2e-key', description: 'workspace.monitor.overview' } },
   async ({ monitor }) => {
-    const owner = await monitor.open('owner', '/home/monitoring?lang=en')
+    const [owner, reader] = await isolatedReads(
+      monitor.open('owner', '/home/monitoring?lang=en'),
+      monitor.open('only-mcp', '/home/monitoring?lang=en'),
+    )
     for (const name of ['Logs', 'MCP', 'API'])
       await expect(owner.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
-    const reader = await monitor.open('only-mcp', '/home/monitoring?lang=en')
     await expect(reader.getByRole('heading', { level: 2, name: 'MCP', exact: true })).toBeVisible()
     await expect(reader.getByRole('heading', { level: 2, name: 'Logs', exact: true })).toHaveCount(
       0,
@@ -274,14 +214,16 @@ test(
   'source denial is explicit and platform API reads do not require MCP permission',
   { annotation: { type: 'e2e-key', description: 'workspace.monitor.permissions' } },
   async ({ monitor }) => {
-    const denied = await monitor.open('no-access', '/home/monitoring/api?lang=en')
+    const [denied, platform] = await isolatedReads(
+      monitor.open('no-access', '/home/monitoring/api?lang=en'),
+      monitor.open('platform-api-only', '/mcp-insights?view=api&lang=en'),
+    )
     await expect(
       denied.getByText('You do not have access to this Workspace section', {
         exact: true,
       }),
     ).toBeVisible()
     await expect(denied.getByRole('button', { name: 'Records', exact: true })).toHaveCount(0)
-    const platform = await monitor.open('platform-api-only', '/mcp-insights?view=api&lang=en')
     await expect(platform.getByRole('heading', { name: 'API', exact: true })).toBeVisible()
     await platform.getByRole('button', { name: 'Records', exact: true }).click()
     await expect(platform.getByText('HTTP requests', { exact: true }).first()).toBeVisible()
@@ -302,16 +244,17 @@ test(
   'all four monitoring pages remain readable in Chinese dark narrow layouts',
   { annotation: { type: 'e2e-key', description: 'workspace.monitor.narrow-locale' } },
   async ({ monitor }) => {
-    const page = await monitor.open('owner', '/home/monitoring?lang=zh')
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.emulateMedia({ colorScheme: 'dark' })
+    const page = await monitor.open('owner', '/home/monitoring?lang=zh', {
+      viewport: { width: 390, height: 844 },
+      colorScheme: 'dark',
+    })
     for (const [path, title] of [
       ['', '概览'],
       ['/logs', '日志'],
       ['/mcp', 'MCP'],
       ['/api', 'API'],
     ]) {
-      await page.goto(`${monitor.workspace}/home/monitoring${path}?lang=zh`)
+      if (path) await page.goto(`${monitor.workspace}/home/monitoring${path}?lang=zh`)
       await expect(page.getByRole('heading', { level: 3, name: title, exact: true })).toBeVisible()
       await expect(page.getByRole('navigation', { name: '运行监控', exact: true })).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

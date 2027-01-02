@@ -64,6 +64,10 @@ defmodule GroupherServer.Seed.LocalSchema do
       end)
     end
 
+    field :observe_seed_home, :seed_result do
+      resolve(fn _, _ -> command("home.observe", %{"run" => "home"}) end)
+    end
+
     field :prepare_seed_home, :seed_result do
       resolve(fn _, _ -> command("home.prepare", %{"run" => "home"}) end)
     end

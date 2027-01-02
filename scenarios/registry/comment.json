@@ -3,7 +3,54 @@
     "id": "comment.create",
     "checks": {
       "e2e": {
-        "tests": ["community.post.discussion"]
+        "tests": ["community.post.discussion"],
+        "runtime": {
+          "closed": true,
+          "source": "community/post/interactions.live.spec.ts",
+          "services": ["community"],
+          "data": ["home", "scenario-fixtures"],
+          "proof": {
+            "frontend/e2e/fixtures/isolated-reads.ts": "f79ed180678cc385594b3caa3ee18fdb16f1a7ebb1d01e366c1dec584539e141",
+            "frontend/e2e/fixtures/local-member.ts": "f7a574af89cb810e80819129bf893c24a23fd643e187e62da8adcca6b53937ec",
+            "frontend/e2e/fixtures/member-graphql.ts": "2ad1e7b1393b2580f1cb6177124b573503ae6e92bb98cded98d323544927c544",
+            "frontend/e2e/fixtures/publisher.ts": "ac65ea016074e348477b38765a53e6d39ab33432ade92faca91500bb8f0d4071",
+            "frontend/e2e/fixtures/private-member.ts": "15fbb7a00ec22b659f07d944f4d025f89f7a108df505e881eb018b9c33c435de",
+            "frontend/e2e/fixtures/comment-page-sql.ts": "f3553cf7b4e75070518ef89ba7dad318bcc9a80abe3eaefe4f2e8f31935a5597",
+            "frontend/e2e/fixtures/vote-roundtrip.ts": "856b19b9ca0f08c6392636bf737c17434056ec9eb92af057825ec2b1bab0337b",
+            "frontend/e2e/fixtures/seed.ts": "bd31dd6cd9816658b7ee68019565b57aca32e85d96076de379136ab6476cf5de",
+            "frontend/e2e/fixtures/graphql-evidence.ts": "88bb4fb01de56300313289c12c65ea4cfb6be95d323d743c2a50db90b8d77add",
+            "frontend/e2e/fixtures/dashboard.ts": "6376fe482ba954393efc567dd75e468279faf331dc0ba51243fd765f9be9eb18",
+            "frontend/e2e/fixtures/notification-diagnostics.ts": "e2c3af029f501be906115b435c56b2110db6b7b429440ca74e4fc20120b73dcd",
+            "frontend/e2e/fixtures/account-menu.ts": "cdfad18f43b24679738273ee36f2052502fc58d101fd181f183bbfa6dbb0bfb3",
+            "frontend/e2e/fixtures/users.ts": "6fbb56650d9d363d181666aa7cfb3dac14f9aa26038d7e82455e44f0f321c248",
+            "frontend/e2e/fixtures/api-token-lifecycle.ts": "a3afb54b0eb43c4a7399ed723013519df650f45bece00caf1a6c7dfe69ce2fce",
+            "frontend/e2e/fixtures/local-shared-auth.ts": "ffed380c97f08e79be8a60656d752bab30c703e88f560c0a23e84b68cf45800b",
+            "frontend/e2e/ci/inbox-local-admission.mjs": "72ec307e2c7da367e415e083b1ca09432aef345e348f36306e5f74b4c66d08fc",
+            "frontend/e2e/ci/runtime-plan.mjs": "5072f1690c0e2f0804b9d56b21c3fb7dbcae30b6be7106596bf854b39190a3cd",
+            "frontend/e2e/ci/browser-shards.mjs": "f8ba00e73fdb2edebdd27626023247aae8b732f77f6891880859d59962d809f8",
+            "frontend/e2e/ci/browser-shards-cli.mjs": "aeb1e2d1c345dfaef50f88d34696848c59ee892d3a863561fd19f5a3b7fb4ac1",
+            "frontend/e2e/ci/start-service.ts": "ec25d64c18ad4c497496e1cad20a6830286fc5edd20d5ac870c69508b5822190",
+            "frontend/e2e/ci/prepare.ts": "c016b5fe2594b231a8d3e4bd392bd2dfa7c325c43548410e73f2004213e0cc3b",
+            "frontend/e2e/ci/inbox-evidence.exs": "c8d1b9f70e869e73b2868fb665f0ac47901f6f085599cbb10848a9e9b1a5a6f3",
+            "local/dev-hub/src/server/seed/ci.ts": "16cc9185233902e77a320350095cdd2dd521c00a18863c31b8136174e6addf74",
+            "frontend/e2e/playwright.scenarios.config.ts": "9a6b46dc14a7876e699dc59e8adb1b8c1cf44ed1a9a4fea8082d4d64afc28585",
+            "local/dev-hub/src/server/services.ts": "25ec6d87ba7b57a0cef885a379389eb4e1f30d6d5394392f711debd99b53d5d1",
+            "local/dev-hub/src/server/local-environment.ts": "a4c313fef79b30acf7fe573f5462276aa78075e525756a1474d2da75fd135cf0",
+            ".github/workflows/e2e-scenarios.yml": "4100353fcea0c21b1a0f553d039c13227ba3cf99b1c7c30ea4f3e45786e383ba",
+            "package.json": "7b4452d7eb3299a36ccea64f6ea5a34bd431d29c3fba625f828e7b394f55d43a",
+            "pnpm-lock.yaml": "14b4bdaff2fc66746eadd68561220afdca3596237b7af40e30cac3c80d4e5949",
+            "frontend/community/package.json": "e1b2d2badfdfc339d1ea97e4f7a4259d98ec172ad553c32bedccde7940c521c8",
+            "frontend/workspace/package.json": "d5193878f13dc3ce4f25b08a618a9cbbac4d9711f8f4f209213a4ab3cc106a6e",
+            "backend/auth/package.json": "ddcc3a957859d9dbc9ef09edac00f9c52d08d374d390bacdbf059ce5fec330d5",
+            "frontend/community/app.config.ts": "db72978a4ddb006481f4e8fb04ca1aea10f437f3ed94b980ca8d73969ad8dff3",
+            "frontend/workspace/app.config.ts": "8f368bff50f3eb8dfb99705d3c259afd000cdcbcfc98d5816d8b703d8dc62f21",
+            "backend/api/config/runtime.exs": "35c0f07983bc4cbc16ecd6c9a4e4d038165b1a797e427c5554715f04a112ff84",
+            "frontend/e2e/scenarios/community/post/interactions.live.spec.ts": "9083c8bee6bf71762adac7c13171518da941035986f22937b3ae6d452e283f1c",
+            "frontend/e2e/fixtures/observation.ts": "ee523d92e92320d8800340845a250c8a05dc84b32cbdbd09ffd263e1ca909e4e",
+            "frontend/e2e/ci/inbox-evidence.ts": "39861c54f985cf1f396ac28fb83ad6106c9a059da867697200b65c09b35630e6",
+            "frontend/e2e/ci/teardown.ts": "dc21f53eef64f6f55ed12f6a2528a4d0aa3c81220482ea2b3812c353295b4931"
+          }
+        }
       }
     }
   },
@@ -46,7 +93,54 @@
         ]
       },
       "e2e": {
-        "tests": ["community.post.comment-page"]
+        "tests": ["community.post.comment-page"],
+        "runtime": {
+          "closed": true,
+          "source": "community/post/comment-page.live.spec.ts",
+          "services": ["community"],
+          "data": ["home", "scenario-fixtures"],
+          "proof": {
+            "frontend/e2e/fixtures/isolated-reads.ts": "f79ed180678cc385594b3caa3ee18fdb16f1a7ebb1d01e366c1dec584539e141",
+            "frontend/e2e/fixtures/local-member.ts": "f7a574af89cb810e80819129bf893c24a23fd643e187e62da8adcca6b53937ec",
+            "frontend/e2e/fixtures/member-graphql.ts": "2ad1e7b1393b2580f1cb6177124b573503ae6e92bb98cded98d323544927c544",
+            "frontend/e2e/fixtures/publisher.ts": "ac65ea016074e348477b38765a53e6d39ab33432ade92faca91500bb8f0d4071",
+            "frontend/e2e/fixtures/private-member.ts": "15fbb7a00ec22b659f07d944f4d025f89f7a108df505e881eb018b9c33c435de",
+            "frontend/e2e/fixtures/comment-page-sql.ts": "f3553cf7b4e75070518ef89ba7dad318bcc9a80abe3eaefe4f2e8f31935a5597",
+            "frontend/e2e/fixtures/vote-roundtrip.ts": "856b19b9ca0f08c6392636bf737c17434056ec9eb92af057825ec2b1bab0337b",
+            "frontend/e2e/fixtures/seed.ts": "bd31dd6cd9816658b7ee68019565b57aca32e85d96076de379136ab6476cf5de",
+            "frontend/e2e/fixtures/graphql-evidence.ts": "88bb4fb01de56300313289c12c65ea4cfb6be95d323d743c2a50db90b8d77add",
+            "frontend/e2e/fixtures/dashboard.ts": "6376fe482ba954393efc567dd75e468279faf331dc0ba51243fd765f9be9eb18",
+            "frontend/e2e/fixtures/notification-diagnostics.ts": "e2c3af029f501be906115b435c56b2110db6b7b429440ca74e4fc20120b73dcd",
+            "frontend/e2e/fixtures/account-menu.ts": "cdfad18f43b24679738273ee36f2052502fc58d101fd181f183bbfa6dbb0bfb3",
+            "frontend/e2e/fixtures/users.ts": "6fbb56650d9d363d181666aa7cfb3dac14f9aa26038d7e82455e44f0f321c248",
+            "frontend/e2e/fixtures/api-token-lifecycle.ts": "a3afb54b0eb43c4a7399ed723013519df650f45bece00caf1a6c7dfe69ce2fce",
+            "frontend/e2e/fixtures/local-shared-auth.ts": "ffed380c97f08e79be8a60656d752bab30c703e88f560c0a23e84b68cf45800b",
+            "frontend/e2e/ci/inbox-local-admission.mjs": "72ec307e2c7da367e415e083b1ca09432aef345e348f36306e5f74b4c66d08fc",
+            "frontend/e2e/ci/runtime-plan.mjs": "5072f1690c0e2f0804b9d56b21c3fb7dbcae30b6be7106596bf854b39190a3cd",
+            "frontend/e2e/ci/browser-shards.mjs": "f8ba00e73fdb2edebdd27626023247aae8b732f77f6891880859d59962d809f8",
+            "frontend/e2e/ci/browser-shards-cli.mjs": "aeb1e2d1c345dfaef50f88d34696848c59ee892d3a863561fd19f5a3b7fb4ac1",
+            "frontend/e2e/ci/start-service.ts": "ec25d64c18ad4c497496e1cad20a6830286fc5edd20d5ac870c69508b5822190",
+            "frontend/e2e/ci/prepare.ts": "c016b5fe2594b231a8d3e4bd392bd2dfa7c325c43548410e73f2004213e0cc3b",
+            "frontend/e2e/ci/inbox-evidence.exs": "c8d1b9f70e869e73b2868fb665f0ac47901f6f085599cbb10848a9e9b1a5a6f3",
+            "local/dev-hub/src/server/seed/ci.ts": "16cc9185233902e77a320350095cdd2dd521c00a18863c31b8136174e6addf74",
+            "frontend/e2e/playwright.scenarios.config.ts": "9a6b46dc14a7876e699dc59e8adb1b8c1cf44ed1a9a4fea8082d4d64afc28585",
+            "local/dev-hub/src/server/services.ts": "25ec6d87ba7b57a0cef885a379389eb4e1f30d6d5394392f711debd99b53d5d1",
+            "local/dev-hub/src/server/local-environment.ts": "a4c313fef79b30acf7fe573f5462276aa78075e525756a1474d2da75fd135cf0",
+            ".github/workflows/e2e-scenarios.yml": "4100353fcea0c21b1a0f553d039c13227ba3cf99b1c7c30ea4f3e45786e383ba",
+            "package.json": "7b4452d7eb3299a36ccea64f6ea5a34bd431d29c3fba625f828e7b394f55d43a",
+            "pnpm-lock.yaml": "14b4bdaff2fc66746eadd68561220afdca3596237b7af40e30cac3c80d4e5949",
+            "frontend/community/package.json": "e1b2d2badfdfc339d1ea97e4f7a4259d98ec172ad553c32bedccde7940c521c8",
+            "frontend/workspace/package.json": "d5193878f13dc3ce4f25b08a618a9cbbac4d9711f8f4f209213a4ab3cc106a6e",
+            "backend/auth/package.json": "ddcc3a957859d9dbc9ef09edac00f9c52d08d374d390bacdbf059ce5fec330d5",
+            "frontend/community/app.config.ts": "db72978a4ddb006481f4e8fb04ca1aea10f437f3ed94b980ca8d73969ad8dff3",
+            "frontend/workspace/app.config.ts": "8f368bff50f3eb8dfb99705d3c259afd000cdcbcfc98d5816d8b703d8dc62f21",
+            "backend/api/config/runtime.exs": "35c0f07983bc4cbc16ecd6c9a4e4d038165b1a797e427c5554715f04a112ff84",
+            "frontend/e2e/scenarios/community/post/comment-page.live.spec.ts": "3b9b0d59f24d38043482693131a24c2f835d46efa5594e73e57126314ca45336",
+            "frontend/e2e/fixtures/observation.ts": "ee523d92e92320d8800340845a250c8a05dc84b32cbdbd09ffd263e1ca909e4e",
+            "frontend/e2e/ci/inbox-evidence.ts": "39861c54f985cf1f396ac28fb83ad6106c9a059da867697200b65c09b35630e6",
+            "frontend/e2e/ci/teardown.ts": "dc21f53eef64f6f55ed12f6a2528a4d0aa3c81220482ea2b3812c353295b4931"
+          }
+        }
       }
     }
   },

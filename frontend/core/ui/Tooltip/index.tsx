@@ -110,22 +110,11 @@ const Tooltip: FC<TProps> = ({
     instanceRef.current?.hide()
   })
 
-  // Theme switch / route transition safety: destroy transient UI to avoid flicker/residual popper.
+  // React Tippy owns the instance; close transient content without destroying its mounted owner.
   useEffect(() => {
-    if (instanceRef.current) {
-      instanceRef.current.destroy()
-      instanceRef.current = null
-      setActive(false)
-    }
+    instanceRef.current?.hide()
+    setActive(false)
   }, [theme, overlayDark, tooltipTheme])
-
-  // Unmount cleanup
-  useEffect(() => {
-    return () => {
-      instanceRef.current?.destroy()
-      instanceRef.current = null
-    }
-  }, [])
 
   useEffect(() => {
     if (!active || !contentRef.current) return

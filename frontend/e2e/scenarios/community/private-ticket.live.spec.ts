@@ -2,16 +2,14 @@ import { randomUUID } from 'node:crypto'
 
 import type { Page } from '@playwright/test'
 
-import { openAccountMenu } from '../../fixtures/account-menu'
 import { assertDenied, data } from '../../fixtures/member-graphql'
+import { recordNotification } from '../../fixtures/notification-diagnostics'
+import { observePoll } from '../../fixtures/observation'
 import { privateMember } from '../../fixtures/private-member'
-import { publishPost } from '../../fixtures/publisher'
 import { expect, test } from '../../fixtures/users'
+import { visit, refresh, openAccountMenu, publishPost } from '../browser-phase'
 
-test.skip(
-  process.env.CI !== 'true' || process.env.SCENARIO_INBOX !== '1',
-  'Requires the isolated subscription environment',
-)
+test.skip(process.env.SCENARIO_INBOX !== '1', 'Requires the isolated subscription environment')
 
 type TicketVersion = { id: string; lifecycleVersion: number; workflowVersion: number }
 type Row = { id: string; read: boolean; readRef: string }
@@ -28,32 +26,36 @@ const ticketRead = `query TicketPublic($community: String!, $innerId: Int!) {
 
 async function inbox(page: Page, count: number, timeout = 25_000) {
   let rows: Row[] = []
-  await expect
-    .poll(
-      async () => {
-        const result = await data<{
-          pagedNotifications: { pending: boolean; continuation: string | null; entries: Row[] }
-          pagedMentions: { pending: boolean; continuation: string | null; entries: Row[] }
-        }>(
-          page,
-          `query TicketStreams($pagi: PagiInput!) {
+  await observePoll(`ticket.inbox.${count}`, async (sample) => {
+    await expect
+      .poll(
+        async () => {
+          const result = await sample(() =>
+            data<{
+              pagedNotifications: { pending: boolean; continuation: string | null; entries: Row[] }
+              pagedMentions: { pending: boolean; continuation: string | null; entries: Row[] }
+            }>(
+              page,
+              `query TicketStreams($pagi: PagiInput!) {
       pagedNotifications(pagi: $pagi) { pending continuation entries { id read readRef } }
       pagedMentions(pagi: $pagi) { pending continuation entries { id } }
     }`,
-          { pagi: { cursor: { first: 20 } } },
-        )
-        rows = result.pagedNotifications.entries
-        return {
-          ready: [result.pagedNotifications, result.pagedMentions].every(
-            (stream) => !stream.pending && !stream.continuation,
-          ),
-          notifications: rows.length,
-          mentions: result.pagedMentions.entries.length,
-        }
-      },
-      { timeout, intervals: [500, 1000, 2000, 5000] },
-    )
-    .toEqual({ ready: true, notifications: count, mentions: 0 })
+              { pagi: { cursor: { first: 20 } } },
+            ),
+          )
+          rows = result.pagedNotifications.entries
+          return {
+            ready: [result.pagedNotifications, result.pagedMentions].every(
+              (stream) => !stream.pending && !stream.continuation,
+            ),
+            notifications: rows.length,
+            mentions: result.pagedMentions.entries.length,
+          }
+        },
+        { timeout, intervals: [500, 1000, 2000, 5000] },
+      )
+      .toEqual({ ready: true, notifications: count, mentions: 0 })
+  })
   return rows
 }
 
@@ -103,6 +105,7 @@ async function progress(
   ticket: TicketVersion,
   visibility: 'PUBLIC' | 'INTERNAL',
   body: string,
+  command = randomUUID(),
 ) {
   const result = await data<{ addTicketUpdate: TicketVersion }>(
     owner,
@@ -115,7 +118,7 @@ async function progress(
     {
       community,
       id: ticket.id,
-      command: randomUUID(),
+      command,
       body,
       visibility,
       ...(visibility === 'PUBLIC' ? { lifecycle: ticket.lifecycleVersion } : {}),
@@ -124,6 +127,8 @@ async function progress(
   )
   return result.addTicketUpdate
 }
+
+test.use({ siteApps: ['community'] })
 
 test(
   'private Ticket progress reaches a subscribed member once and revocation closes the old subscription',
@@ -158,7 +163,7 @@ test(
     const internal = `Internal ${randomUUID()}`
     const published = `Progress ${randomUUID()}`
 
-    expect((await reader.goto(url))?.status()).toBe(200)
+    expect((await visit(reader, url))?.status()).toBe(200)
     await expect(reader.getByRole('heading', { name: title, exact: true })).toBeVisible()
     await expect(controls.getByText('工单进展 · 站内通知', { exact: true })).toBeVisible()
     expect(await choice()).toEqual(empty)
@@ -173,8 +178,13 @@ test(
 
     const updated = await progress(owner, community, ticket, 'INTERNAL', internal)
     await inbox(reader, 0)
-    await progress(owner, community, updated, 'PUBLIC', published)
+    const command = randomUUID()
+    const diagnostic = recordNotification(community, command)
+    await progress(owner, community, updated, 'PUBLIC', published, command)
+    diagnostic.client.publicationFinishedAt = new Date().toISOString()
     const [row] = await inbox(reader, 1, 135_000)
+    diagnostic.client.firstVisibleAt = new Date().toISOString()
+    diagnostic.message = row.id
     expect(row.read).toBe(false)
     expect(row.readRef).toBeTruthy()
     const message = await data<{ mailboxDetail: { title: string; url: string } }>(reader, detail, {
@@ -182,7 +192,7 @@ test(
     })
     expect(message.mailboxDetail.title).toBe(title)
     expect(new URL(message.mailboxDetail.url, sites.community).pathname).toBe(new URL(url).pathname)
-    const memberPage = await reader.reload()
+    const memberPage = await refresh(reader)
     expect(memberPage?.status()).toBe(200)
     expect(await memberPage!.text()).not.toContain(internal)
     await expect(reader.getByText(published, { exact: true })).toBeVisible()
@@ -195,7 +205,7 @@ test(
     expect(visible.ticket.activity).toBeNull()
     expect(visible.ticket.updates).toEqual([{ visibility: 'PUBLIC', body: published }])
 
-    const anonymous = await guest.goto(url)
+    const anonymous = await visit(guest, url)
     expect(anonymous?.status()).toBe(404)
     const html = await anonymous!.text()
     for (const secret of [title, published, internal]) expect(html).not.toContain(secret)
@@ -211,7 +221,7 @@ test(
     expect(await inbox(reader, 1)).toMatchObject([{ id: row.id, read: true }])
 
     await change('REVOKE', 2, member.memberId)
-    const revoked = await reader.reload()
+    const revoked = await refresh(reader)
     expect(revoked?.status()).toBe(404)
     const revokedHtml = await revoked!.text()
     for (const secret of [title, published, internal]) expect(revokedHtml).not.toContain(secret)
@@ -221,7 +231,7 @@ test(
     await assertDenied(reader, mark, { reference: row.readRef })
     await inbox(reader, 0)
     expect((await change('GRANT', 3)).memberId).not.toBe(member.memberId)
-    expect((await reader.goto(url))?.status()).toBe(200)
+    expect((await visit(reader, url))?.status()).toBe(200)
     await expect(reader.getByRole('heading', { name: title, exact: true })).toBeVisible()
     await expect(subscribe).toBeVisible()
     expect(await choice()).toEqual(empty)

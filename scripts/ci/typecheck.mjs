@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 
 const projectArgs = process.argv.slice(2)
-const bunArgs = ['check', '--no-script', '--no-pretty', '--all', '--force', ...projectArgs]
+const bunArgs = ['check', '--no-script', '--no-pretty', '--all', '--incremental', ...projectArgs]
 
 function run(args, stdio) {
   const result = spawnSync(process.execPath, args, { stdio, encoding: 'utf8' })

@@ -12,6 +12,8 @@ import { summarizePageSql, type SqlSample } from '../../../fixtures/graphql-evid
 import { preparePostList, publishPost } from '../../../fixtures/publisher'
 import { expect, test } from '../../../fixtures/users'
 
+test.use({ siteApps: ['community'] })
+
 test(
   'a cold public Post detail preserves its SSR article across hydration',
   { annotation: { type: 'e2e-key', description: 'community.post.detail.ssr' } },

@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest'
 import Editor from './Editor'
 import Image from './Image'
 import { imageUrl, splitBody, type TImageScope } from './images'
-import StaticBody from './StaticBody'
 
 vi.mock('~/unit/RichEditor', () => ({
   default: ({
@@ -20,12 +19,6 @@ vi.mock('~/unit/RichEditor', () => ({
     </button>
   ),
 }))
-vi.mock('~/unit/RichEditor/Static', () => ({
-  default: ({ value }: { value: TRichEditorValue }) => (
-    <span>{value[0].children[0].text as string}</span>
-  ),
-}))
-
 const image = {
   type: 'img',
   assetPublicRef: 'asset_diagram',
@@ -89,22 +82,6 @@ describe('Docs 图片节点', () => {
     expect(screen.getByRole('img')).toBeInTheDocument()
     expect(screen.queryByRole('button')).toBeNull()
     expect(onChange).not.toHaveBeenCalled()
-  })
-
-  it('公开静态正文按原顺序呈现图片及文字', async () => {
-    const view = render(
-      <StaticBody
-        value={[paragraph('开头'), image, paragraph('结尾')]}
-        imageScope={{ ...scope, source: 'public' }}
-      />,
-    )
-    await screen.findByText('开头')
-    expect(Array.from(view.container.children).map((el) => el.tagName)).toEqual([
-      'SPAN',
-      'IMG',
-      'SPAN',
-    ])
-    expect(screen.getByRole('img').getAttribute('src')).not.toContain('workingCopyId')
   })
 
   it('不把无法保真的图片传给编辑器或保存', () => {

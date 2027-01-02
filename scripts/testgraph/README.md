@@ -60,6 +60,16 @@ node scripts/testgraph/continuous.mjs
 
 分别扫描基线与变更后的源码，把两次 consumers 文件并集加入原有必测合同，另行核对独立原生追踪。分析失败或归属不明时保留完整范围。该工具按完整模块、词法别名、函数名及元数解析，补充结构体构造、模式匹配和委托关系，回调展示一条可能路径，无法确定实际分派的实现。复杂别名、宏、跨进程调用及动态字符串仍可能漏识别。输出仅用于补充调查，未接入默认验证或策略签发。
 
+## CI 独立业务选测对照
+
+[业务范围规划器](backend-scope.mjs) 接受真实业务 `base/head`、待执行提交、源码路径和明确 MFA。分别扫描历史基线与执行树，将两侧消费者及历史业务补丁修改的测试并集交给现有 [执行与核销器](backend-probe.mjs)。源码必须在业务范围内变化，且执行树与历史业务 head 的对应 blob 一致，否则拒绝实验。历史补丁不是当前 PR 全部范围；产物分别记录历史 `business`、累计 PR 的 `mergeBase/prChanged` 与实际合成 `head`。
+
+`consumers.exs` 可直接接收 `GroupherServer.Auth.CredentialManagement.page_size/1` 等明确 MFA。函数根保留同模块的间接调用，不再先以全部公开函数的最短路径覆盖。新增函数在旧树缺失时标为 `signature-absent`；执行树缺失签名则拒绝规划。`targetsWithoutConsumerPaths` 标出尚无静态消费者路径的目标，不能把变更测试并集称作图命中。模块名形式仍用于原有只读调查。 声明式默认参数头只在完整元数已有实现时建立低元数包装根，并补包装函数到实现与默认值依赖的边；无实现声明和没有默认值的其他重载不会被当成实际根。默认值依赖只用于保守扩大调查，不提供排除证明。
+
+仅 PR #789 最新 head 的提交标题含 `[testgraph-credentials-v1]` 才开启 Credentials 实验，先验证合成提交第二父。八片原生全量保持不变，上传逐用例收据。第 7 片在原生、Search 与计时上传后，获取完整 PR 和样本历史并确认 merge-base，使用独立数据库执行选中测试；正常执行不做故障注入。汇总核对同次运行、尝试、合成提交、八片完整清单以及选中身份和状态。后续普通提交自动关闭；同 head 的 Actions rerun 可复现。Credentials 优先于原有 EventHub 标签，两种实验互斥。
+
+当前 Credentials 样本来自 #785：`e7bb79d4b^ → e7bb79d4b` 中的 `page_size/1` 与 `PagiCost.for_offset/1`。后者的 Schema complexity 回调尚无完整静态边，动态分派、宏、跨进程及 `Persist/Publication.inserted` 也未证明。本实验始终 `requiresFull=true`，不能替代正式门禁。无真实失败样本时 `missedFailures=null`，不能据此宣称没有漏选。等待、冷启动、建库、规划、执行、核销应分别计时，累计执行差异不能当作 PR 墙钟收益。
+
 ## 正常本地验证的自动影子测量
 
 日常 `--testgraph` 本地入口默认打开成本观测，CI 不启用。只随原定命令执行，不为采集追加验证。用 `TESTGRAPH_DEV_COST=0` 关闭自动预测、成本对账和默认三域采集。仅关闭三域探针可设置 `TESTGRAPH_DOMAIN_AUDIT=0`。若需要原有 Monitor 单域模式，可同时指定 `TESTGRAPH_MONITOR_AUDIT=1` 和 `TESTGRAPH_DOMAIN_AUDIT=0`。
@@ -91,3 +101,33 @@ node scripts/testgraph/continuous.mjs
 | 长期策略 | states.policy 保持 blocked。合同完整性、独立盲样、真实数据库与 SQL 性能、撤销补跑和跨版本可比成本仍需独立验收。                                                 |
 
 优先复核自然产生的同输入冷热收据和连续补丁。出现漏选、身份漂移、归属错误或合同缺失时保留安全范围。热态低于一秒只是隔离样本的预测目标。实际回本需等价的原生与候选配对，计入建档、维护、发布、回退及后续完整验证。
+
+## CI 冻结证据复核
+
+[只读入口](ci-evidence.mjs)把原生执行结果、登记范围与静态依赖提示分列，不接入工作流、不执行浏览器或 Mix、不改变正式全量门禁。从仓库根目录运行，需现有 Node 与 Playwright 依赖。`--head`、`--base` 必须是已存在的真实提交；浏览器输入使用该提交原生全量运行产出的 `scenario-plan.json` 和 `full-e2e/e2e/report.json`。
+
+```bash
+node scripts/testgraph/ci-evidence.mjs \
+  --base "$BASE_SHA" --head "$CANDIDATE_SHA" \
+  --plan "$PLAN_JSON" --report "$BROWSER_REPORT_JSON" \
+  --browser-discovery "$NATIVE_DISCOVERY_JSON" \
+  --out /tmp/testgraph-ci-evidence.json
+```
+
+入口逐一校验计划 ID、registry 与 selector 摘要、report 的 sample 摘要、候选版本、来源路径和无重试成功状态。完整键集合来自独立原生 discovery，并与指定提交的 registry、实际 report 双向核对；diff-scoped `plan.selected` 只绑定计划身份，不能作为 `--full-e2e` 的全量集合。`--browser-discovery` 必填，格式为 `{commit, tests: [{key, source}], artifact}`，artifact 是 tests 的标准 digest，source 是原生发现位置；必须保留原始发现来源，不得从 plan 或执行 report 反向生成。缺少清单、摘要、重复身份或双向差集均拒收。`rawInputDigests` 保留原始输入文件 SHA256。依赖映射读取指定提交的 Git blob，不读取正在协作修改的前端文件，包括：
+
+- 业务 registry 归属和显式 triggers。
+- 场景源文件到字面量 import 的静态闭包，未解析 import 单列。
+- 既有场景 selector 选出的范围，与原生实际完整集合核对。
+
+浏览器完整通过记录是动态执行凭证，不能证明运行时依赖完整。静态 import 只提供正向依赖提示，缺少映射、非字面量依赖、未知改动和无法证明的因果独立性仍保留全量。`dependencyHintsOnly` 和 `omittedObservedCumulativeMs` 只是基于已观察用例时长的影子估计；累计用例时间不能当作双 worker 墙钟收益，`measuredSavingsMs` 为 0，`wallClockSavingsMs` 为 `null`。
+
+可用 `--comparisons /tmp/comparisons.json` 追加真实历史差异，每项为 `{"name":"说明","base":"真实提交","head":"真实提交"}`。历史差异在指定候选的完整观测集合上重放，不是历史运行结果。旧路径、清单不完整和未知输入都保留回退原因。只按修改的 spec 选测会漏掉 fixture 的正向依赖，见[反例测试](browser-evidence.test.mjs)。
+
+后端可选参数为 `--api "$FROZEN_API" --discovery "$DISCOVERY_JSONL" --runtime "$RUNTIME_JSONL" --runtime-exit 0`。`api` 是已获授权的隔离环境中原生执行使用的冻结 API 目录；使用[原生格式器](formatter.exs)分别采集 `mix test --no-compile --dry-run` 和实际测试事件，保留实际参数、退出码与原始日志。`TESTGRAPH_API` 使用 `pwd -P` 的规范路径，`TESTGRAPH_EVENTS` 每批使用新的文件。准备数据库仍走原生 Mix 入口，不能拿 dry-run 的 `passed` 状态宣称测试已经执行。
+
+后端输入按指定提交逐文件验 hash，再核对独立文件扫描、原生发现身份、实际事件子集与退出码。输出区分发现时的 passed/excluded/skipped 和实际执行状态；局部实际执行不能冒充全量覆盖。首次新建影子分析要求当前 checkout 与指定提交、所有扫描文件完全匹配，不允许以漂移后的工作树充当历史版本。
+
+如果已有该版本的完整后端影子证据，可用 `--shadow "$PRIOR_EVIDENCE_JSON"` 重放。该模式仍核对冻结 API 的所有文件、候选/基线 SHA、完整清单、源摘要和分析器摘要；当前 checkout SHA 单列，不与历史候选混用。这样后续协作改动不必覆盖回历史版本，也不需要重复启动 BE 验证。缺少或不一致的冻结凭证会拒绝签收。
+
+针对性验证：`node --test scripts/testgraph/browser-evidence.test.mjs`。这组测试覆盖独立 registry 缺项、重复/缺失/失败/重试、摘要漂移、动态未知输入和 spec-only 漏掉 fixture 依赖等反例。

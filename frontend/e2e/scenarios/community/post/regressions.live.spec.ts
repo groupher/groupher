@@ -1,9 +1,11 @@
 import { JSDOM } from 'jsdom'
 
-import { visitSignedIn } from '../../../fixtures/account-menu'
-import { preparePostList, publishPost } from '../../../fixtures/publisher'
+import { isolatedReads } from '../../../fixtures/isolated-reads'
 import { expect, test } from '../../../fixtures/users'
 import { voteRoundtrip } from '../../../fixtures/vote-roundtrip'
+import { visit, refresh, visitSignedIn, preparePostList, publishPost } from '../../browser-phase'
+
+test.use({ siteApps: ['community'] })
 
 test(
   'a guest and a member open a Post in a new community without a homepage',
@@ -12,10 +14,10 @@ test(
     const owner = await users.open('owner')
     const member = await users.open('member')
     const base = `${sites.community}/${users.community}`
-    await owner.goto(`${base}/about`)
+    await visit(owner, `${base}/about`)
     const { title, markdown } = await publishPost(owner, users.community)
 
-    const response = await guest.goto(`${base}/post`)
+    const response = await visit(guest, `${base}/post`)
     expect(response?.status()).toBe(200)
     const { document }: { document: Document } = new JSDOM(await response!.text()).window
     const sidebar = document.querySelector('[data-test-id="thread-sidebar"]')
@@ -48,13 +50,12 @@ test(
     const member = await users.open('member')
     await preparePostList(owner, sites.community, users.community)
     const { title, markdown } = await publishPost(owner, users.community)
-    await owner.reload()
+    await refresh(owner)
     const href = await owner.getByRole('link', { name: title, exact: true }).getAttribute('href')
     expect(href).toMatch(/\/post\/\d+$/)
     const detail = new URL(href!, sites.community).href
 
-    await visitSignedIn(member, detail)
-    await guest.goto(detail)
+    await isolatedReads(visitSignedIn(member, detail), visit(guest, detail))
     const vote = member.getByTestId('upvote').getByRole('button', { name: /^\d+$/ })
     const publicVote = guest.getByTestId('upvote').getByRole('button', { name: /^\d+$/ })
     await voteRoundtrip({

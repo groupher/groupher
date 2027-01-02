@@ -1,14 +1,14 @@
 name: Icons contracts
 
 on:
-  pull_request:
-    paths:
-      - 'frontend/**'
-      - '.agents/skills/icons/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/icons.yml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches: [dev]
     paths:
@@ -17,10 +17,18 @@ on:
       - 'package.json'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
+      - 'scripts/ci/prepare-playwright.sh'
+      - 'scripts/ci/verify-apt-archives.py'
+      - 'scripts/ci/apt-index-key.sh'
+      - 'scripts/ci/verify-apt-archives.test.py'
       - '.github/workflows/icons.yml'
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-icons-{0}', github.event.pull_request.number) || format('ci-run-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   contracts:
@@ -37,7 +45,38 @@ jobs:
       - run: pnpm --filter @groupher/icons run type-check
       - run: pnpm --filter @groupher/icons-gallery run type-check
       - run: pnpm --filter @groupher/icons-gallery run build
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: python3 scripts/ci/verify-apt-archives.test.py
+      - name: Identify the runner image for the browser dependency cache
+        id: browser-image
+        run: |
+          if [ -n "${ImageOS:-}" ] && [ -n "${ImageVersion:-}" ]; then
+            index=$(bash scripts/ci/apt-index-key.sh)
+            if [ -z "$index" ]; then exit 0; fi
+            echo "image=$ImageOS-$ImageVersion-$index" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore browser system package downloads
+        if: steps.browser-image.outputs.image != ''
+        id: browser-apt
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/groupher-playwright-apt/*.deb
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-${{ hashFiles('pnpm-lock.yaml', 'scripts/ci/prepare-playwright.sh', 'scripts/ci/verify-apt-archives.py') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-
+      - name: Install Chromium and system dependencies
+        id: prepare
+        env:
+          PLAYWRIGHT_APT_PUBLISH: ${{ steps.browser-apt.outputs.cache-hit != 'true' }}
+          PLAYWRIGHT_APT_CACHE: ${{ steps.browser-image.outputs.image != '' && format('{0}/groupher-playwright-apt', runner.temp) || '' }}
+        run: bash scripts/ci/prepare-playwright.sh
+      - name: Save verified browser system package downloads
+        if: steps.browser-image.outputs.image != '' && steps.prepare.outputs.apt-cache-ready == 'true' && steps.browser-apt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/groupher-playwright-apt/*.deb
+          key: ${{ steps.browser-apt.outputs.cache-primary-key }}
       - run: pnpm exec playwright test -c frontend/e2e/playwright.svg-ids.config.ts
       - run: pnpm exec playwright test -c frontend/icons/app/e2e/playwright.config.mts
 
@@ -68,7 +107,37 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm --dir "$ICONS_BUILD_ROOT" install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
+      - name: Identify the runner image for the browser dependency cache
+        id: browser-image
+        run: |
+          if [ -n "${ImageOS:-}" ] && [ -n "${ImageVersion:-}" ]; then
+            index=$(bash scripts/ci/apt-index-key.sh)
+            if [ -z "$index" ]; then exit 0; fi
+            echo "image=$ImageOS-$ImageVersion-$index" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore browser system package downloads
+        if: steps.browser-image.outputs.image != ''
+        id: browser-apt
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/groupher-playwright-apt/*.deb
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-${{ hashFiles('pnpm-lock.yaml', 'scripts/ci/prepare-playwright.sh', 'scripts/ci/verify-apt-archives.py') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-
+      - name: Install Chromium and system dependencies
+        id: prepare
+        env:
+          PLAYWRIGHT_APT_PUBLISH: ${{ steps.browser-apt.outputs.cache-hit != 'true' }}
+          PLAYWRIGHT_APT_CACHE: ${{ steps.browser-image.outputs.image != '' && format('{0}/groupher-playwright-apt', runner.temp) || '' }}
+        run: bash scripts/ci/prepare-playwright.sh
+      - name: Save verified browser system package downloads
+        if: steps.browser-image.outputs.image != '' && steps.prepare.outputs.apt-cache-ready == 'true' && steps.browser-apt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/groupher-playwright-apt/*.deb
+          key: ${{ steps.browser-apt.outputs.cache-primary-key }}
       - name: Prepare baseline measurement instrumentation
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

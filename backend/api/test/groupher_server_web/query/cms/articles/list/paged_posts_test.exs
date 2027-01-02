@@ -18,31 +18,61 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
 
   @total_count @today_count + @last_week_count + @last_month_count + @last_year_count
 
-  setup do
-    {:ok, user2} = db_insert(:user)
-    {:ok, user3} = db_insert(:user)
+  setup context do
+    if context[:no_articles] do
+      {:ok, guest_conn: simu_conn(:guest)}
+    else
+      {community, post, _, user} = mock_article(:post)
 
-    {community, post, _, user} = mock_article(:post)
+      {:ok, post_last_week} = backdate(post, @last_week)
 
-    {:ok, post_last_week} = backdate(post, @last_week)
+      {last_month_community, post, _, outside_user} = mock_article(:post)
 
-    {last_month_community, post, _, _} = mock_article(:post)
+      {:ok, post_last_month} = backdate(post, @last_month)
 
-    {:ok, post_last_month} = backdate(post, @last_month)
+      {_, post, _, _} = mock_article(:post, community, user)
 
-    {_, post, _, _} = mock_article(:post, community, user)
+      {:ok, post_last_year} = backdate(post, @last_year)
 
-    {:ok, post_last_year} = backdate(post, @last_year)
+      if context[:full_timeline] do
+        Enum.each(1..@today_count, fn _index ->
+          {_, today_article, _, _} =
+            if context[:distinct_today_communities] do
+              mock_article(:post)
+            else
+              mock_article(:post, last_month_community, outside_user)
+            end
 
-    Enum.each(1..@today_count, fn _index -> mock_article(:post) end)
+          if context[:comment_order] do
+            {:ok, _} =
+              backdate(today_article, DateTime.add(DateTime.utc_now(:second), -60, :second))
+          end
+        end)
+      end
 
-    guest_conn = simu_conn(:guest)
+      guest_conn = simu_conn(:guest)
 
-    {:ok,
-     ~m(guest_conn user user2 user3 post_last_week post_last_month post_last_year community last_month_community)a}
+      fixtures =
+        ~m(guest_conn user post_last_week post_last_month post_last_year community last_month_community)a
+
+      case context[:extra_users] do
+        2 ->
+          {:ok, user2} = db_insert(:user)
+          {:ok, user3} = db_insert(:user)
+          {:ok, Map.merge(fixtures, ~m(user2 user3)a)}
+
+        1 ->
+          {:ok, user2} = db_insert(:user)
+          {:ok, Map.put(fixtures, :user2, user2)}
+
+        nil ->
+          {:ok, fixtures}
+      end
+    end
   end
 
   describe "[query paged_posts filter pagination]" do
+    @tag :full_timeline
     test "should get pagination info", ~m(guest_conn)a do
       variables = %{pagi: %{offset: %{page: 1, size: 10}}, filter: %{}}
       results = guest_conn |> gq_query(S.Article.q(:paged_articles, :post), variables)
@@ -53,6 +83,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
       assert results["entries"] |> List.first() |> Map.get("communityTags") |> is_list
     end
 
+    @tag :full_timeline
     test "publish order should work", ~m(guest_conn community user)a do
       variables = %{pagi: %{offset: %{page: 1, size: 20}}, filter: %{order: "PUBLISH"}}
 
@@ -71,6 +102,9 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
       assert first_post["innerId"] == to_string(article_inner_id(post, community))
     end
 
+    @tag extra_users: 2
+    @tag :full_timeline
+    @tag :distinct_today_communities
     test "upvotes_count order should work",
          ~m(guest_conn community post_last_week user user2 user3)a do
       variables = %{pagi: %{offset: %{page: 1, size: 20}}, filter: %{order: "UPVOTES"}}
@@ -85,6 +119,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
       assert first_post["innerId"] === to_string(article_inner_id(post_last_week, community))
     end
 
+    @tag extra_users: 2
     test "comments_count order should work",
          ~m(guest_conn community post_last_week user user2 user3)a do
       variables = %{pagi: %{offset: %{page: 1, size: 20}}, filter: %{order: "COMMENTS"}}
@@ -127,6 +162,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
       assert first_post["innerId"] === to_string(article_inner_id(post_last_week, community))
     end
 
+    @tag extra_users: 2
     test "views order should work", ~m(guest_conn community user user2 user3)a do
       variables = %{pagi: %{offset: %{page: 1, size: 20}}, filter: %{order: "VIEWS"}}
 
@@ -200,7 +236,6 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
 
     test "should get valid article document", ~m(guest_conn community user)a do
       post_attrs = mock_attrs(:post, %{community_id: community.id})
-      Process.sleep(2000)
 
       {:ok, _} =
         GroupherServer.Support.Factory.create_published_article(
@@ -321,6 +356,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
              )
     end
 
+    @tag :no_articles
     test "request large size fails", ~m(guest_conn)a do
       variables = %{pagi: %{offset: %{page: 1, size: 200}}, filter: %{}}
 
@@ -332,6 +368,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
              )
     end
 
+    @tag :no_articles
     test "request 0 or neg-size fails", ~m(guest_conn)a do
       variables_0 = %{pagi: %{offset: %{page: 1, size: 0}}, filter: %{}}
       variables_neg_1 = %{pagi: %{offset: %{page: 1, size: -1}}, filter: %{}}
@@ -351,6 +388,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
              )
     end
 
+    @tag :full_timeline
     test "pagination should have default page and size arg", ~m(guest_conn)a do
       variables = %{filter: %{}}
       results = guest_conn |> gq_query(S.Article.q(:paged_articles, :post), variables)
@@ -515,6 +553,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
   test: FILTER when [TODAY] [THIS_WEEK] [THIS_MONTH] [THIS_YEAR]
   """
   describe "[query paged_posts filter when]" do
+    @tag :full_timeline
     test "THIS_YEAR option should work", ~m(guest_conn community post_last_year)a do
       variables = %{filter: %{when: "THIS_YEAR"}}
       results = guest_conn |> gq_query(S.Article.q(:paged_articles, :post), variables)
@@ -523,6 +562,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
              |> Enum.any?(&(&1["innerId"] != article_inner_id(post_last_year, community)))
     end
 
+    @tag :full_timeline
     test "TODAY option should work", ~m(guest_conn)a do
       variables = %{filter: %{when: "TODAY"}}
       results = guest_conn |> gq_query(S.Article.q(:paged_articles, :post), variables)
@@ -532,6 +572,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
       assert results["pageInfo"]["totalCount"] >= expect_count
     end
 
+    @tag :full_timeline
     test "THIS_WEEK option should work.", ~m(guest_conn)a do
       variables = %{filter: %{when: "THIS_WEEK"}}
       results = guest_conn |> gq_query(S.Article.q(:paged_articles, :post), variables)
@@ -539,6 +580,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
       assert results["pageInfo"]["totalCount"] >= @today_count
     end
 
+    @tag :full_timeline
     test "THIS_MONTH option should work",
          ~m(guest_conn last_month_community post_last_month)a do
       variables = %{filter: %{when: "THIS_MONTH"}}
@@ -552,6 +594,9 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
   end
 
   describe "[paged posts active_at]" do
+    @tag :full_timeline
+    @tag extra_users: 1
+    @tag :comment_order
     test "latest commented post should appear on top",
          ~m(guest_conn community post_last_week user2)a do
       variables = %{pagi: %{offset: %{page: 1, size: 20}}, filter: %{}}
@@ -559,8 +604,6 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
       entries = results["entries"]
       first_post = entries |> List.first()
       refute matches_article?(first_post, community, post_last_week)
-
-      Process.sleep(1500)
 
       {:ok, _} =
         CMS.Comments.create_comment(
@@ -579,6 +622,8 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
       assert matches_article?(first_post, community, post_last_week)
     end
 
+    @tag :full_timeline
+    @tag extra_users: 1
     test "comment on very old post have no effect",
          ~m(guest_conn community post_last_year user2)a do
       variables = %{pagi: %{offset: %{page: 1, size: 20}}, filter: %{}}
@@ -600,6 +645,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedPosts do
       refute matches_article?(first_post, community, post_last_year)
     end
 
+    @tag :full_timeline
     test "latest post author commented post have no effect",
          ~m(guest_conn community post_last_week)a do
       variables = %{pagi: %{offset: %{page: 1, size: 20}}, filter: %{}}

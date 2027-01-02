@@ -16,7 +16,8 @@ import {
 } from './local-test-browser.ts'
 import { articleDispatchError, LocalFixtureError } from './local-test-error.ts'
 import { beginArticleDispatch, createLocalArticle } from './seed/article.ts'
-import { prepareCase } from './seed/cases/prepare.ts'
+import { prepareCase, type ThemeLogin } from './seed/cases/prepare.ts'
+import { themeSeedRoles } from './seed/cases/roles.ts'
 import { ciSeedDatabase } from './seed/ci.ts'
 import { createLocalComment } from './seed/comment.ts'
 import { localSeedRequest, runBusinessOperation, verifySeedUser } from './seed/graphql.ts'
@@ -226,13 +227,14 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
     'admin.set-permissions': ['run', 'community', 'by', 'member', 'key', 'permissions', 'revision'],
     'admin.remove': ['run', 'community', 'by', 'member', 'key', 'revision'],
     'case.monitor-v3': ['run', 'as', 'community'],
-    'case.theme-edit-permission': ['run', 'community'],
+    'case.theme-edit-permission': ['run', 'community', 'roles'],
     'case.admin-invitation-pending': ['run', 'community'],
     'case.admin-invitation-accepted': ['run', 'community'],
     'articles.create': ['run', 'as', 'community', 'thread', 'key', 'title', 'markdown', 'publish'],
     'comment.create': ['run', 'as', 'community', 'thread', 'article', 'key', 'markdown'],
     'comment.reply': ['run', 'as', 'community', 'thread', 'article', 'parent', 'key', 'markdown'],
     'home.prepare': ['run'],
+    'home.observe': ['run'],
   }
   const allowed = commands[`${area}.${action}`]
   if (!allowed) throw new Error(USAGE)
@@ -290,6 +292,8 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
     throw new Error('--owner is required.')
   if (area === 'communities' && action === 'request-destroy' && (!options.by || !options.slug))
     throw new Error('--by and --slug are required.')
+  if (area === 'case' && action === 'theme-edit-permission')
+    themeSeedRoles(options.roles as string | undefined)
   if (area === 'case' && !options.community) throw new Error('--community is required.')
   if (
     area === 'admin' &&
@@ -379,7 +383,7 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
       area === 'case'
         ? `case.${action}`
         : area === 'home'
-          ? 'home.prepare'
+          ? `home.${action}`
           : area === 'comment'
             ? `comment.${action}`
             : area === 'admin'
@@ -433,11 +437,16 @@ export const runLocalTestCommand = async (
   checkHub: () => Promise<unknown>,
   origin: string,
   sdk = false,
+  onThemeLogin?: ThemeLogin,
 ): Promise<unknown> => {
   const ciSeed = sdk && process.env.CI === 'true'
   if (ciSeed) ciSeedDatabase()
   else assertLocalTestTarget(origin)
   const { command, options } = parseLocalTestCommand(args)
+  if (!sdk && options.roles !== undefined)
+    throw new Error(
+      '--roles requires pnpm seed case theme-edit-permission; the legacy Hub entrypoint does not support role selection.',
+    )
   const status = (await checkHub()) as Array<{
     id: string
     status: string
@@ -450,7 +459,9 @@ export const runLocalTestCommand = async (
   }
   const app = options.app === 'community' ? 'community' : 'workspace'
   const required =
-    command === 'home.prepare'
+    command === 'home.observe'
+      ? ['phoenix']
+      : command === 'home.prepare'
       ? ciSeed
         ? ['phoenix']
         : ['phoenix', 'auth', 'assets-hub']
@@ -513,7 +524,15 @@ export const runLocalTestCommand = async (
     return call({ command, alias: options.as, community: options.community })
   }
   if (sdk && command.startsWith('case.'))
-    return prepareCase(command, String(options.run), String(options.community), phoenix, call)
+    return prepareCase(
+      command,
+      String(options.run),
+      String(options.community),
+      phoenix,
+      call,
+      options.roles as string | undefined,
+      onThemeLogin,
+    )
   if (sdk && isBusinessOperation(command)) {
     const input: Record<string, unknown> = { ...options }
     if (options.revision !== undefined) input.revision = Number(options.revision)

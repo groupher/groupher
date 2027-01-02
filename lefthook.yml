@@ -10,7 +10,10 @@ pre-commit:
 
     - name: check backend context layout
       files: bun scripts/lefthook-files.mjs backend/api
-      run: cd backend/api && mix lint.context
+      run: >-
+        pnpm check:backend-context-v2 &&
+        pnpm check:cms-query-boundary &&
+        pnpm check:cms-facade-boundary
 
     - name: check resolver boundary
       files: >-

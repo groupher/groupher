@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "workers": 2,
+  "source": "R25-R28 native successful dual-worker reports; file medians; fixed phase medians R25-R27",
+  "sources": [
+    {
+      "round": 25,
+      "run": "53169984142",
+      "commit": "b3613be05e1e2a00e4365ffebf4209cdfaf8afc1",
+      "workers": 2,
+      "cases": 41
+    },
+    {
+      "round": 26,
+      "run": "53176053524",
+      "commit": "bbb188776da2aba3bf272cc49d1c7fbca953de33",
+      "workers": 2,
+      "cases": 41
+    },
+    {
+      "round": 27,
+      "run": "53179708925",
+      "commit": "d7f83f902c85a59a460d79d8a329966d9ee11541",
+      "workers": 2,
+      "cases": 41
+    },
+    {
+      "round": 28,
+      "run": "53181404028",
+      "commit": "7506662d45909e877fdfe4f7822a6165a6edb1d9",
+      "workers": 2,
+      "cases": 41
+    }
+  ],
+  "timings": {
+    "community/about.live.spec.ts": 1991.0,
+    "community/changelog/read.live.spec.ts": 10673.5,
+    "community/doc/read.live.spec.ts": 4462.0,
+    "community/inbox.live.spec.ts": 104388.0,
+    "community/kanban/board.live.spec.ts": 5151.5,
+    "community/post/comment-page.live.spec.ts": 58058.0,
+    "community/post/detail-ssr.live.spec.ts": 51870.0,
+    "community/post/interactions.live.spec.ts": 79999.5,
+    "community/post/read.live.spec.ts": 9768.5,
+    "community/post/regressions.live.spec.ts": 53953.0,
+    "community/private-ticket.live.spec.ts": 46231.5,
+    "community/search.live.spec.ts": 13902.0,
+    "workspace/appearance.live.spec.ts": 36492.0,
+    "workspace/docs-marker.live.spec.ts": 33862.5,
+    "workspace/info.live.spec.ts": 18128.5,
+    "workspace/kanban.live.spec.ts": 8404.5,
+    "workspace/monitor.live.spec.ts": 110667.0,
+    "workspace/navigation.live.spec.ts": 38547.5,
+    "workspace/seo.live.spec.ts": 7470.0,
+    "workspace/widget-installation.live.spec.ts": 16732.0
+  },
+  "overheads": {
+    "1": 41787.0,
+    "2": 56185.0,
+    "3": 48235.0,
+    "4": 39767.0
+  }
+}

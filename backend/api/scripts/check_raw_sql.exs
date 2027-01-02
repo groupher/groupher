@@ -93,13 +93,19 @@ defmodule RawSQLCheck do
 
     for path <- files, reduce: [] do
       errors ->
-        old =
-          case System.cmd("git", ["show", "#{base}:#{prefix}#{path}"], stderr_to_stdout: true) do
-            {source, 0} -> calls(source)
-            _ -> []
-          end
+        counts =
+          Enum.reduce(List.wrap(base), %{}, fn revision, allowed ->
+            old =
+              case System.cmd("git", ["show", "#{revision}:#{prefix}#{path}"],
+                     stderr_to_stdout: true
+                   ) do
+                {source, 0} -> calls(source)
+                _ -> []
+              end
 
-        counts = Enum.frequencies_by(old, &elem(&1, 0))
+            counts = Enum.frequencies_by(old, &elem(&1, 0))
+            Map.merge(allowed, counts, fn _call, left, right -> max(left, right) end)
+          end)
 
         current = calls(File.read!(Path.join(root, path)))
 
@@ -119,7 +125,15 @@ end
 errors =
   case System.argv() do
     ["--staged", snapshot | files] ->
-      RawSQLCheck.run("HEAD", files, snapshot)
+      bases =
+        case System.cmd("git", ["rev-parse", "--verify", "MERGE_HEAD^{commit}"],
+               stderr_to_stdout: true
+             ) do
+          {commit, 0} -> ["HEAD", String.trim(commit)]
+          _ -> ["HEAD"]
+        end
+
+      RawSQLCheck.run(bases, files, snapshot)
 
     [] ->
       base = System.get_env("RAW_SQL_BASE") || "HEAD"

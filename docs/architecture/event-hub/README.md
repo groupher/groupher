@@ -105,6 +105,12 @@ Post 引用按原引用实例和游标交接 `subs_reference_scan`。选版类�
 
 启用 direct_mentions 时，[CMS 命令回执](../../../backend/api/lib/groupher_server/cms/command/receipt/runner.ex)在首次成功提交评论、回复、文章首发或编辑后，以原操作标识提示同一公共补扫。待执行提示合并，重放和外层事务未提交时跳过。提示失败保留业务结果，原事件由分钟补扫恢复。[普通收件箱回归](../../../backend/api/test/groupher_server/cms/comments/notice_wakeup_test.exs)覆盖正文提及、直属回复、原命令重放及回滚。
 
+启用 post_subscriptions 时，Ticket 的 `ticket.add_update`、`ticket.publish` 和 `ticket.transition` 在 [Receipt 事务](../../../backend/api/lib/groupher_server/cms/command/receipt/runner.ex) 成功提交新增 EventHub 事实后，使用该事务首个新增事实的 operation_ref 提示公共补扫。私有 Ticket 的订阅扫描由 post_subscriptions 负责，不以 ticket_notice 原角色通知范围为前提。内部更新未登记来源、命令重放、失败回滚与仍由外层事务持有提交权时均不提示。
+
+普通 [Runner](../../../backend/api/lib/groupher_server/event_hub/runner.ex) 通过 [Publication](../../../backend/api/lib/groupher_server/event_hub/publication.ex) 在每次真实消费事务内记录新增事实，提交后才提示派生来源。逐项执行按每项、grouped 按每组确认；此前成功提交的提示不会被后续失败抹去。重复 persist 不增加计数，失败组不提示；空消费只执行原领取路径，不为判断是否派生再查事件或任务表。调度计数独立于 event_hub_signals，关停队列登记或当前装配为空时不提示。嵌套事务复用已有计数，不能覆盖外层事务的所有权。
+
+这些提示为尽力调度，登记失败保留业务提交结果和持久来源。共享唯一 wake 合并并发提示，正在执行的 wake 允许一个等待后继；原每分钟补扫继续兜底，不能以即时提示替代恢复。新增[提交与调度回归](../../../backend/api/test/groupher_server/event_hub_wakeup_test.exs)和[话题回归](../../../backend/api/test/groupher_server_web/query/accounts/topic_inbox_joint_test.exs)覆盖私有 Ticket、资源 matched、话题派生、重放、回滚、空消费和关停追平；本轮本地只完成内存编译与隔离事务模型验证，真实数据库和队列结果以隔离 CI 验收为准。
+
 公共补扫按 Worker 和队列去重，消费再按监听器与分区去重。执行中的任务允许新增一个等待中的后继，避免刚结束扫描的任务吞掉新事实。仅在本批有进展且仍有到期来源时续发补扫。消费达到批次或时间上限时保留同角色后继，空扫停止。多个唤醒可能并行，业务结果仍由工作项领取、代次及事务确认保证。可用[关注回归](../../../backend/api/test/groupher_server/accounts/fans/follow_instance_test.exs)验证回滚、唤醒不可用及确认前的并发追加。
 
 声明 grouped 的批量监听器采用单组短事务，锁定、执行和确认同事务。整组失败回滚后另开事务校验原代次再补记。其他普通角色沿用跨事务租约。启用 event_hub_signals 时，已提交执行组通过 `[:groupher_server, :event_hub, :execute]` 报告完成、推进、追平、延期及隔离，不携带来源或用户身份。

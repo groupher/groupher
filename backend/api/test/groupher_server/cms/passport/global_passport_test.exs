@@ -1,5 +1,5 @@
 defmodule GroupherServer.Test.CMS.Gate.PassportAccess.GlobalPassportTest do
-  use GroupherServer.TestMate, async: false
+  use GroupherServer.TestMate, async: true
 
   alias GroupherServer.{CMS, Passport}
   alias Passport.Model.GlobalPassport

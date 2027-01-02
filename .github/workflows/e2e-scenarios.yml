@@ -1,111 +1,366 @@
 name: Full-stack scenarios
 on:
-  pull_request:
   workflow_dispatch:
+    inputs:
+      e2e_workers:
+        description: '浏览器 worker 对照数；PR Full-stack 使用 2'
+        type: choice
+        options: ['1', '2']
+        default: '1'
+      comparison_base:
+        description: '可选：同 SHA PR 对照的完整 base SHA；留空沿用 HEAD^'
+        type: string
+        default: ''
   workflow_call:
     inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
+      ci-scope:
+        type: string
+        default: all
+      browser-matrix:
+        type: string
+        default: ''
+      browser-count:
+        type: string
+        default: ''
+      shared-database:
+        type: boolean
+        default: false
+      shared-compiled:
+        type: boolean
+        default: false
       load_only:
         type: boolean
         default: false
       ssr_only:
         type: boolean
         default: false
+    outputs:
+      browser-matrix:
+        value: ${{ jobs.layout.outputs.matrix }}
+      browser-count:
+        value: ${{ jobs.layout.outputs.count }}
 
 permissions:
   contents: read
 
 concurrency:
-  group: scenarios-${{ github.ref }}-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}
+  group: scenarios-${{ github.ref }}-${{ inputs.ci-scope || 'all' }}-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'standard' }}
   cancel-in-progress: true
 
 jobs:
+  prepare-backend:
+    if: ${{ inputs.ci-scope != 'plan' && !inputs.shared-compiled && !inputs.load_only }}
+    uses: ./.github/workflows/backend-prepare.yml
+    with:
+      ci-plan: '{"domains":{"backend":{"selected":false},"browser":{"selected":true}}}'
+      ci-plan-id: standalone-browser
+      environment: dev
+      stage: compile
+
+  prepare-database:
+    needs: prepare-backend
+    if: ${{ !cancelled() && inputs.ci-scope != 'plan' && !inputs.shared-database && !inputs.load_only && (inputs.shared-compiled || needs.prepare-backend.result == 'success') }}
+    uses: ./.github/workflows/backend-prepare.yml
+    with:
+      ci-plan: '{"domains":{"backend":{"selected":false},"browser":{"selected":true}}}'
+      ci-plan-id: standalone-browser
+      environment: dev
+      stage: template
+
+  layout:
+    if: inputs.ci-scope != 'execute'
+    name: Restore browser cost history
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      matrix: ${{ steps.runtime.outputs.matrix }}
+      count: ${{ steps.runtime.outputs.count }}
+      bs3: ${{ steps.runtime.outputs.bs3 }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && '128' || '0' }}
+          persist-credentials: false
+      - name: Complete the PR history when the pinned base is outside the shallow checkout
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          if ! git merge-base --is-ancestor "$BASE" HEAD; then
+            if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+              # 长 PR 先补一批历史；分叉或更深的历史仍由完整获取兜底。
+              git fetch --no-tags --deepen=128 origin "$BASE" "$HEAD_SHA"
+            fi
+          fi
+          if ! git merge-base --is-ancestor "$BASE" HEAD; then
+            if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+              git fetch --no-tags --unshallow origin "$BASE" "$HEAD_SHA"
+            else
+              git fetch --no-tags origin "$BASE"
+            fi
+          fi
+          git merge-base "$BASE" HEAD >/dev/null
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: ./.github/actions/setup-bun-runtime
+      - name: Prepare native scenario discovery dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Restore scheduling observations from a successful browser artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HISTORY_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/browser-history"
+          # 浏览器成功即可复用；其他域失败不应使双worker调度历史永久停留在仓库基线。
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pr-verification.yml --branch "$HISTORY_BRANCH" --status completed --limit 10 --json databaseId --jq '[.[].databaseId]' || echo '[]')
+          artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=browser-timing-history&per_page=100" || echo '{"artifacts":[]}')
+          run=$(printf '%s' "$artifacts" | jq -r --argjson runs "$runs" '[.artifacts[] | select(.expired == false and (.workflow_run.id as $id | $runs | index($id)))] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          if [ -n "$run" ]; then
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name browser-timing-history --dir "$RUNNER_TEMP/browser-history" || true
+          fi
+          if [ ! -s "$RUNNER_TEMP/browser-history/browser-timing-history.json" ]; then echo '{"timings":{}}' > "$RUNNER_TEMP/browser-history/browser-timing-history.json"; fi
+
+      - name: Generate the scenario plan
+        id: plan
+        env:
+          SCENARIO_BASE: ${{ (inputs.ci-plan != '' && fromJSON(inputs.ci-plan).base) || github.event.pull_request.base.sha || (github.event_name == 'workflow_dispatch' && inputs.comparison_base) || format('{0}^', github.sha) }}
+          SCENARIO_HEAD: ${{ github.sha }}
+          LOAD_ONLY: ${{ inputs.load_only }}
+          SSR_ONLY: ${{ inputs.ssr_only }}
+        run: |
+          extra=(--full --check e2e)
+          if [ "$LOAD_ONLY" = true ]; then extra=(--full --check load); fi
+          if [ "$SSR_ONLY" = true ]; then extra=(--full --check ssr); fi
+          bun scripts/scenarios/select.mjs --base "$SCENARIO_BASE" --head "$SCENARIO_HEAD" "${extra[@]}" > scenario-plan.json
+          echo "baseline=$(bun -p 'require("./scenario-plan.json").baseline')" >> "$GITHUB_OUTPUT"
+      - name: Allocate complete browser inventory by observed cost
+        id: runtime
+        env:
+          CI_RUNTIME_PLAN: ${{ inputs.ci-plan }}
+          CI_BROWSER_SHARD: plan
+        if: ${{ !inputs.load_only && !inputs.ssr_only }}
+        run: node frontend/e2e/ci/browser-shards-cli.mjs plan "$RUNNER_TEMP/browser-history/browser-timing-history.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          overwrite: true
+          name: browser-plan-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}
+          include-hidden-files: true
+          path: |
+            scenario-plan.json
+            .playwright/scenarios/browser-shard-plan.json
+
   scenarios:
+    needs: [layout, prepare-backend, prepare-database]
+    if: ${{ !cancelled() && inputs.ci-scope != 'plan' && (needs.layout.result == 'success' || inputs.ci-scope == 'execute') && (needs.prepare-backend.result == 'success' || inputs.shared-compiled || inputs.load_only) && (needs.prepare-database.result == 'success' || inputs.shared-database || inputs.load_only) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON((github.event_name == 'pull_request' || inputs.ci-plan-id != '') && !inputs.load_only && !inputs.ssr_only && (needs.layout.outputs.matrix || inputs.browser-matrix) || '["single"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      SCENARIO_SEED_LEDGER: ${{ github.workspace }}/.playwright/scenarios/seed-operations.jsonl
+      CI_SHARED_COMPILED: 'true'
       GROUPHER_E2E_SEED: '1'
+      SCENARIO_E2E_WORKERS: ${{ (inputs.ci-plan-id != '' && !inputs.load_only && !inputs.ssr_only && '2') || github.event_name == 'workflow_dispatch' && inputs.e2e_workers || ((github.event_name == 'pull_request' || inputs.ci-plan-id != '') && !inputs.load_only && !inputs.ssr_only && '2') || '1' }}
       MIX_ENV: dev
       DB_HOST: 127.0.0.1
       DB_NAME: groupher_e2e_${{ github.run_id }}
       DB_POOL_SIZE: 5
       E2E_COMMUNITY_URL: http://community.groupher.localhost:3107
       E2E_WORKSPACE_URL: http://ws.groupher.localhost:3103
+    outputs:
+      docs-1: ${{ matrix.shard == '1' && steps.docs.outputs.docs-only || '' }}
+      docs-2: ${{ matrix.shard == '2' && steps.docs.outputs.docs-only || '' }}
+      docs-3: ${{ matrix.shard == '3' && steps.docs.outputs.docs-only || '' }}
+      docs-4: ${{ matrix.shard == '4' && steps.docs.outputs.docs-only || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
+          ref: ${{ github.sha }}
+          fetch-depth: ${{ inputs.ci-plan-id != '' && '1' || '0' }}
           persist-credentials: false
+      - name: Validate optional browser comparison inputs
+        if: github.event_name == 'workflow_dispatch' && inputs.ci-plan-id == ''
+        env:
+          COMPARISON_BASE: ${{ inputs.comparison_base }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          case "$SCENARIO_E2E_WORKERS" in 1|2) ;; *) exit 1 ;; esac
+          if [ -n "$COMPARISON_BASE" ]; then
+            [[ "$COMPARISON_BASE" =~ ^[0-9a-f]{40}$ ]]
+            test "$(git rev-parse "$COMPARISON_BASE^{commit}")" = "$COMPARISON_BASE"
+            git merge-base --is-ancestor "$COMPARISON_BASE" "refs/remotes/origin/$DEFAULT_BRANCH"
+          fi
+      - name: Classify with the approved target-branch script
+        id: docs
+        if: github.event_name == 'pull_request' && inputs.ci-plan == ''
+        env:
+          APPROVED_BASE: ${{ github.event.pull_request.base.sha }}
+          CLASSIFY_ENABLED: ${{ !inputs.load_only && !inputs.ssr_only }}
+        shell: bash
+        run: |
+          classifier="$(mktemp "$RUNNER_TEMP/roadmap-classifier.XXXXXX.py")"
+          trap 'rm -f "$classifier"' EXIT
+          if [[ "$APPROVED_BASE" =~ ^[0-9a-f]{40}$ ]] &&
+             git show "$APPROVED_BASE:.github/actions/classify-roadmap-pr/classify.py" > "$classifier"; then
+            python3 "$classifier"
+          else
+            echo 'docs-only=false' >> "$GITHUB_OUTPUT"
+            printf '目标分支无可用分类器，执行正式验证。\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Begin continuous Home observation before restore
+        id: home-observation
+        if: steps.docs.outputs.docs-only != 'true' && !inputs.load_only && !inputs.ssr_only
+        env:
+          HOME_OBSERVATION_SHARD: ${{ matrix.shard }}
+        run: |
+          node --input-type=module -e '
+            import { writeFileSync } from "node:fs"
+            writeFileSync(process.env.RUNNER_TEMP + "/home-consumer-observation.json", JSON.stringify({
+              root: process.cwd(), ledger: process.cwd() + "/.playwright/scenarios/home-observation.jsonl",
+              run: process.env.GITHUB_RUN_ID, attempt: Number(process.env.GITHUB_RUN_ATTEMPT),
+              shard: process.env.HOME_OBSERVATION_SHARD, database: process.env.DB_NAME,
+              runtimeReceipt: ".playwright/scenarios/browser-runtime.json",
+              expected: { prepareCalls: 0, initializationCalls: 0, initializationSuccesses: 0, failures: 0, restores: 1 },
+            }))
+          '
+          node scripts/ci/home-observation.mjs start "$RUNNER_TEMP/home-consumer-observation.json"
+      - name: Locate Node before the Bun alias
+        if: steps.docs.outputs.docs-only != 'true' && (matrix.shard == '3' || matrix.shard == 'single')
+        id: contract-node
+        run: echo "path=$(command -v node)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/postgres-cache
+        if: steps.docs.outputs.docs-only != 'true' && matrix.shard != 'single'
+      - name: Start the verified PostgreSQL image during dependency restore
+        id: early-postgres
+        if: steps.docs.outputs.docs-only != 'true' && matrix.shard != 'single' && env.PG_CACHE_HIT == 'true'
+        run: bash scripts/ci/prepare-fullstack.sh start
       - uses: erlef/setup-beam@v1
+        if: steps.docs.outputs.docs-only != 'true'
         with:
           otp-version: '29.1.3'
           elixir-version: '1.20.5'
       - uses: pnpm/setup@v3
+        if: steps.docs.outputs.docs-only != 'true'
         with:
           install: false
       - uses: ./.github/actions/setup-bun-runtime
-      - run: pnpm install --frozen-lockfile
-      - name: Generate the scenario plan
-        id: plan
-        env:
-          SCENARIO_BASE: ${{ github.event.pull_request.base.sha || format('{0}^', github.sha) }}
-          SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-          LOAD_ONLY: ${{ inputs.load_only }}
-          SSR_ONLY: ${{ inputs.ssr_only }}
-        run: |
-          extra=()
-          if [ "$LOAD_ONLY" = true ]; then extra=(--full --check load); fi
-          if [ "$SSR_ONLY" = true ]; then extra=(--full --check ssr); fi
-          bun scripts/scenarios/select.mjs --base "$SCENARIO_BASE" --head "$SCENARIO_HEAD" "${extra[@]}" > scenario-plan.json
-          echo "baseline=$(bun -p 'require("./scenario-plan.json").baseline')" >> "$GITHUB_OUTPUT"
-      - run: pnpm exec playwright install --with-deps chromium
-        if: '!inputs.load_only'
-      - name: Build disposable PostgreSQL image
-        run: docker build -t groupher-e2e-db -f ops/postgres/Dockerfile ops/postgres
-      - name: Start disposable database
-        if: '!inputs.load_only'
-        run: |
-          docker run -d --name scenarios-db --network host -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB="$DB_NAME" groupher-e2e-db -c listen_addresses=127.0.0.1
-          if ! timeout 60 bash -c 'until docker exec scenarios-db pg_isready -h 127.0.0.1 -U postgres -d "$DB_NAME"; do sleep 1; done'; then
-            docker logs scenarios-db
-            exit 1
-          fi
-          docker exec -i scenarios-db psql -X -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" <<'SQL'
-          SELECT format('COMMENT ON DATABASE %I IS %L', current_database(), 'groupher-scenarios:' || current_database()) \gexec
-          SQL
-          marker=$(docker exec scenarios-db psql -X -At -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" -c "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database()")
-          test "$marker" = "groupher-scenarios:groupher_e2e_${{ github.run_id }}"
-      - uses: actions/cache@v4
+        if: steps.docs.outputs.docs-only != 'true'
+      - name: Consume the same-run dev compilation
+        uses: actions/download-artifact@v8
+        if: steps.docs.outputs.docs-only != 'true' && !inputs.load_only
         with:
-          path: |
-            backend/api/deps
-            backend/api/_build/dev
-          key: e2e-beam-${{ runner.os }}-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.exs', 'backend/api/mix.lock') }}
-      - name: Migrate the isolated database
-        if: '!inputs.load_only'
-        working-directory: backend/api
+          name: backend-compiled-dev
+          path: ${{ runner.temp }}/backend-compiled-dev
+      - name: Restore the verified dev compilation
+        if: steps.docs.outputs.docs-only != 'true' && !inputs.load_only
+        run: tar -xzf "$RUNNER_TEMP/backend-compiled-dev/backend-dev.tgz" -C backend/api
+      - name: Consume the same-run clean database template
+        uses: actions/download-artifact@v8
+        if: steps.docs.outputs.docs-only != 'true' && !inputs.load_only
+        with:
+          name: backend-database-dev
+          path: ${{ runner.temp }}/backend-database-dev
+      - name: Restore the verified clean database template
+        if: steps.docs.outputs.docs-only != 'true' && !inputs.load_only
+        run: tar -xzf "$RUNNER_TEMP/backend-database-dev/backend-database-dev.tgz" -C backend/api
+      - name: Identify the runner image for the browser dependency cache
+        if: steps.docs.outputs.docs-only != 'true' && (!inputs.load_only)
+        id: browser-image
         run: |
-          set -euo pipefail
-          test "$DB_NAME" = "groupher_e2e_${{ github.run_id }}"
-          test "$DB_HOST" = 127.0.0.1
-          test "$MIX_ENV" = dev
-          mix deps.get
-          git diff --exit-code -- mix.lock
-          mix run --no-start -e '
-            config = GroupherServer.Repo.config()
-            true = Mix.env() == :dev
-            true = config[:database] == "groupher_e2e_${{ github.run_id }}"
-            true = config[:hostname] == "127.0.0.1"
-          '
-          mix ecto.migrate
+          if [ -n "${ImageOS:-}" ] && [ -n "${ImageVersion:-}" ]; then
+            index=$(bash scripts/ci/apt-index-key.sh)
+            if [ -z "$index" ]; then exit 0; fi
+            echo "image=$ImageOS-$ImageVersion-$index" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore browser system package downloads
+        if: steps.browser-image.outputs.image != ''
+        id: browser-apt
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/groupher-playwright-apt/*.deb
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-${{ hashFiles('pnpm-lock.yaml', 'scripts/ci/prepare-playwright.sh', 'scripts/ci/verify-apt-archives.py') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-
+      - name: Prepare dependencies and disposable PostgreSQL image
+        id: prepare
+        if: steps.docs.outputs.docs-only != 'true'
+        env:
+          LOAD_ONLY: ${{ inputs.load_only }}
+          PREPARE_E2E_DATABASE: ${{ !inputs.load_only }}
+          EARLY_POSTGRES: ${{ steps.early-postgres.outcome == 'success' }}
+          CONTRACT_NODE: ${{ steps.contract-node.outputs.path }}
+          PG_CACHE_WRITE: ${{ matrix.shard == '1' }}
+          PLAYWRIGHT_APT_PUBLISH: ${{ (matrix.shard == '1' || matrix.shard == 'single') && steps.browser-apt.outputs.cache-hit != 'true' }}
+          PLAYWRIGHT_APT_CACHE: ${{ steps.browser-image.outputs.image != '' && format('{0}/groupher-playwright-apt', runner.temp) || '' }}
+        run: bash scripts/ci/prepare-fullstack.sh
+      - name: Clean up the early image preparation
+        if: ${{ always() && steps.early-postgres.outcome != 'skipped' }}
+        timeout-minutes: 1
+        run: bash scripts/ci/prepare-fullstack.sh cleanup
+      - name: Publish verified PostgreSQL image for this PR
+        if: matrix.shard == '1' && steps.prepare.outputs.postgres-cache-ready == 'true' && env.PG_CACHE_KEY != ''
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/groupher-postgres
+          key: ${{ env.PG_CACHE_KEY }}
+      - name: Save verified browser system package downloads
+        if: (matrix.shard == '1' || matrix.shard == 'single') && steps.browser-image.outputs.image != '' && steps.prepare.outputs.apt-cache-ready == 'true' && steps.browser-apt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/groupher-playwright-apt/*.deb
+          key: ${{ steps.browser-apt.outputs.cache-primary-key }}
+      - uses: actions/download-artifact@v8
+        if: steps.docs.outputs.docs-only != 'true'
+        with:
+          name: browser-plan-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}
+          path: .
+      - name: Read shared scenario identity
+        id: plan
+        if: steps.docs.outputs.docs-only != 'true'
+        run: echo "baseline=$(node -p 'require("./scenario-plan.json").baseline')" >> "$GITHUB_OUTPUT"
+      - name: Read assigned runtime requirements
+        id: runtime
+        if: ${{ !inputs.load_only && !inputs.ssr_only }}
+        env:
+          CI_BROWSER_SHARD: ${{ matrix.shard }}
+        run: |
+          bun - <<'NODE'
+          import { readFileSync, appendFileSync } from 'node:fs'
+          import { shardRequirements } from './frontend/e2e/ci/runtime-plan.mjs'
+          const plan = JSON.parse(readFileSync('.playwright/scenarios/browser-shard-plan.json'))
+          const requirements = shardRequirements(plan, process.env.CI_BROWSER_SHARD)
+          appendFileSync(process.env.GITHUB_OUTPUT, `inbox=${requirements.inbox}\ninbox-cases=${requirements.inboxCases}\n`)
+          NODE
       - name: Run browser scenarios
-        if: '!inputs.load_only'
+        if: steps.docs.outputs.docs-only != 'true' && (!inputs.load_only)
         env:
           SSR_ONLY: ${{ inputs.ssr_only }}
-          SCENARIO_BS2: ${{ !inputs.ssr_only && '1' || '0' }}
-          SCENARIO_INBOX: ${{ !inputs.ssr_only && '1' || '0' }}
-          SCENARIO_BS3: ${{ !inputs.ssr_only && '1' || '0' }}
-          SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          SCENARIO_E2E_SHARD: ${{ matrix.shard != 'single' && matrix.shard || '' }}
+          BROWSER_COMPARISON: ${{ inputs.ci-plan-id == '' && github.event_name == 'workflow_dispatch' && !inputs.ssr_only && !inputs.load_only }}
+          SCENARIO_BS2: ${{ !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '2') && '1' || '0' }}
+          SCENARIO_INBOX_CASES: ${{ steps.runtime.outputs.inbox-cases != 'false' }}
+          SCENARIO_INBOX: ${{ !inputs.ssr_only && steps.runtime.outputs.inbox != 'false' && '1' || '0' }}
+          SCENARIO_BS3: ${{ !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == (needs.layout.outputs.bs3 || (inputs.browser-count == '2' && '2' || '3'))) && '1' || '0' }}
+          SCENARIO_HEAD: ${{ github.sha }}
           # Bun test otherwise defaults NODE_ENV to test. The live services and
           # the read-only Seed database probe both use the disposable dev target.
           NODE_ENV: development
@@ -114,12 +369,33 @@ jobs:
           set -euo pipefail
           mode=(--check e2e --full-e2e)
           if [ "$SSR_ONLY" = true ]; then mode=(--check ssr); fi
-          bun scripts/scenarios/run.mjs --plan scenario-plan.json "${mode[@]}" --output full-e2e
+          if [ -n "$SCENARIO_E2E_SHARD" ]; then
+            # 用原生未分片列表验证完整覆盖，包括计划未选中的场景。
+            cli=$(node -p "require.resolve('@playwright/test/cli')")
+            mkdir -p .playwright/scenarios
+            inventory=.playwright/scenarios/inventory.json
+            trap 'if [ -f "$inventory" ]; then mv "$inventory" inventory.json; fi' EXIT
+            SCENARIO_E2E_SHARD='' SCENARIO_E2E_REPORT="$inventory" SCENARIO_E2E_INVENTORY="$inventory" \
+              bun "$cli" test -c frontend/e2e/playwright.scenarios.config.ts --list
+            test -s "$inventory"
+          fi
+          browser_status=0
+          bun scripts/scenarios/browser-comparison.mjs run -- bun scripts/scenarios/run.mjs --plan scenario-plan.json "${mode[@]}" --e2e-workers "$SCENARIO_E2E_WORKERS" --output full-e2e || browser_status=$?
+          if [ "$browser_status" != 0 ]; then exit "$browser_status"; fi
+          if [ "$SSR_ONLY" != true ]; then
+            bun -e '
+              const report = require("./full-e2e/e2e/report.json")
+              const plan = require("./scenario-plan.json")
+              if (report.workers !== Number(process.env.SCENARIO_E2E_WORKERS) ||
+                  report.commit !== process.env.SCENARIO_HEAD || report.plan !== plan.id)
+                throw Error("browser report identity or worker mismatch")
+            '
+          fi
           if [ "$SCENARIO_BS2" = 1 ]; then
             test -s .playwright/scenarios/bs2-ci/bs2.github.identity/bs2.github.identity/report.json
             test -s .playwright/scenarios/bs2-ci/bs2.github.interrupt/recovery.json
           fi
-          if [ "$SCENARIO_INBOX" = 1 ]; then
+          if [ "$SCENARIO_INBOX_CASES" = true ]; then
             bun -e '
               const report = require("./full-e2e/e2e/report.json")
               for (const expected of [
@@ -134,34 +410,48 @@ jobs:
           if [ "$SCENARIO_BS3" = 1 ]; then
             test -s .playwright/scenarios/bs3-ci/summary.json
           fi
+      - name: Verify full Home interval after browser cleanup and service exit
+        if: always() && steps.docs.outputs.docs-only != 'true' && !inputs.load_only && !inputs.ssr_only
+        run: node scripts/ci/home-observation.mjs finish "$RUNNER_TEMP/home-consumer-observation.json"
       - uses: actions/upload-artifact@v7
-        if: always() && !inputs.load_only && !inputs.ssr_only
+        if: steps.docs.outputs.docs-only != 'true' && (always() && !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '2'))
         with:
+          overwrite: true
           name: bs2-isolated-evidence-${{ github.run_attempt }}
           path: .playwright/scenarios/bs2-ci
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
-        if: always() && !inputs.load_only && !inputs.ssr_only
+        if: steps.docs.outputs.docs-only != 'true' && (always() && !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == (needs.layout.outputs.bs3 || (inputs.browser-count == '2' && '2' || '3'))))
         with:
+          overwrite: true
           name: bs3-post-evidence-${{ github.run_attempt }}
           path: .playwright/scenarios/bs3-ci
           if-no-files-found: error
           include-hidden-files: true
       - uses: actions/upload-artifact@v7
-        if: always() && !inputs.load_only
+        if: steps.docs.outputs.docs-only != 'true' && (always() && !inputs.load_only)
         with:
-          name: e2e-evidence-${{ github.run_attempt }}
+          overwrite: true
+          name: ${{ matrix.shard != 'single' && format('e2e-evidence-shard-{0}', matrix.shard) || format('e2e-evidence-{0}', github.run_attempt) }}
+          include-hidden-files: true
           path: |
             scenario-plan.json
             full-e2e/e2e/report.json
+            full-e2e/browser-resources.json
+            inventory.json
+            .playwright/scenarios/browser-shard-plan.json
+            .playwright/scenarios/browser-runtime.json
+            .playwright/scenarios/seed-operations.jsonl
+            .playwright/scenarios/service-processes.jsonl
+            .playwright/scenarios/home-observation.jsonl*
       - uses: actions/checkout@v4
-        if: inputs.load_only
+        if: steps.docs.outputs.docs-only != 'true' && (inputs.load_only)
         with:
           ref: ${{ steps.plan.outputs.baseline }}
           path: .scenario-load-baseline
           persist-credentials: false
       - name: Measure interleaved nightly read load windows
-        if: inputs.load_only
+        if: steps.docs.outputs.docs-only != 'true' && (inputs.load_only)
         run: |
           export SCENARIO_LOAD_PLAN="$GITHUB_WORKSPACE/scenario-plan.json"
           mkdir -p nightly-load
@@ -208,45 +498,62 @@ jobs:
           done
           exit "$status"
       - uses: actions/upload-artifact@v7
-        if: always() && inputs.load_only
+        if: steps.docs.outputs.docs-only != 'true' && (always() && inputs.load_only)
         with:
+          overwrite: true
           name: scenario-load-${{ github.run_attempt }}
           path: |
             scenario-plan.json
             nightly-load/*/load/report.json
             nightly-load/*-fixture.json
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: steps.docs.outputs.docs-only != 'true' && (failure())
         with:
-          name: scenarios-report-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}-${{ github.run_attempt }}
+          overwrite: true
+          name: scenarios-report-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}-${{ github.run_attempt }}${{ matrix.shard != 'single' && format('-{0}', matrix.shard) || '' }}
           path: .playwright/scenarios
           include-hidden-files: true
 
   summary:
     name: Browser or load summary
-    if: always()
+    if: ${{ always() && inputs.ci-scope != 'plan' }}
     needs: scenarios
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      SCENARIO_BASE: ${{ github.event.pull_request.base.sha || format('{0}^', github.sha) }}
-      SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      SCENARIO_BASE: ${{ (inputs.ci-plan != '' && fromJSON(inputs.ci-plan).base) || github.event.pull_request.base.sha || (github.event_name == 'workflow_dispatch' && inputs.comparison_base) || format('{0}^', github.sha) }}
+      SCENARIO_HEAD: ${{ github.sha }}
       LOAD_ONLY: ${{ inputs.load_only }}
     steps:
       - uses: actions/checkout@v7
+        if: ${{ !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true' && needs.scenarios.outputs.docs-4 == 'true') }}
         with:
           ref: ${{ env.SCENARIO_HEAD }}
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && '128' || '0' }}
           persist-credentials: false
       - uses: ./.github/actions/setup-bun-runtime
+        if: ${{ !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true' && needs.scenarios.outputs.docs-4 == 'true') }}
       - uses: actions/download-artifact@v8
+        if: ${{ !inputs.load_only && !inputs.ssr_only && (github.event_name == 'pull_request' || inputs.ci-plan-id != '') && !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true' && needs.scenarios.outputs.docs-4 == 'true') }}
+        with:
+          pattern: e2e-evidence-shard-*
+          path: browser-shards
+      - uses: actions/download-artifact@v8
+        if: (github.event_name != 'pull_request' && inputs.ci-plan-id == '') || inputs.load_only || inputs.ssr_only
         with:
           name: ${{ inputs.load_only && 'scenario-load' || 'e2e-evidence' }}-${{ github.run_attempt }}
           path: scenario-artifacts
       - name: Reconcile the run using the approved target-branch summarizer
+        if: ${{ !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true' && needs.scenarios.outputs.docs-4 == 'true') }}
         shell: bash
         run: |
+          if [[ "$SCENARIO_BASE" =~ ^[0-9a-f]{40}$ ]] && ! git cat-file -e "$SCENARIO_BASE^{commit}"; then
+            git fetch --no-tags origin "$SCENARIO_BASE"
+          fi
           export APPROVED_BASE="$(git rev-parse "$SCENARIO_BASE")"
+          if [ -d browser-shards ]; then
+            node frontend/e2e/ci/browser-shards-cli.mjs browser-shards scenario-artifacts
+          fi
           bun -e '
             const plan = require("./scenario-artifacts/scenario-plan.json")
             if (plan.baseline !== process.env.APPROVED_BASE || plan.candidate !== process.env.SCENARIO_HEAD)
@@ -255,8 +562,9 @@ jobs:
           runner=scripts/scenarios/summary.mjs
           provenance=bootstrap
           if git cat-file -e "$APPROVED_BASE:scripts/scenarios/summary.mjs" 2>/dev/null; then
-            mkdir -p approved-runner
-            git archive "$APPROVED_BASE" scripts/scenarios | tar -x -C approved-runner
+            # 精确指定子树，避免部分克隆为归档补取整个基线的 blob。
+            mkdir -p approved-runner/scripts/scenarios
+            git archive "$APPROVED_BASE:scripts/scenarios" | tar -x -C approved-runner/scripts/scenarios
             runner=approved-runner/scripts/scenarios/summary.mjs
             provenance=target-branch
           fi
@@ -265,12 +573,19 @@ jobs:
           if [ "$LOAD_ONLY" = true ]; then mode=--load; fi
           bun "$runner" "$mode" --provenance "$provenance" --plan scenario-artifacts/scenario-plan.json --artifacts scenario-artifacts --output scenario-summary.json
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: ${{ !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true' && needs.scenarios.outputs.docs-4 == 'true') && always() }}
         with:
-          name: scenario-summary-${{ github.run_attempt }}
+          overwrite: true
+          name: scenario-summary-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}-${{ github.run_attempt }}
           path: scenario-summary.json
+      - uses: actions/upload-artifact@v7
+        if: always() && hashFiles('scenario-artifacts/full-e2e/e2e/report.json') != '' && (github.event_name == 'pull_request' || inputs.ci-plan-id != '') && !inputs.ssr_only && !inputs.load_only
+        with:
+          overwrite: true
+          name: e2e-evidence-${{ github.run_attempt }}
+          path: scenario-artifacts
       - name: Require successful browser or load execution
-        if: always()
+        if: ${{ !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true' && needs.scenarios.outputs.docs-4 == 'true') && always() }}
         env:
           SCENARIOS_RESULT: ${{ needs.scenarios.result }}
         run: |
@@ -278,3 +593,42 @@ jobs:
             printf '浏览器或 Load 执行未成功（%s）\n' "$SCENARIOS_RESULT" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+      - name: 确认分类与执行成功
+        if: always()
+        env:
+          RESULT: ${{ needs.scenarios.result }}
+        run: test "$RESULT" = success
+      - name: Report Roadmap documentation fast path
+        if: needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true' && needs.scenarios.outputs.docs-4 == 'true' && needs.scenarios.result == 'success'
+        run: printf 'Roadmap 文档快速路径：通过。\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: success() && (github.event_name == 'pull_request' || inputs.ci-plan-id != '') && !inputs.ssr_only && !inputs.load_only && hashFiles('scenario-artifacts/browser-timing-history.json') != ''
+        with:
+          overwrite: true
+          name: browser-timing-history
+          path: scenario-artifacts/browser-timing-history.json
+      - name: Record browser receipt
+        if: success()
+        env:
+          CI_PLAN_ID: ${{ inputs.ci-plan-id }}
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_DOMAIN: browser
+          CI_TARGET: full-suite
+          CI_RUNTIME_PLAN: ${{ inputs.ci-plan }}
+          SSR_ONLY: ${{ inputs.ssr_only }}
+          CI_COMMAND_RESULTS: '{"summary":"success"}'
+        run: |
+          CI_SELECTION=$(node -e 'const fs=require("node:fs"); const path="./scenario-artifacts/full-e2e/e2e/report.json"; const r=fs.existsSync(path)?require(path):null; const p=process.env.CI_RUNTIME_PLAN?JSON.parse(process.env.CI_RUNTIME_PLAN):null;process.stdout.write(JSON.stringify(r?{scope:"full-suite",files:r.samples.map(s=>s.key).sort(),planTargets:p?.targets?.browser||["full-suite"]}:null))') node scripts/ci/frontend-receipt.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          overwrite: true
+          name: ci-browser-receipt-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}
+          path: |
+            .playwright/ci-receipts/browser-full-suite.json
+            scenario-summary.json
+            scenario-artifacts/browser-shard-plan.json
+            scenario-artifacts/browser-runtime.json
+            scenario-artifacts/full-e2e/e2e/report.json
+          if-no-files-found: error

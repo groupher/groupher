@@ -35,32 +35,23 @@ describe('useDsbFieldSave FAQ completion', () => {
     return renderHook(() => ({ ...useDsbFieldSave(), store: useDsbShellStore() }), { wrapper })
   }
 
-  it('clears the FAQ save zone after a successful save in the same editor session', () => {
+  it('clears the confirmed FAQ zone but preserves a newer zone on late completion', () => {
     const { result } = renderEditor()
-    let afterConfirmed: ((data: unknown) => void) | undefined
+    const submitTitle = () => {
+      act(() => {
+        result.current.store.setDocFaqSaveZone({ type: 'title' })
+        result.current.mutation(FIELD.DOC_FAQ)
+      })
+      return mocks.save.mock.lastCall![0].afterConfirmed as (data: unknown) => void
+    }
 
-    act(() => {
-      result.current.store.setDocFaqSaveZone({ type: 'title' })
-      result.current.mutation(FIELD.DOC_FAQ)
-      afterConfirmed = mocks.save.mock.calls[0][0].afterConfirmed
-    })
-    act(() => afterConfirmed?.(null))
-
+    const confirmed = submitTitle()
+    act(() => confirmed(null))
     expect(result.current.store.docFaqSaveZone).toBeNull()
-  })
 
-  it('keeps a newer FAQ save zone when an older request completes', () => {
-    const { result } = renderEditor()
-    let afterConfirmed: ((data: unknown) => void) | undefined
-
-    act(() => {
-      result.current.store.setDocFaqSaveZone({ type: 'title' })
-      result.current.mutation(FIELD.DOC_FAQ)
-      afterConfirmed = mocks.save.mock.calls[0][0].afterConfirmed
-      result.current.store.setDocFaqSaveZone({ type: 'desc' })
-    })
-    act(() => afterConfirmed?.(null))
-
+    const late = submitTitle()
+    act(() => result.current.store.setDocFaqSaveZone({ type: 'desc' }))
+    act(() => late(null))
     expect(result.current.store.docFaqSaveZone).toEqual({ type: 'desc' })
   })
 })

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { fstatSync, writeFileSync } from 'node:fs'
 import { readFile, realpath } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import path from 'node:path'
@@ -10,10 +11,11 @@ import { HubUnavailableError } from './hub-health.ts'
 import type { THubRoute } from './hub-route.ts'
 import { LocalFixtureError, SeedCaseError } from './local-test-error.ts'
 import { PortlessManager } from './portless.ts'
+import type { ThemeLogin, ThemeSession } from './seed/cases/prepare.ts'
 import { REPO_ROOT } from './services.ts'
 
 const USAGE =
-  'Usage: pnpm devhub identity [--page] | status | logs <id> | start <id> [chain|related|self] | stop <id> | restart <id> | url <id> | ensure | setup | doctor [--service <id>] [--json]'
+  'Usage: pnpm devhub identity [--page] | status | logs <id> | start <id> [chain|related|self] | stop <id> | restart <id> | url <id> | scenario-profile enable|disable|status | ensure | setup | doctor [--service <id>] [--json]'
 
 const legacyPortOccupied = () =>
   new Promise<boolean>((resolve, reject) => {
@@ -33,10 +35,15 @@ export async function runHubCommand(
   request: typeof fetch = fetch,
   requestedOrigin = process.env.DEV_HUB_URL,
   routeResolver?: (root: string, directory: string, override?: string) => Promise<THubRoute>,
+  onThemeLogin?: ThemeLogin,
 ): Promise<unknown> {
   if (args[0] === 'seed' && (args.length === 1 || args.includes('--help') || args[1] === 'help')) {
     const { SEED_HELP } = await import('./seed/cli.ts')
     return SEED_HELP
+  }
+  if (args[0] === 'scenario-profile') {
+    const { runScenarioRuntimeProfile } = await import('./scenario-runtime-profile.ts')
+    return runScenarioRuntimeProfile(args.slice(1), REPO_ROOT)
   }
   if (args[0] === 'env') {
     const { runEnvironmentCommand } = await import('./environment-command.ts')
@@ -252,7 +259,13 @@ export async function runHubCommand(
     let result
     if (process.env.CI === 'true') {
       const { ciSeedServices } = await import('./seed/ci.ts')
-      result = await runLocalTestCommand(command, ciSeedServices, 'http://127.0.0.1:4001', true)
+      result = await runLocalTestCommand(
+        command,
+        ciSeedServices,
+        'http://127.0.0.1:4001',
+        true,
+        onThemeLogin,
+      )
     } else {
       const route = await (routeResolver || resolveHubRoute)(
         REPO_ROOT,
@@ -264,6 +277,7 @@ export async function runHubCommand(
         () => runHubCommand(['status'], request, route.origin, routeResolver),
         route.origin,
         true,
+        onThemeLogin,
       )
     }
     return seedArgs.includes('--json') ? formatSeedResult(seedArgs, REPO_ROOT, result) : result
@@ -431,7 +445,37 @@ export async function runHubCommand(
   return call(`${servicePath}/${action}`, action === 'start' && mode ? { mode } : {})
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/** 仅向当前 E2E worker 交付权限 case 已建立的登录，不扩展公开 Seed 输出。 */
+async function prepareThemeWorker(args: string[]) {
+  const [run, roles] = args
+  const pipe = fstatSync(3)
+  if (
+    args.length !== 2 ||
+    !/^e2e-[a-f0-9]{8}-[a-f0-9]{3}$/.test(run ?? '') ||
+    !(pipe.isFIFO() || pipe.isSocket())
+  )
+    throw new Error('Invalid theme worker request')
+  const sessions: [string, ThemeSession][] = []
+  await runHubCommand(
+    ['seed', 'case', 'theme-edit-permission', '--run', run, '--community', run, '--roles', roles],
+    fetch,
+    process.env.DEV_HUB_URL,
+    undefined,
+    (alias, { login, accessToken, accessExpiresAt }) => {
+      sessions.push([alias, { login, accessToken, accessExpiresAt }])
+    },
+  )
+  writeFileSync(3, JSON.stringify({ environment: REPO_ROOT, run, result: sessions }))
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+if (isMain && process.argv[2] === 'seed-theme-worker') {
+  try {
+    await prepareThemeWorker(process.argv.slice(3))
+  } catch {
+    process.exitCode = 1
+  }
+} else if (isMain) {
   try {
     const args = process.argv.slice(2)
     if (

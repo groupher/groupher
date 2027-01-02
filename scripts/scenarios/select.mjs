@@ -32,6 +32,17 @@ const globalPaths = [
   '.github/workflows/build-community.yml',
   '.github/workflows/scenario-nightly.yml',
 ]
+// 这些工具只规划/汇总前端测试，不参与 SQL 文档、夹具或采样执行。
+// 仅豁免核对过的文件；新增或未知脚本继续作为公共输入。
+const sqlUnrelatedTools = new Set([
+  'scripts/ci/frontend-impact.mjs',
+  'scripts/ci/frontend-impact.test.mjs',
+  'scripts/ci/frontend-vitest-matrix.mjs',
+  'scripts/ci/frontend-vitest-report.mjs',
+  'scripts/ci/frontend-vitest-report.test.mjs',
+  'scripts/ci/frontend-vitest-history.json',
+  'scripts/ci/vitest-module-timing.mjs',
+])
 const domains = {
   'accounts.json': [
     'frontend/core/ui/AccountUnit',
@@ -131,14 +142,20 @@ export function readBudgets(baseline, candidateRoot = root) {
   return [...approved, ...proposed]
 }
 
-function defaults(entry, file) {
+function defaults(entry, file, check) {
   const known = domains[entry.registry]
   if (!known && !entry.requirements?.length)
     throw new Error(`无默认触发范围 ${entry.registry}，请维护领域映射`)
   const domain = known?.some(
     (path) => beneath(file, path) || file.startsWith(path + '.') || file.startsWith(path + 'Page.'),
   )
-  if (domain) return '领域默认范围'
+  if (domain && !(check === 'sql' && entry.registry === 'community.json')) return '领域默认范围'
+  // SQL 请求文档从 GraphQL 源生成；UI 公共依赖不等于 SQL 公共依赖。
+  if (check === 'sql' && file.startsWith('frontend/')) {
+    return under(file, ['frontend/core/query', 'frontend/core/schemas', 'frontend/core/lib/graphql'])
+      ? 'GraphQL 选集共享依赖'
+      : null
+  }
   if (
     under(file, [
       'frontend/core',
@@ -214,7 +231,11 @@ export function makePlan({
                   under(file, ['scenarios/budgets', 'scenarios/policy.json'])
                 )
                   return [file]
-                if (under(file, globalPaths)) return [file + '（公共输入）']
+                if (
+                  under(file, globalPaths) &&
+                  !(check === 'sql' && sqlUnrelatedTools.has(file))
+                )
+                  return [file + '（公共输入）']
                 if (under(file, triggers)) return [file + '（预算触发）']
                 if (check === 'bundle') {
                   return under(file, [
@@ -260,7 +281,7 @@ export function makePlan({
                     ? [file]
                     : []
                 }
-                const reason = defaults(entry, file)
+                const reason = defaults(entry, file, check)
                 return reason ? [file + '（' + reason + '）'] : []
               })
         if (!reasons.length) continue

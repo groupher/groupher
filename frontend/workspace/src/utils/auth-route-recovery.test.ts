@@ -10,7 +10,7 @@ import {
 describe('auth route recovery guard', () => {
   beforeEach(() => sessionStorage.clear())
 
-  it('allows one recovery reload per URL and clears after a successful route load', () => {
+  it('isolates the recovery marker by URL until a successful route load', () => {
     const href = 'http://ws.groupher.localhost/home/overview'
 
     expect(hasAuthRouteRecoveryAttempt(href)).toBe(false)
@@ -18,20 +18,11 @@ describe('auth route recovery guard', () => {
     markAuthRouteRecoveryAttempt(href)
 
     expect(hasAuthRouteRecoveryAttempt(href)).toBe(true)
+    expect(hasAuthRouteRecoveryAttempt('http://ws.groupher.localhost/home/post')).toBe(false)
     expect(sessionStorage.getItem(authRouteRecoveryKey(href))).toBe('attempted')
 
     clearAuthRouteRecoveryAttempt(href)
 
     expect(hasAuthRouteRecoveryAttempt(href)).toBe(false)
-  })
-
-  it('keeps recovery attempts isolated by URL', () => {
-    const firstHref = 'http://ws.groupher.localhost/home/overview'
-    const secondHref = 'http://ws.groupher.localhost/home/post'
-
-    markAuthRouteRecoveryAttempt(firstHref)
-
-    expect(hasAuthRouteRecoveryAttempt(firstHref)).toBe(true)
-    expect(hasAuthRouteRecoveryAttempt(secondHref)).toBe(false)
   })
 })

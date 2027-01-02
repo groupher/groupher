@@ -1,23 +1,20 @@
 name: GraphQL schema contract
 
 on:
-  pull_request:
-    paths:
-      - 'backend/**'
-      - 'frontend/**'
-      - 'contracts/graphql/**'
-      - 'packages/**'
-      - 'infra/dev-gateway/**'
-      - 'infra/edge-router/**'
-      - 'local/dev-hub/**'
-      - 'scripts/**'
-      - 'docs/**'
-      - 'pnpm-workspace.yaml'
-      - 'codegen.ts'
-      - 'Makefile'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/**'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-scope:
+        type: string
+        default: all
+      shared-compiled:
+        type: boolean
+        default: false
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches: [dev, main]
     paths:
@@ -40,11 +37,22 @@ on:
 permissions:
   contents: read
 
-jobs:
-  contract:
-    name: SDL freshness and frontend operations
-    runs-on: ubuntu-latest
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-graphql-contract-{0}', github.event.pull_request.number) || format('ci-run-{0}-{1}', github.run_id, github.run_attempt) }}-${{ inputs.ci-scope || 'all' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+jobs:
+  schema:
+    if: (inputs.ci-scope == 'all' || inputs.ci-scope == 'schema') && (inputs.ci-plan == '' || fromJSON(inputs.ci-plan).mode == 'full' || fromJSON(inputs.ci-plan).graphqlRuntime)
+    name: SDL freshness and pagination complexity
+    runs-on: ubuntu-latest
+    env:
+      CI_SHARED_COMPILED: ${{ inputs.shared-compiled && 'true' || 'false' }}
+      GROUPHER_E2E_SEED: '1'
+      DB_HOST: 127.0.0.1
+      DB_POOL_SIZE: 5
+      E2E_COMMUNITY_URL: http://community.groupher.localhost:3107
+      E2E_WORKSPACE_URL: http://ws.groupher.localhost:3103
     steps:
       - uses: actions/checkout@v7
 
@@ -52,6 +60,9 @@ jobs:
         with:
           install: false
       - uses: ./.github/actions/setup-bun-runtime
+
+      - name: Check GraphQL workflow cache contracts
+        run: bun test scripts/ci/graphql-contract.test.mjs
 
       - name: Install JavaScript dependencies
         run: pnpm install --frozen-lockfile
@@ -62,15 +73,83 @@ jobs:
           otp-version: '29.1.3'
           elixir-version: '1.20.5'
 
-      - name: Install backend dependencies
-        working-directory: backend/api
-        run: mix deps.get
+      - name: Cache backend dependencies
+        if: ${{ !inputs.shared-compiled }}
+        uses: actions/cache@v6
+        with:
+          path: backend/api/deps
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-${{ hashFiles('backend/api/mix.lock', 'backend/api/mix.exs') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-
 
+      - name: Cache compiled dev dependencies
+        if: ${{ !inputs.shared-compiled }}
+        uses: actions/cache@v6
+        with:
+          path: |
+            backend/api/_build/dev/lib/*
+            !backend/api/_build/dev/lib/groupher_server
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-dev-deps-v1-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
+
+      - name: Install backend dependencies
+        if: ${{ !inputs.shared-compiled }}
+        working-directory: backend/api
+        run: |
+          mix deps.get
+          git diff --exit-code -- mix.lock
+
+      - name: Identify exact dev application inputs
+        id: dev-inputs
+        env:
+          MIX_ENV: dev
+        run: |
+          key=$(node scripts/ci/elixir-app-cache.mjs key)
+          [[ "$key" =~ ^[0-9a-f]{64}$ ]]
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Download same-run compilation
+        if: inputs.shared-compiled
+        uses: actions/download-artifact@v8
+        with:
+          name: backend-compiled-dev
+          path: ${{ runner.temp }}/backend-compilation
+      - name: Extract verified compilation
+        if: inputs.shared-compiled
+        run: tar -xzf "$RUNNER_TEMP/backend-compilation/backend-dev.tgz" -C backend/api
+      - name: Restore the backend dev application
+        if: ${{ !inputs.shared-compiled }}
+        uses: actions/cache/restore@v6
+        with:
+          path: backend/api/_build/dev/lib/groupher_server
+          key: backend-app-v1-dev-${{ steps.dev-inputs.outputs.key }}
+      - name: Validate dev application inputs before SDL generation
+        env:
+          MIX_ENV: dev
+        run: node scripts/ci/elixir-app-cache.mjs restore
       - name: Generate the backend SDL and mock-schema link
         run: make be.gen.schema
 
       - name: Fail when the checked-in SDL is stale
         run: git diff --exit-code -- backend/api/schema.graphql
+
+      - name: Check pagination complexity on the compiled schema
+        working-directory: backend/api
+        run: mix graphql.check_pagi_complexity
+
+
+  operations:
+    if: inputs.ci-scope == 'all' || inputs.ci-scope == 'operations'
+    name: GraphQL document scan and codegen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: ./.github/actions/setup-bun-runtime
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Validate GraphQL execution endpoints
         run: |
@@ -97,10 +176,89 @@ jobs:
       - name: Validate SSR pagination callers against the replay inputs
         run: pnpm exec vitest --config frontend/core/vitest.config.mts run frontend/community/src/query/queries.test.ts frontend/workspace/src/query/queries.test.ts
 
-      - name: Check pagination complexity on the compiled schema
-        working-directory: backend/api
-        run: mix graphql.check_pagi_complexity
 
+  replay:
+    if: (inputs.ci-scope == 'all' || inputs.ci-scope == 'replay') && (inputs.ci-plan == '' || fromJSON(inputs.ci-plan).mode == 'full' || fromJSON(inputs.ci-plan).graphqlRuntime)
+    name: GraphQL execution budget replay
+    runs-on: ubuntu-latest
+    env:
+      CI_SHARED_COMPILED: ${{ inputs.shared-compiled && 'true' || 'false' }}
+      GROUPHER_E2E_SEED: '1'
+      DB_HOST: 127.0.0.1
+      DB_POOL_SIZE: 5
+      E2E_COMMUNITY_URL: http://community.groupher.localhost:3107
+      E2E_WORKSPACE_URL: http://ws.groupher.localhost:3103
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: ./.github/actions/setup-bun-runtime
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup Elixir
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: '29.1.3'
+          elixir-version: '1.20.5'
+
+      - name: Cache backend dependencies
+        if: ${{ !inputs.shared-compiled }}
+        uses: actions/cache@v6
+        with:
+          path: backend/api/deps
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-${{ hashFiles('backend/api/mix.lock', 'backend/api/mix.exs') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-
+
+      - name: Install backend dependencies
+        if: ${{ !inputs.shared-compiled }}
+        working-directory: backend/api
+        run: |
+          mix deps.get
+          git diff --exit-code -- mix.lock
+
+      - name: Restore compiled test dependencies for replay
+        if: ${{ !inputs.shared-compiled }}
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            backend/api/_build/test/lib/*
+            !backend/api/_build/*/lib/groupher_server
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-deps-v2-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
+      - name: Check the replay dependency lock
+        working-directory: backend/api
+        run: git diff --exit-code -- mix.lock
+      - name: Identify exact test application inputs
+        id: test-inputs
+        env:
+          MIX_ENV: test
+        run: |
+          key=$(node scripts/ci/elixir-app-cache.mjs key)
+          [[ "$key" =~ ^[0-9a-f]{64}$ ]]
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Download same-run compilation
+        if: inputs.shared-compiled
+        uses: actions/download-artifact@v8
+        with:
+          name: backend-compiled-test
+          path: ${{ runner.temp }}/backend-compilation
+      - name: Extract verified compilation
+        if: inputs.shared-compiled
+        run: tar -xzf "$RUNNER_TEMP/backend-compilation/backend-test.tgz" -C backend/api
+      - name: Restore the backend test application
+        if: ${{ !inputs.shared-compiled }}
+        uses: actions/cache/restore@v6
+        with:
+          path: backend/api/_build/test/lib/groupher_server
+          key: backend-app-v1-test-${{ steps.test-inputs.outputs.key }}
+      - name: Validate test application inputs before replay
+        env:
+          MIX_ENV: test
+        run: node scripts/ci/elixir-app-cache.mjs restore
       - name: Replay GraphQL operations against their entry budgets
         run: pnpm run check:graphql-complexity
 

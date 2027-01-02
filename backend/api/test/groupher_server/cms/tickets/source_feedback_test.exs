@@ -18,21 +18,68 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     TicketState
   }
 
-  setup do
+  setup tags do
     {community, p1, _attrs, lin} = mock_article(:post, preload: [author: :user])
+    prepare_fixture(tags[:fixture], community, p1, lin)
+  end
+
+  defp prepare_fixture(:post, _, p1, _), do: {:ok, %{p1: p1}}
+
+  defp prepare_fixture(:reply, community, post, _) do
+    {:ok, zhou} = db_insert(:user)
+    {:ok, wu} = db_insert(:user)
+    root1 = create_root(post, zhou)
+    {:ok, _reply} = CMS.Comments.reply_comment(root1, mock_comment("P1 reply"), wu, uuid())
+    {:ok, %{community: community, root1: root1, wu: wu}}
+  end
+
+  defp prepare_fixture(:first_reaction, community, _, lin) do
+    {:ok, wu} = db_insert(:user)
+    {:ok, admin} = db_insert(:user)
+    grant_community_permissions(community, admin, ticket_permissions())
+    {:ok, %{community: community, lin: lin, wu: wu, admin: admin}}
+  end
+
+  defp prepare_fixture(:linked, community, p1, _) do
+    admin = ticket_admin(community)
+    {:ok, wu} = db_insert(:user)
+    {^community, p2, _attrs, ^wu} = mock_article(:post, community, wu)
+    {:ok, create_linked_tickets(community, p1, admin, p2)}
+  end
+
+  defp prepare_fixture(:sources, community, p1, lin) do
+    {:ok, prepare_sources(community, p1, lin, source_users())}
+  end
+
+  defp prepare_fixture(nil, community, p1, lin) do
+    users = source_users()
+    admin = ticket_admin(community)
+    sources = prepare_sources(community, p1, lin, users)
+    tickets = create_linked_tickets(community, p1, admin, sources.p2)
+    {:ok, Map.merge(sources, tickets)}
+  end
+
+  defp ticket_admin(community) do
+    {:ok, admin} = db_insert(:user)
+    grant_community_permissions(community, admin, ticket_permissions())
+    admin
+  end
+
+  defp source_users do
     {:ok, zhou} = db_insert(:user)
     {:ok, wu} = db_insert(:user)
     {:ok, chen} = db_insert(:user)
     {:ok, ye} = db_insert(:user)
     {:ok, zhao} = db_insert(:user)
-    {:ok, admin} = db_insert(:user)
 
-    grant_community_permissions(community, admin, ticket_permissions())
+    %{zhou: zhou, wu: wu, chen: chen, ye: ye, zhao: zhao}
+  end
 
+  defp prepare_sources(community, p1, lin, users) do
+    %{zhou: zhou, wu: wu, chen: chen, ye: ye, zhao: zhao} = users
     {^community, p2, _attrs, ^wu} = mock_article(:post, community, wu)
 
-    {:ok, root1} =
-      CMS.Comments.create_comment(:post, p1, mock_comment("P1 root one"), zhou, uuid())
+    root1 = create_root(p1, zhou)
 
     {:ok, _root2} =
       CMS.Comments.create_comment(:post, p1, mock_comment("P1 root two"), zhou, uuid())
@@ -57,7 +104,17 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     set_views(p1, 90)
     set_views(p2, 60)
 
+    Map.merge(users, %{community: community, root1: root1, p1: p1, p2: p2, lin: lin})
+  end
+
+  defp create_linked_tickets(community, p1, admin, p2) do
     ticket_a = create_and_publish_ticket(community, p1, admin)
+    link_second_source(community, ticket_a, p2, admin)
+    ticket_b = create_and_publish_ticket(community, p1, admin)
+    %{community: community, p1: p1, admin: admin, ticket_a: ticket_a, ticket_b: ticket_b}
+  end
+
+  defp link_second_source(community, ticket_a, p2, admin) do
     state = Repo.get!(TicketState, ticket_a.id)
 
     {:ok, _} =
@@ -70,25 +127,6 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
         admin,
         uuid()
       )
-
-    ticket_b = create_and_publish_ticket(community, p1, admin)
-
-    {:ok,
-     %{
-       community: community,
-       root1: root1,
-       p1: p1,
-       p2: p2,
-       lin: lin,
-       zhou: zhou,
-       wu: wu,
-       chen: chen,
-       ye: ye,
-       zhao: zhao,
-       admin: admin,
-       ticket_a: ticket_a,
-       ticket_b: ticket_b
-     }}
   end
 
   test "a new Post commenter stays pending through the handoff and changes only linked Tickets",
@@ -123,6 +161,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     assert done[ctx.ticket_b.id].participation == before[ctx.ticket_b.id].participation
   end
 
+  @tag fixture: :first_reaction
   test "a source with views and comments stays visible before its first reaction", ctx do
     {_, post, _, _} = mock_article(:post, ctx.community, ctx.lin)
     assert {:ok, _} = CMS.Comments.create_comment(:post, post, mock_comment(), ctx.wu, uuid())
@@ -141,6 +180,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     assert_metrics(ctx.community, ticket, {0, 1, 17, 1})
   end
 
+  @tag fixture: :sources
   test "P1 counts only commenters, replies, upvotes and emotions", %{
     community: community,
     p1: p1,
@@ -167,6 +207,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     refute Map.has_key?(reasons, zhao.id)
   end
 
+  @tag fixture: :sources
   test "P2 excludes authors without a public interaction", %{
     community: community,
     p2: p2,
@@ -220,6 +261,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     refute Map.has_key?(b_reasons, ye.id)
   end
 
+  @tag fixture: :linked
   test "the same Post is discoverable from both Tickets", %{
     community: community,
     p1: p1,
@@ -255,6 +297,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
     set_lifecycle(p2, :published)
   end
 
+  @tag fixture: :post
   test "a Post outside the Community cannot be read as feedback", %{p1: p1} do
     {other_community, _post, _attrs, _user} = mock_article(:post)
 
@@ -353,6 +396,7 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
            )
   end
 
+  @tag fixture: :reply
   test "direct replies count on their comment source and a hidden target contributes no users",
        ctx do
     facts = fn ->
@@ -762,6 +806,13 @@ defmodule GroupherServer.Test.CMS.Tickets.SourceFeedbackTest do
              cards[number(ctx.ticket_a)]
 
     assert %{"state" => "READY", "participantsCount" => 3} = cards[number(ctx.ticket_b)]
+  end
+
+  defp create_root(post, author) do
+    {:ok, root} =
+      CMS.Comments.create_comment(:post, post, mock_comment("P1 root one"), author, uuid())
+
+    root
   end
 
   defp drain(community) do

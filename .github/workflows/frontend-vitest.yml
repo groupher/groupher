@@ -1,8 +1,14 @@
 name: Frontend Vitest
 
 on:
-  pull_request:
-  merge_group:
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches: [dev, main]
   schedule:
@@ -19,13 +25,48 @@ concurrency:
 
 jobs:
   history:
+    if: inputs.ci-plan == ''
     name: Select shared Vitest timing history
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      docs-only: ${{ steps.docs.outputs.docs-only }}
       available: ${{ steps.restore.outputs.available }}
+      count: ${{ steps.layout.outputs.count }}
+      matrix: ${{ steps.layout.outputs.matrix }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && '128' || '20' }}
+          persist-credentials: false
+      - name: Fetch fixed PR base for classification
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=20 origin "$BASE" || true
+          fi
+      - name: Classify with the approved target-branch script
+        id: docs
+        if: github.event_name == 'pull_request' && inputs.ci-plan == ''
+        env:
+          APPROVED_BASE: ${{ github.event.pull_request.base.sha }}
+          CLASSIFY_ENABLED: 'true'
+        shell: bash
+        run: |
+          classifier="$(mktemp "$RUNNER_TEMP/roadmap-classifier.XXXXXX.py")"
+          trap 'rm -f "$classifier"' EXIT
+          if [[ "$APPROVED_BASE" =~ ^[0-9a-f]{40}$ ]] &&
+             git show "$APPROVED_BASE:.github/actions/classify-roadmap-pr/classify.py" > "$classifier"; then
+            python3 "$classifier"
+          else
+            echo 'docs-only=false' >> "$GITHUB_OUTPUT"
+            printf '目标分支无可用分类器，执行正式验证。\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Restore last successful dev timing history
+        if: steps.docs.outputs.docs-only != 'true'
         id: restore
         env:
           GH_TOKEN: ${{ github.token }}
@@ -40,33 +81,43 @@ jobs:
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Size the matrix from observed full-suite cost
+        id: layout
+        env:
+          CI_RUNTIME_PLAN: ${{ inputs.ci-plan }}
+          VITEST_HISTORY: ${{ steps.restore.outputs.available == 'true' && 'timing-history/history.json' || 'scripts/ci/frontend-vitest-history.json' }}
+        run: node scripts/ci/frontend-vitest-matrix.mjs
       - uses: actions/upload-artifact@v7
-        if: steps.restore.outputs.available == 'true'
+        if: steps.docs.outputs.docs-only != 'true' && (steps.restore.outputs.available == 'true')
         with:
           name: frontend-vitest-timing-input
           path: timing-history/history.json
           overwrite: true
 
   shards:
-    name: Frontend Vitest shard ${{ matrix.index }}/4
+    name: Frontend Vitest shard ${{ matrix.index }}/${{ (inputs.ci-plan != '' && fromJSON(inputs.ci-plan).scheduling.vitest.count || needs.history.outputs.count) }}
     runs-on: ubuntu-latest
     needs: history
+    if: ${{ !cancelled() && ((inputs.ci-plan != '' && needs.history.result == 'skipped') || (needs.history.result == 'success' && needs.history.outputs.docs-only != 'true')) }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        index: [1, 2, 3, 4]
+        index: ${{ inputs.ci-plan != '' && fromJSON(inputs.ci-plan).scheduling.vitest.matrix || fromJSON(needs.history.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: ${{ matrix.index == 1 && '20' || '1' }}
+          ref: ${{ github.sha }}
+          fetch-depth: ${{ matrix.index == 1 && (github.event_name == 'pull_request' && '128' || '20') || '1' }}
       - uses: pnpm/setup@v3
         with:
           install: false
       - uses: ./.github/actions/setup-bun-runtime
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: |
+          start=$(date +%s%3N)
+          pnpm install --frozen-lockfile
+          echo "VITEST_INSTALL_MS=$(($(date +%s%3N) - start))" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v8
         if: needs.history.outputs.available == 'true'
         with:
@@ -75,7 +126,10 @@ jobs:
       - name: Enumerate and run assigned full-suite files
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || format('{0}^', github.sha) }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
           INDEX: ${{ matrix.index }}
+          CI_RUNTIME_PLAN: ${{ inputs.ci-plan }}
+          VITEST_SHARDS: ${{ (inputs.ci-plan != '' && fromJSON(inputs.ci-plan).scheduling.vitest.count || needs.history.outputs.count) }}
         run: |
           history=scripts/ci/frontend-vitest-history.json
           if [ -s .playwright/vitest-ci/history/history.json ]; then
@@ -87,18 +141,24 @@ jobs:
               git fetch --no-tags --depth=20 origin "$BASE" || true
             fi
             if ! git merge-base "$BASE" HEAD >/dev/null 2>&1 && [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+              git fetch --no-tags --deepen=128 origin "$BASE" || true
+            fi
+            if ! git merge-base "$BASE" HEAD >/dev/null 2>&1 && [ "$(git rev-parse --is-shallow-repository)" = true ]; then
               git fetch --no-tags --unshallow origin || true
             fi
             if resolved=$(git merge-base "$BASE" HEAD 2>/dev/null); then base="$resolved"; fi
           fi
-          directory=".playwright/vitest-ci/shard-4-$INDEX"
+          directory=".playwright/vitest-ci/shard-${{ (inputs.ci-plan != '' && fromJSON(inputs.ci-plan).scheduling.vitest.count || needs.history.outputs.count) }}-$INDEX"
           bun scripts/ci/frontend-vitest-report.mjs plan "$base" "$directory" "$history"
-          bun scripts/ci/frontend-vitest-report.mjs ci-shard "$directory/plan.json" 4 "$INDEX" "$directory"
+          bun scripts/ci/frontend-vitest-report.mjs ci-shard "$directory/plan.json" "$VITEST_SHARDS" "$INDEX" "$directory"
+      - name: Execute independent TestGraph selection
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && matrix.index == 1 && (inputs.ci-plan == '' || contains(fromJSON(inputs.ci-plan).targets.vitest, 'full-suite')) }}
+        run: bun scripts/ci/frontend-vitest-report.mjs ci-probe .playwright/vitest-ci/shard-${{ (inputs.ci-plan != '' && fromJSON(inputs.ci-plan).scheduling.vitest.count || needs.history.outputs.count) }}-1
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: frontend-vitest-shard-4-${{ matrix.index }}
-          path: .playwright/vitest-ci/shard-4-${{ matrix.index }}
+          name: frontend-vitest-shard-${{ (inputs.ci-plan != '' && fromJSON(inputs.ci-plan).scheduling.vitest.count || needs.history.outputs.count) }}-${{ matrix.index }}
+          path: .playwright/vitest-ci/shard-${{ (inputs.ci-plan != '' && fromJSON(inputs.ci-plan).scheduling.vitest.count || needs.history.outputs.count) }}-${{ matrix.index }}
           overwrite: true
 
   verify:
@@ -108,34 +168,68 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        if: needs.history.outputs.docs-only != 'true'
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            .github/actions/setup-bun-runtime
+            scenarios
+            scripts/ci
+            scripts/testgraph
+          persist-credentials: false
       - uses: ./.github/actions/setup-bun-runtime
+        if: needs.history.outputs.docs-only != 'true'
       - uses: actions/download-artifact@v8
+        if: needs.history.outputs.docs-only != 'true'
         with:
-          pattern: frontend-vitest-shard-4-*
+          pattern: frontend-vitest-shard-${{ (inputs.ci-plan != '' && fromJSON(inputs.ci-plan).scheduling.vitest.count || needs.history.outputs.count) }}-*
           path: .playwright/shards
       - name: Verify full coverage and report affected selection
+        if: needs.history.outputs.docs-only != 'true'
+        env:
+          CI_PLAN_ID: ${{ inputs.ci-plan-id }}
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_DOMAIN: vitest
+          CI_TARGET: full-suite
+          REQUIRE_PROBE: ${{ github.event_name == 'pull_request' && (inputs.ci-plan == '' || contains(fromJSON(inputs.ci-plan).targets.vitest, 'full-suite')) }}
         run: |
           mkdir -p .playwright/vitest-ci
           for folder in .playwright/shards/frontend-vitest-shard-*; do
             mv "$folder" ".playwright/vitest-ci/${folder##*/frontend-vitest-}"
           done
-          cp .playwright/vitest-ci/shard-4-1/plan.json .playwright/vitest-ci/plan.json
+          cp .playwright/vitest-ci/shard-${{ (inputs.ci-plan != '' && fromJSON(inputs.ci-plan).scheduling.vitest.count || needs.history.outputs.count) }}-1/plan.json .playwright/vitest-ci/plan.json
           bun scripts/ci/frontend-vitest-report.mjs verify .playwright/vitest-ci
+          CI_SELECTION=$(node -e 'process.stdout.write(JSON.stringify(require("./.playwright/vitest-ci/plan.json").selection))') CI_COMMAND_RESULTS='{"verify":"success"}' node scripts/ci/frontend-receipt.mjs
+      - uses: actions/upload-artifact@v7
+        if: always() && needs.history.outputs.docs-only != 'true'
+        with:
+          overwrite: true
+          name: ci-vitest-receipt
+          path: |
+            .playwright/ci-receipts/vitest-full-suite.json
+            .playwright/vitest-ci/plan.json
+            .playwright/vitest-ci/summary.json
+          if-no-files-found: error
       - name: Publish result summary
-        if: always()
+        if: needs.history.outputs.docs-only != 'true' && (always())
         run: |
           bun -e '
             const r = await Bun.file(".playwright/vitest-ci/summary.json").json()
             console.log("## Frontend Vitest")
             console.log(`Full files: ${r.executedFiles}/${r.totalFiles}; tests: ${r.testCounts.passed}/${r.testCounts.total} passed; failed files: ${r.fullFailed.length}; errors: ${r.errors.length}`)
             console.log(`Affected report: ${r.affectedCount}/${r.totalFiles} (${r.affectedReason}); missed failures: ${r.missedFailures.length}`)
+            if (r.testgraph) {
+              const t = r.testgraph
+              console.log("## TestGraph")
+              console.log(`Scope: ${t.selection?.scope ?? t.reason}; files: ${t.selectedFiles}/${t.fullFiles}; tests: ${t.selectedTests?.total ?? "unknown"}/${t.fullTests.total}`)
+              console.log(`Execution: ${t.selectedExecutionMs ?? "unknown"} ms; full longest shard: ${t.fullExecutionMs} ms; probe preparation: ${t.preparationMs} ms`)
+              console.log(`Missed failures: ${t.missedFailures?.length ?? "unknown"}`)
+            }
             for (const file of r.missedFailures) console.log(`- Missed failure: ${file}`)
             for (const error of r.errors) console.log(`- ${error}`)
           ' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: needs.history.outputs.docs-only != 'true' && (always())
         with:
           name: frontend-vitest-selection-report
           path: |
@@ -143,6 +237,7 @@ jobs:
             .playwright/vitest-ci/summary.json
           overwrite: true
       - uses: actions/upload-artifact@v7
+        if: needs.history.outputs.docs-only != 'true'
         with:
           name: frontend-vitest-history
           path: .playwright/vitest-ci/history.json
@@ -151,6 +246,19 @@ jobs:
       - name: Require successful full-suite jobs
         if: always()
         env:
+          CI_PLAN: ${{ inputs.ci-plan }}
           HISTORY_RESULT: ${{ needs.history.result }}
+          DOCS_ONLY: ${{ needs.history.outputs.docs-only }}
           SHARD_RESULT: ${{ needs.shards.result }}
-        run: test "$HISTORY_RESULT" = success && test "$SHARD_RESULT" = success
+        run: |
+          if [ -n "$CI_PLAN" ]; then
+            test "$HISTORY_RESULT" = skipped
+          else
+            test "$HISTORY_RESULT" = success
+          fi
+          if [ "$DOCS_ONLY" = true ]; then
+            test "$SHARD_RESULT" = skipped
+            printf 'Roadmap 文档快速路径：通过。\n' >> "$GITHUB_STEP_SUMMARY"
+          else
+            test "$SHARD_RESULT" = success
+          fi

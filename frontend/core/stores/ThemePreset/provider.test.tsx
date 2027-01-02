@@ -36,9 +36,12 @@ const makeTokens = (lightPrimary: string, darkPrimary: string) => ({
 })
 
 describe('ThemePresetStoreProvider', () => {
-  it('hydrates the CSS projection when confirmed query data changes', async () => {
+  it('hydrates the CSS projection and replaces nested tokens without flat mirrors', async () => {
+    const nextTokens = makeTokens('cyan', 'navy')
+    let store: ReturnType<typeof useThemePreset>['live$'] | undefined
     const Probe = () => {
       const preset = useThemePreset()
+      store = preset.live$
       return (
         <span data-testid='preset'>{`${preset.themePreset}:${preset.themeTokens.light?.primaryColor}`}</span>
       )
@@ -58,7 +61,7 @@ describe('ThemePresetStoreProvider', () => {
       <ThemePresetStoreProvider
         initData={{
           themePreset: 'OCEAN',
-          themeTokens: makeTokens('cyan', 'navy'),
+          themeTokens: nextTokens,
         }}
       >
         <Probe />
@@ -67,6 +70,9 @@ describe('ThemePresetStoreProvider', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('preset')).toHaveTextContent('OCEAN:cyan')
+      expect(store?.themeTokens).toEqual(nextTokens)
+      expect(store).not.toHaveProperty('pageBg')
+      expect(store).not.toHaveProperty('primaryColor')
     })
   })
 })

@@ -22,6 +22,7 @@ import {
   type TLocalEnvironmentState,
   writeLocalWorkerEnvironment,
 } from './local-environment.ts'
+import { scenarioRuntimeEnvironment } from './scenario-runtime-profile.ts'
 import { readServiceLocalEnvironment } from './service-environment.ts'
 import type { TServiceDefinition, TServiceStartupCheck } from './services.ts'
 import { workerRoot, workerStateRoot } from './storage-paths.ts'
@@ -445,7 +446,11 @@ export class ServiceManager {
       definition,
       this.localEnvironmentState.repoRoot,
     )
-    const resolvedEnv = { ...resolved.env, ...overrides }
+    const scenario = await scenarioRuntimeEnvironment(
+      definition,
+      this.localEnvironmentState.repoRoot,
+    )
+    const resolvedEnv = { ...resolved.env, ...overrides, ...scenario }
     if (definition.workerEnvFile) {
       runtime.workerDirectory = path.join(
         localWorkerEnvironmentPaths(definition.id, this.localEnvironmentState.repoRoot).directory,

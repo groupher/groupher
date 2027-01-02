@@ -38,21 +38,16 @@ describe('useTwBelt', () => {
     inputs.accentColor = COLOR.CUSTOM
   })
 
-  it('keeps the belt and helper identities stable while inputs are unchanged', () => {
+  it('keeps helper identities stable until runtime inputs change', () => {
     const { result, rerender } = renderHook(() => useTwBelt())
     const belt = result.current
 
     rerender()
 
-    expect(result.current).toBe(belt)
-    expect(result.current.container).toBe(belt.container)
-    expect(result.current.primary).toBe(belt.primary)
-    expect(result.current.menu).toBe(belt.menu)
-  })
-
-  it('updates runtime helpers when metric, avatar, primary, or accent inputs change', () => {
-    const { result, rerender } = renderHook(() => useTwBelt())
-
+    expect.soft(result.current).toBe(belt)
+    expect.soft(result.current.container).toBe(belt.container)
+    expect.soft(result.current.primary).toBe(belt.primary)
+    expect.soft(result.current.menu).toBe(belt.menu)
     expect(result.current.container()).toBe('container-community')
     expect(result.current.avatar()).toBe('circle')
     expect(result.current.primary()).toBe('text-rainbow-custom')

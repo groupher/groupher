@@ -5,9 +5,9 @@ import {
   DocsCollectionsDocument,
   DocsWorkspaceTreeDocument,
 } from '../../../core/lib/graphql/generated/graphql'
-import { visitSignedIn } from '../../fixtures/account-menu'
 import { updateDashboard } from '../../fixtures/dashboard'
 import { expect, test } from '../../fixtures/users'
+import { refresh, visitSignedIn } from '../browser-phase'
 
 function waitForWorkspaceUpdate(page: Page, nodeId: string) {
   return page.waitForResponse((response) => {
@@ -71,7 +71,7 @@ test(
       },
     )
 
-    await owner.reload()
+    await refresh(owner)
     const tabs = owner.locator('[aria-label="Docs tabs"]')
     await tabs.getByRole('button', { name: tabTitle, exact: true }).click()
     const manage = tabs.getByRole('button', { name: /^(Manage tabs|管理 Tabs)$/ })
@@ -140,7 +140,7 @@ test(
       data: { updateDocsWorkspaceNode: { treeRevision: pin.treeRevision + 2 } },
     })
 
-    await owner.reload()
+    await refresh(owner)
     await tabs.getByRole('button', { name: renamedTab, exact: true }).click()
     await expect(pinLink).toBeVisible()
     await expect(pinMask).toHaveCSS('mask-image', /\/icons\/lucide\/bookmark\.svg/)

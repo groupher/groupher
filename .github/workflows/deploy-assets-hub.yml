@@ -1,11 +1,14 @@
 name: Deploy Assets Hub Worker
 
 on:
-  pull_request:
-    paths:
-      - 'backend/assets-hub/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches:
       - dev
@@ -64,7 +67,7 @@ jobs:
     name: Deploy Assets Hub Worker
     needs: validate
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/dev' && ((github.event_name == 'push' && vars.WORKSPACE_PRODUCTION_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.confirm_production_release))
+    if: inputs.ci-plan-id == '' && (github.ref == 'refs/heads/dev' && ((github.event_name == 'push' && vars.WORKSPACE_PRODUCTION_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.confirm_production_release)))
 
     steps:
       - uses: actions/checkout@v7

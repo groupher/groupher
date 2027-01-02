@@ -419,8 +419,7 @@ defmodule GroupherServer.EventHubWorkTest do
                 where: w.id == ^item.id,
                 update: [
                   set: [
-                    lease_until:
-                      fragment("date_trunc('second', clock_timestamp()) + interval '5 seconds'")
+                    lease_until: fragment("clock_timestamp() + interval '2 seconds'")
                   ]
                 ]
               ),
@@ -541,7 +540,20 @@ defmodule GroupherServer.EventHubWorkTest do
               2_000
             )
 
-            Process.sleep(2_100)
+            # 等数据库秒边界，仍能区分等锁前和释放后的租约起点。
+            wait_until(
+              fn ->
+                Repo.exists?(
+                  from(a in "pg_stat_activity",
+                    where:
+                      a.pid == ^pid and
+                        fragment("date_trunc('second', clock_timestamp())") >
+                          fragment("date_trunc('second', ?)", a.query_start)
+                  )
+                )
+              end,
+              2_000
+            )
 
             released_at =
               Repo.one!(

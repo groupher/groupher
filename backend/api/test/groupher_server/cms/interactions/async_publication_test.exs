@@ -1,10 +1,16 @@
 defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
   use GroupherServer.TestMate, async: false
 
+  alias GroupherServer.{CMS, Repo, Test}
+  alias Test.CIPhase
+
+  setup context do
+    CIPhase.track(context, "async-publication.test")
+  end
+
   import Ecto.Query
   require GroupherServer.CMS.Model.Interaction.RoaringBitmap
 
-  alias GroupherServer.{CMS, Repo}
   alias CMS.Interactions.Model.{ConsumerTodo, Publication, StatsPublicationFence, ReactionStats}
   alias CMS.Interactions.Projection.AsyncStats
   alias CMS.Model.Interaction.RoaringBitmap
@@ -68,20 +74,31 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
 
   @tag timeout: 120_000
   test "100 个 Stats 目标其中一项发布损坏不阻塞其余 99 项" do
-    {community, first, _, owner} = mock_article(:post)
-    {:ok, actor} = db_insert(:user)
-    articles = [first | for(_ <- 1..99, do: elem(mock_article(:post, community, owner), 1))]
+    {articles, actor} =
+      CIPhase.measure("async-publication.100.fixture", fn ->
+        {community, first, _, owner} = mock_article(:post)
+        {:ok, actor} = db_insert(:user)
+        articles = [first | for(_ <- 1..99, do: elem(mock_article(:post, community, owner), 1))]
+        {articles, actor}
+      end)
+
     ids = Enum.map(articles, & &1.id)
     bad = Enum.at(ids, 49)
 
-    for article <- articles,
-        do: assert({:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate()))
+    CIPhase.measure("async-publication.100.commands", fn ->
+      for article <- articles,
+          do: assert({:ok, _} = CMS.Interactions.upvote(article, actor, Ecto.UUID.generate()))
+    end)
 
-    assert {:ok, count} = InteractionDispatcher.dispatch()
+    assert {:ok, count} =
+             CIPhase.measure("async-publication.100.dispatch", &InteractionDispatcher.dispatch/0)
+
     assert count >= 100
 
     GroupherServer.Test.StatsPublicationFaultFixture.with_failure(bad, fn ->
-      for _ <- 1..6, do: assert({:ok, _} = AsyncStats.run())
+      CIPhase.measure("async-publication.99.failure-isolation", fn ->
+        for _ <- 1..6, do: assert({:ok, _} = AsyncStats.run())
+      end)
 
       assert Repo.aggregate(
                from(s in ReactionStats,
@@ -105,7 +122,7 @@ defmodule GroupherServer.Test.CMS.Interactions.AsyncPublicationTest do
       set: [available_at: DateTime.utc_now(:second)]
     )
 
-    assert {:ok, _} = AsyncStats.run()
+    assert {:ok, _} = CIPhase.measure("async-publication.1.recovery", &AsyncStats.run/0)
     assert %{count: 1} = stats(bad, actor.id)
     assert %{status: :done} = Repo.get_by!(ConsumerTodo, target_ref: bad, consumer: "stats")
   end

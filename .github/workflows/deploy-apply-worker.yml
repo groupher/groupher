@@ -1,22 +1,14 @@
 name: Deploy Apply Worker
 
 on:
-  pull_request:
-    paths:
-      - 'frontend/apply/**'
-      - 'frontend/core/**'
-      - 'frontend/icons/**'
-      - '!frontend/icons/app/**'
-      - '!frontend/icons/providers/**'
-      - '!frontend/icons/generated/svg/**'
-      - '!frontend/icons/logos/**'
-      - '!frontend/icons/artwork/**'
-      - '!frontend/icons/distribution/**'
-      - 'frontend/icons/distribution/paths.ts'
-      - 'frontend/icons/distribution/proxy.ts'
-      - 'frontend/icons/distribution/verify-host-release.mjs'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches:
       - dev

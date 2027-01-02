@@ -8,6 +8,10 @@ defmodule GroupherServer.Seed.Home.Prepare do
 
   @doc "Prepares home once at a time; the shared implementation owns its transactions."
   def run(seed \\ &seed_home/0) when is_function(seed, 0) do
+    CMS.Seeds.HomeObservation.around("home.prepare", fn -> run_observed(seed) end)
+  end
+
+  defp run_observed(seed) do
     Repo.checkout(fn ->
       %{rows: [[locked?]]} =
         Repo.query!("SELECT pg_try_advisory_lock(hashtextextended($1, 0))", ["local-seed-home"])

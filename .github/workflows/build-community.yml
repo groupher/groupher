@@ -1,13 +1,24 @@
 name: Build frontend community
 
 on:
-  pull_request:
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches: [dev]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: build-community-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -17,19 +28,40 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ inputs.ci-plan-id != '' && github.sha || github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Classify with the approved target-branch script
+        id: docs
+        if: github.event_name == 'pull_request' && inputs.ci-plan == ''
+        env:
+          APPROVED_BASE: ${{ github.event.pull_request.base.sha }}
+          CLASSIFY_ENABLED: 'true'
+        shell: bash
+        run: |
+          classifier="$(mktemp "$RUNNER_TEMP/roadmap-classifier.XXXXXX.py")"
+          trap 'rm -f "$classifier"' EXIT
+          if [[ "$APPROVED_BASE" =~ ^[0-9a-f]{40}$ ]] &&
+             git show "$APPROVED_BASE:.github/actions/classify-roadmap-pr/classify.py" > "$classifier"; then
+            python3 "$classifier"
+          else
+            echo 'docs-only=false' >> "$GITHUB_OUTPUT"
+            printf '目标分支无可用分类器，执行正式验证。\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: pnpm/setup@v3
+        if: steps.docs.outputs.docs-only != 'true'
         with:
           install: false
       - uses: ./.github/actions/setup-bun-runtime
+        if: steps.docs.outputs.docs-only != 'true'
 
       - name: Install dependencies
+        if: steps.docs.outputs.docs-only != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Generate the scenario plan
+        if: steps.docs.outputs.docs-only != 'true'
         id: plan
         env:
           SCENARIO_BASE: ${{ github.event.pull_request.base.sha || github.event.before || format('{0}^', github.sha) }}
@@ -42,19 +74,49 @@ jobs:
           ' >> "$GITHUB_OUTPUT"
       - name: Build project
         id: build
-        if: steps.plan.outputs.affected == 'true'
-        run: pnpm run build:prod:community
+        if: steps.docs.outputs.docs-only != 'true'
+        run: VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build:prod:community
 
+      - name: Identify the runner image for the browser dependency cache
+        id: browser-image
+        if: steps.docs.outputs.docs-only != 'true'
+        run: |
+          if [ -n "${ImageOS:-}" ] && [ -n "${ImageVersion:-}" ]; then
+            index=$(bash scripts/ci/apt-index-key.sh)
+            if [ -z "$index" ]; then exit 0; fi
+            echo "image=$ImageOS-$ImageVersion-$index" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore browser system package downloads
+        if: steps.docs.outputs.docs-only != 'true' && steps.browser-image.outputs.image != ''
+        id: browser-apt
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/groupher-playwright-apt/*.deb
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-${{ hashFiles('pnpm-lock.yaml', 'scripts/ci/prepare-playwright.sh', 'scripts/ci/verify-apt-archives.py') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-
       - name: Install Chromium for hydration checks
-        if: steps.plan.outputs.affected == 'true'
-        run: pnpm exec playwright install --with-deps chromium
+        id: prepare
+        if: steps.docs.outputs.docs-only != 'true'
+        env:
+          PLAYWRIGHT_APT_PUBLISH: ${{ steps.browser-apt.outputs.cache-hit != 'true' }}
+          PLAYWRIGHT_APT_CACHE: ${{ steps.browser-image.outputs.image != '' && format('{0}/groupher-playwright-apt', runner.temp) || '' }}
+        run: bash scripts/ci/prepare-playwright.sh
+      - name: Save verified browser system package downloads
+        if: steps.docs.outputs.docs-only != 'true' && steps.browser-image.outputs.image != '' && steps.prepare.outputs.apt-cache-ready == 'true' && steps.browser-apt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/groupher-playwright-apt/*.deb
+          key: ${{ steps.browser-apt.outputs.cache-primary-key }}
 
       - name: Verify Community development SSR against GraphQL fixtures
         id: ssr
-        if: steps.plan.outputs.affected == 'true'
+        if: steps.docs.outputs.docs-only != 'true'
         run: pnpm test:ssr:community
       - name: Summarize Community build scope
-        if: always()
+        if: steps.docs.outputs.docs-only != 'true' && (always())
         env:
           AFFECTED: ${{ steps.plan.outputs.affected }}
           BUILD_RESULT: ${{ steps.build.outcome }}
@@ -68,8 +130,7 @@ jobs:
             const p = require("./scenario-plan.json")
             const { GITHUB_WORKFLOW, GITHUB_JOB, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT,
               AFFECTED, BUILD_RESULT, SSR_RESULT } = process.env
-            const status = AFFECTED !== "true" ? "not-affected" :
-              [BUILD_RESULT, SSR_RESULT].every(value => value === "success") ? "passed" : "incomplete"
+            const status = [BUILD_RESULT, SSR_RESULT].every(value => value === "success") ? "passed" : "incomplete"
             const report = { plan: p.id, baseline: p.baseline, candidate: p.candidate,
               workflow: GITHUB_WORKFLOW, job: GITHUB_JOB, run: GITHUB_RUN_ID, attempt: GITHUB_RUN_ATTEMPT,
               status, steps: { build: BUILD_RESULT, fixtureSsr: SSR_RESULT } }
@@ -78,9 +139,37 @@ jobs:
             if (status === "incomplete") process.exitCode = 1
           ' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: steps.docs.outputs.docs-only != 'true' && (always())
         with:
+          overwrite: true
           name: community-build-plan-${{ github.run_attempt }}
           path: |
             scenario-plan.json
             community-build-report.json
+
+      - name: Validate the exact production output without rebuilding
+        id: worker
+        if: steps.build.outcome == 'success'
+        working-directory: frontend/community
+        run: bun x --bun --no-install cf deploy --prebuilt --dry-run --mode production
+
+      - name: Run Community contract checks
+        if: steps.build.outcome == 'success'
+        run: pnpm --filter @groupher/frontend-community run check:contract
+
+      - name: Record build and Worker identities
+        if: always()
+        env:
+          CI_PLAN_ID: ${{ inputs.ci-plan-id }}
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_DOMAIN: builds
+          CI_TARGET: community
+          CI_COMMAND_RESULTS: '{"build":"${{ steps.build.outcome }}","worker-dry-run":"${{ steps.worker.outcome }}"}'
+        run: node scripts/ci/frontend-receipt.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          overwrite: true
+          name: ci-builds-receipt-community
+          path: .playwright/ci-receipts/builds-community.json
+          if-no-files-found: error

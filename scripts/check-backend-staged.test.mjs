@@ -23,6 +23,7 @@ test('Elixir 提交检查只读取 index，保留 HEAD 已有 SQL 的数量基�
     spawnSync('bun', [join(import.meta.dirname, 'check-backend-staged.mjs')], {
       cwd,
       encoding: 'utf8',
+      env: { ...process.env, GIT_DIR: join(cwd, '.git'), GIT_WORK_TREE: cwd },
     })
   const write = (name, content) => writeFileSync(join(api, name), content)
   const file = 'test/with space.exs'
@@ -49,6 +50,9 @@ end
   write(file, legacy.repeat(2))
   write('test/untracked.exs', legacy)
   write('lib/groupher_server/cms.ex', '  alias GroupherServer.{CMS.Query}\n')
+  mkdirSync(join(cwd, 'scripts/ci'), { recursive: true })
+  writeFileSync(join(cwd, 'scripts/ci/native-helper.exs'), 'IO.puts("standalone")\n')
+  git('add', '--', 'scripts/ci/native-helper.exs')
   const clean = lint()
   assert.equal(clean.status, 0, clean.stdout + clean.stderr)
 
@@ -64,4 +68,32 @@ end
   assert.match(bad.stdout, /lib\/inline.ex: 1/)
   assert.equal(git('write-tree').toString(), before)
   assert.equal(readFileSync(join(api, file), 'utf8'), '# fixed locally\n')
+})
+
+test('Context hook直接入口保留Mix alias全部静态命令、范围和失败传播', () => {
+  const root = join(import.meta.dirname, '..')
+  const mix = readFileSync(join(root, 'backend/api/mix.exs'), 'utf8')
+  const alias = mix.match(/"lint\.context": \[([\s\S]*?)\n\s*\],/)[1]
+  const expected = [...alias.matchAll(/"cmd ([^"]+)"/g)].map((m) => m[1].replaceAll('../../', ''))
+  const scripts = JSON.parse(readFileSync(join(root, 'package.json'))).scripts
+  const names = [
+    'check:backend-context-v2',
+    'check:cms-query-boundary',
+    'check:cms-facade-boundary',
+  ]
+  const actual = names.flatMap((name) => scripts[name].split(' && '))
+  assert.deepEqual(actual, expected)
+  const hook = readFileSync(join(root, 'lefthook.yml'), 'utf8')
+    .split('    - name: check backend context layout\n')[1]
+    .split('\n    - name:')[0]
+  assert.ok(hook.includes('files: bun scripts/lefthook-files.mjs backend/api'))
+  assert.ok(hook.includes(names.map((name) => `pnpm ${name}`).join(' &&\n        ')))
+  for (const name of ['backend-context-v2', 'cms-query-boundary', 'cms-facade-boundary']) {
+    const source = readFileSync(join(root, `scripts/check-${name}.mjs`), 'utf8')
+    assert.doesNotMatch(
+      source,
+      /process\.(?:env|cwd)/,
+      '这些纯源码检查不消费Mix/DB运行时环境或调用cwd',
+    )
+  }
 })

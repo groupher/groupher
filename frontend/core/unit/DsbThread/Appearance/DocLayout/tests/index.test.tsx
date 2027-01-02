@@ -87,7 +87,7 @@ describe('<DocLayout />', () => {
     edit.mockClear()
   })
 
-  it('renders doc cover layout group with its saving bar', () => {
+  it('renders the cover options in order and edits the matching cover field', () => {
     render(<DocCoverLayout />)
 
     const buttons = screen.getAllByRole('button')
@@ -98,9 +98,17 @@ describe('<DocLayout />', () => {
     expect(
       screen.getByTestId(`main-template-${DOC_COVER_LAYOUT.OUTLINE_COLUMNS}`),
     ).toBeInTheDocument()
+
+    fireEvent.click(buttons[2])
+    fireEvent.click(buttons[4])
+    fireEvent.click(buttons[5])
+
+    expect(edit).toHaveBeenNthCalledWith(1, DOC_COVER_LAYOUT.OUTLINE_TOC, FIELD.DOC_COVER_LAYOUT)
+    expect(edit).toHaveBeenNthCalledWith(2, DOC_COVER_LAYOUT.TILE_CARDS, FIELD.DOC_COVER_LAYOUT)
+    expect(edit).toHaveBeenNthCalledWith(3, DOC_COVER_LAYOUT.COVER_CARDS, FIELD.DOC_COVER_LAYOUT)
   })
 
-  it('renders faq layout group with its saving bar', () => {
+  it('renders the FAQ options and edits the matching FAQ field', () => {
     render(<DocFaqLayout />)
 
     const buttons = screen.getAllByRole('button')
@@ -108,34 +116,8 @@ describe('<DocLayout />', () => {
     expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId(`saving-bar-${FIELD.DOC_FAQ_LAYOUT}`)).toBeInTheDocument()
     expect(screen.getByTestId(`faq-template-${DOC_FAQ_LAYOUT.COLLAPSE}`)).toBeInTheDocument()
-  })
 
-  it('updates doc cover layout when an option is clicked', () => {
-    render(<DocCoverLayout />)
-
-    const buttons = screen.getAllByRole('button')
     fireEvent.click(buttons[2])
-
-    expect(edit).toHaveBeenNthCalledWith(1, DOC_COVER_LAYOUT.OUTLINE_TOC, FIELD.DOC_COVER_LAYOUT)
-  })
-
-  it('updates faq layout when an option is clicked', () => {
-    render(<DocFaqLayout />)
-
-    const buttons = screen.getAllByRole('button')
-    fireEvent.click(buttons[2])
-
     expect(edit).toHaveBeenNthCalledWith(1, DOC_FAQ_LAYOUT.LEFT_RIGHT, FIELD.DOC_FAQ_LAYOUT)
-  })
-
-  it('keeps tile cards before cover cards in layout options', () => {
-    render(<DocCoverLayout />)
-
-    const buttons = screen.getAllByRole('button')
-    fireEvent.click(buttons[4])
-    fireEvent.click(buttons[5])
-
-    expect(edit).toHaveBeenNthCalledWith(1, DOC_COVER_LAYOUT.TILE_CARDS, FIELD.DOC_COVER_LAYOUT)
-    expect(edit).toHaveBeenNthCalledWith(2, DOC_COVER_LAYOUT.COVER_CARDS, FIELD.DOC_COVER_LAYOUT)
   })
 })

@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test'
 
+import { isolatedReads } from './isolated-reads'
+
 const actions = [
   { id: 'post.upvote', operation: 'UpvotePost', pressed: 'true', count: '1' },
   { id: 'post.undo-upvote', operation: 'UndoUpvotePost', pressed: 'false', count: '0' },
@@ -38,17 +40,23 @@ export async function voteRoundtrip(input: {
         await memberVote.click()
         await expect(memberVote).toHaveText(count)
         await verifyContent?.()
-        await revisit()
-        await expect(memberVote).toHaveText(count)
-        await expect(memberVote).toHaveAttribute('aria-pressed', pressed)
-
+        // 两边读回都须通过，下一次切换仍在本轮全部结束后才执行。
         pollOutcome = 'timeout'
-        await expect(async () => {
-          polls += 1
-          await guest.reload()
-          await expect(guestVote).toHaveText(count, { timeout: 1500 })
-        }).toPass({ timeout: 20000 })
-        pollOutcome = 'passed'
+        await isolatedReads(
+          revisit().then(async () => {
+            await expect(memberVote).toHaveText(count)
+            await expect(memberVote).toHaveAttribute('aria-pressed', pressed)
+          }),
+          expect(async () => {
+            polls += 1
+            await guest.reload()
+            await expect(guestVote).toHaveText(count, { timeout: 1500 })
+          })
+            .toPass({ timeout: 20000 })
+            .then(() => {
+              pollOutcome = 'passed'
+            }),
+        )
         expect(operations).toEqual([operation])
       } finally {
         member.off('request', record)

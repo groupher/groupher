@@ -4,17 +4,27 @@ import type { Page } from '@playwright/test'
 
 import { ANCHOR } from '../../../../core/constant/dom'
 import { UpdateDashboardPagiModeDocument } from '../../../../core/lib/graphql/generated/graphql'
-import { visitSignedIn } from '../../../fixtures/account-menu'
 import { measureCommentTurn } from '../../../fixtures/comment-page-sql'
 import { updateDashboard } from '../../../fixtures/dashboard'
-import { preparePostList, publish, publishPost } from '../../../fixtures/publisher'
+import { isolatedReads } from '../../../fixtures/isolated-reads'
+import { observe } from '../../../fixtures/observation'
 import { expect, test } from '../../../fixtures/users'
+import {
+  visit,
+  refresh,
+  visitSignedIn,
+  preparePostList,
+  publish,
+  publishPost,
+} from '../../browser-phase'
 
 const size = 20
 const commentIds = (page: Page) =>
   page
     .locator(`#${ANCHOR.COMMENTS_ID} [id^="comment-"]`)
     .evaluateAll((rows) => rows.map(({ id }) => id.slice('comment-'.length)))
+
+test.use({ siteApps: ['community'] })
 
 test(
   'guest and member comment page turns retain page and viewer SQL evidence',
@@ -27,22 +37,42 @@ test(
     const member = await users.open('member')
     await preparePostList(owner, sites.community, community)
     const { title } = await publishPost(owner, community)
-    await owner.reload()
+    await refresh(owner)
     const href = await owner.getByRole('link', { name: title, exact: true }).getAttribute('href')
     expect(href).toMatch(/\/post\/\d+$/)
     const detail = new URL(href!, sites.community).href
     const article = { community, thread: 'POST' as const, innerId: href!.split('/').pop()! }
     const fixtures: string[] = []
 
-    for (let index = 0; index <= size; index++) {
-      const result = await publish(owner, {
-        action: 'comment.create',
-        commandId: randomUUID(),
-        target: { article },
-        payload: { content: { format: 'markdown', markdown: `Pagination fixture ${index + 1}` } },
-      })
-      fixtures.push(String(result.comment.innerId))
-    }
+    await observe('browser.comment-fixtures', async () => {
+      // 顶层评论使用独立命令，后续核对完整 ID 集合，不依赖请求完成顺序。
+      // 每批写入全部结束后再传播失败，避免清理与尚未完成的写入竞争。
+      for (let index = 0; index <= size; index += 2) {
+        const results = await Promise.allSettled(
+          Array.from({ length: Math.min(2, size + 1 - index) }, (_, offset) =>
+            publish(owner, {
+              action: 'comment.create',
+              commandId: randomUUID(),
+              target: { article },
+              payload: {
+                content: {
+                  format: 'markdown',
+                  markdown: `Pagination fixture ${index + offset + 1}`,
+                },
+              },
+            }),
+          ),
+        )
+        const failures = results.flatMap((result) =>
+          result.status === 'rejected' ? [result.reason] : [],
+        )
+        if (failures.length)
+          throw new AggregateError(failures, 'Comment fixture publication failed')
+        for (const result of results) {
+          if (result.status === 'fulfilled') fixtures.push(String(result.value.comment.innerId))
+        }
+      }
+    })
     expect(new Set(fixtures).size).toBe(size + 1)
 
     await guest.setExtraHTTPHeaders({ 'x-groupher-scenario-trace': '1' })
@@ -59,12 +89,12 @@ test(
           })
         }
 
+        // 仅初始导航重叠。每次翻页前独立等待静默，SQL 观察窗口严格串行。
+        await isolatedReads(visit(guest, detail), visitSignedIn(member, detail))
         for (const [identity, page] of [
           ['guest', guest],
           ['member', member],
         ] as const) {
-          if (identity === 'member') await visitSignedIn(page, detail)
-          else await page.goto(detail)
           await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true')
           const comments = page.locator(`#${ANCHOR.COMMENTS_ID}`)
           const action = comments.getByRole('button', {
@@ -74,14 +104,16 @@ test(
           await expect(action).toBeEnabled()
           await expect.poll(async () => (await commentIds(page)).length).toBe(size)
           // Let initial reads finish before observing the user action.
-          await page.waitForLoadState('networkidle')
+          await observe('browser.comment-initial-quiet', () => page.waitForLoadState('networkidle'))
           const first = await commentIds(page)
-          const evidence = await measureCommentTurn(page, async () => {
-            await action.click()
-            await expect
-              .poll(async () => (await commentIds(page)).length)
-              .toBe(mode === 'offset' ? 1 : size + 1)
-          })
+          const evidence = await observe('browser.comment-turn', () =>
+            measureCommentTurn(page, async () => {
+              await action.click()
+              await expect
+                .poll(async () => (await commentIds(page)).length)
+                .toBe(mode === 'offset' ? 1 : size + 1)
+            }),
+          )
           const next = await commentIds(page)
           if (mode === 'cursor') expect(next.slice(0, size)).toEqual(first)
           const all = mode === 'offset' ? [...first, ...next] : next

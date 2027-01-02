@@ -1,4 +1,5 @@
 import { spawnSync, execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { cpus, arch, platform } from 'node:os'
 import path from 'node:path'
@@ -47,7 +48,16 @@ export function fileResults(report) {
           1,
           test.assertionResults.reduce((sum, assertion) => sum + (assertion.duration || 0), 0),
         )
-    return { file: relativeFile(test.name), status: test.status, durationMs }
+    const cases = test.assertionResults.map((row) => [row.fullName, row.status]).sort()
+    return {
+      file: relativeFile(test.name),
+      status: test.status,
+      durationMs,
+      cases: {
+        count: cases.length,
+        digest: createHash('sha256').update(JSON.stringify(cases)).digest('hex'),
+      },
+    }
   })
 }
 
@@ -76,8 +86,23 @@ export function balance(files, timings, count) {
 }
 
 /** Report-only selection. Unknown or shared inputs select the whole test suite. */
-export function affectedFiles(files, nativeFiles, changed, nativeSucceeded) {
+export function affectedFiles(
+  files,
+  nativeFiles,
+  changed,
+  nativeSucceeded,
+  directTestProbe = false,
+) {
   if (!nativeSucceeded) return { files, reason: 'native-selection-failed' }
+  // 单文件历史实验只观察该测试，不改变普通选择或共享输入的完整验证义务。
+  if (
+    directTestProbe &&
+    changed.length === 1 &&
+    files.includes(changed[0]) &&
+    nativeFiles.includes(changed[0])
+  ) {
+    return { files: changed, reason: 'direct-test-probe-only' }
+  }
   const workspaces = new Set()
   for (const file of changed) {
     if (file.startsWith('docs/') || /^README\.md$/.test(file)) continue
@@ -129,7 +154,9 @@ function execute(files, directory) {
     workerId: timing.get(row.file)?.workerId,
   }))
   const output = {
+    run: { id: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT },
     status,
+    commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     durationMs: Date.now() - start,
     tests: {
       total: nativeReport.numTotalTests,
@@ -221,7 +248,27 @@ function baseline(base, directory) {
 }
 
 function ciPlan(base, directory, historyFile) {
+  const started = performance.now()
   const plan = selectionPlan(base, directory)
+  const trusted = process.env.CI_RUNTIME_PLAN ? JSON.parse(process.env.CI_RUNTIME_PLAN) : null
+  const targets = trusted?.targets?.vitest ?? ['full-suite']
+  if (!Array.isArray(targets) || !targets.length) throw Error('缺少 Vitest 计划目标')
+  const nativeInventoryDigest = createHash('sha256').update(JSON.stringify(plan.files)).digest('hex')
+  if (trusted?.frontendEvidence?.nativeFiles && JSON.stringify(plan.files) !== JSON.stringify(trusted.frontendEvidence.nativeFiles)) throw Error('受信依赖图与原生Vitest完整根清单不一致')
+  plan.selection = { scope: 'full-suite', files: [...plan.files], planTargets: targets, nativeInventoryDigest }
+  if (!targets.includes('full-suite')) {
+    if (targets.some((file) => !plan.files.includes(file) || !/\.test\.[cm]?[tj]sx?$/.test(file)))
+      throw Error('Vitest 计划包含未知或非测试文件')
+    if (plan.nativeFiles.some((file) => !targets.includes(file))) throw Error('原生Vitest发现受信计划外的消费者')
+    plan.inventory = [...plan.files]
+    plan.files = sorted(targets)
+    plan.affected = { files: [...plan.files], reason: trusted?.frontendEvidence ? 'trusted-production-impact-files' : 'trusted-direct-test-changes' }
+    plan.selection = { scope: 'files', files: [...plan.files], planTargets: targets, nativeInventoryDigest }
+  }
+  plan.prBase = process.env.PR_BASE || null
+  plan.run = { id: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT }
+  plan.discoveryMs = Math.round(performance.now() - started)
+  plan.installMs = process.env.VITEST_INSTALL_MS ? Number(process.env.VITEST_INSTALL_MS) : null
   const history = read(historyFile)
   const timings = Object.fromEntries(
     Object.entries(history.timings).filter(([, ms]) => Number.isFinite(ms) && ms > 0),
@@ -231,7 +278,10 @@ function ciPlan(base, directory, historyFile) {
   )
   plan.timings = timings
   plan.history = { versions: history.versions, compatible }
-  plan.partitions = { 4: balance(plan.files, timings, 4) }
+  plan.shardCount = Number(process.env.VITEST_SHARDS || 4)
+  if (!Number.isInteger(plan.shardCount) || plan.shardCount < 1 || plan.shardCount > 8)
+    throw Error('无效 Vitest 分片数量')
+  plan.partitions = { [plan.shardCount]: balance(plan.files, timings, plan.shardCount) }
   write(path.join(directory, 'plan.json'), plan)
   console.log(
     'Vitest plan',
@@ -244,12 +294,13 @@ function ciPlan(base, directory, historyFile) {
 
 /** Reconcile strict full execution against the exact test file plan and report affected-test misses. */
 export function verifyFullPlan(plan, records) {
+  const count = plan.shardCount ?? 4
   const expected = new Set(plan.files)
   const counts = new Map()
   const failures = new Set()
   const errors = []
   for (const [index, record] of records.entries()) {
-    const assigned = new Set(plan.partitions[4].shards[index]?.files || [])
+    const assigned = new Set(plan.partitions[count].shards[index]?.files || [])
     const actual = new Set(record.results.map((result) => result.file))
     if (record.status !== 0) errors.push(`Shard ${index + 1} exited with status ${record.status}`)
     for (const file of assigned) {
@@ -269,7 +320,7 @@ export function verifyFullPlan(plan, records) {
   for (const file of counts.keys()) {
     if (!expected.has(file)) errors.push(`Unexpected file ${file}`)
   }
-  if (records.length !== 4) errors.push(`Expected 4 shards, got ${records.length}`)
+  if (records.length !== count) errors.push(`Expected ${count} shards, got ${records.length}`)
   if (failures.size) errors.push(`${failures.size} failed test files`)
   const affected = new Set(plan.affected.files)
   const fullFailed = sorted(failures)
@@ -293,33 +344,78 @@ export function verifyFullPlan(plan, records) {
       .reduce((sum, result) => sum + result.durationMs, 0),
     fullObservedMs: executed.reduce((sum, result) => sum + result.durationMs, 0),
     affectedEstimatedMs: plan.affected.files.reduce(
-      (sum, file) => sum + (plan.timings[file] || plan.partitions[4].fallbackMs),
+      (sum, file) => sum + (plan.timings[file] || plan.partitions[count].fallbackMs),
       0,
     ),
     fullEstimatedMs: plan.files.reduce(
-      (sum, file) => sum + (plan.timings[file] || plan.partitions[4].fallbackMs),
+      (sum, file) => sum + (plan.timings[file] || plan.partitions[count].fallbackMs),
       0,
     ),
     errors,
   }
 }
 
-function verify(directory) {
+/** 同run的不变文件计划可复用已成功旧片；退出失败仍由原生核销拒绝。 */
+export function compatibleRun(run, expected) {
+  return (
+    run?.id === expected.id &&
+    /^\d+$/.test(run.attempt ?? '') &&
+    Number(run.attempt) >= 1 &&
+    Number(run.attempt) <= Number(expected.attempt)
+  )
+}
+
+async function verify(directory) {
   const plan = read(path.join(directory, 'plan.json'))
-  const records = Array.from({ length: 4 }, (_, index) =>
-    read(path.join(directory, `shard-4-${index + 1}/result.json`)),
+  const count = plan.shardCount ?? 4
+  const records = Array.from({ length: count }, (_, index) =>
+    read(path.join(directory, `shard-${count}-${index + 1}/result.json`)),
   )
   const report = verifyFullPlan(plan, records)
-  for (let index = 1; index <= 4; index++) {
-    const shardPlan = read(path.join(directory, `shard-4-${index}/plan.json`))
+  if (process.env.GITHUB_RUN_ID) {
+    const expectedRun = { id: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT }
+    if (!compatibleRun(plan.run, expectedRun))
+      report.errors.push('Plan belongs to a different run or future attempt')
+    for (const record of records) {
+      if (!compatibleRun(record.run, expectedRun) || record.commit !== plan.versions.commit)
+        report.errors.push('Test results belong to a different run, revision or future attempt')
+    }
+  }
+  const preparation = []
+  for (let index = 1; index <= count; index++) {
+    const shardPlan = read(path.join(directory, `shard-${count}-${index}/plan.json`))
+    preparation.push({ installMs: shardPlan.installMs, discoveryMs: shardPlan.discoveryMs })
     if (
       shardPlan.versions.commit !== plan.versions.commit ||
       JSON.stringify(shardPlan.files) !== JSON.stringify(plan.files) ||
-      JSON.stringify(shardPlan.partitions[4]) !== JSON.stringify(plan.partitions[4])
+      JSON.stringify(shardPlan.partitions[count]) !== JSON.stringify(plan.partitions[count])
     ) {
       report.errors.push(`Shard ${index} used a different full-suite plan`)
     }
   }
+  const probePath = path.join(directory, `shard-${count}-1/probe.json`)
+  if (existsSync(probePath)) {
+    const { reconcile } = await import('../testgraph/vitest-probe.mjs')
+    const result = path.join(directory, `shard-${count}-1/probe/result.json`)
+    const evidence = reconcile(
+      plan,
+      records,
+      read(probePath),
+      existsSync(result) ? read(result) : null,
+    )
+    report.testgraph = {
+      ...evidence,
+      preparation,
+      prBase: plan.prBase,
+      fullTests: report.testCounts,
+      fullFiles: report.executedFiles,
+      fullErrors: [...report.errors],
+      fullFailed: report.fullFailed,
+    }
+    report.errors.push(...evidence.errors)
+  }
+  if (process.env.REQUIRE_PROBE === 'true' && !report.testgraph)
+    report.errors.push('Missing TestGraph evidence')
   const results = records.flatMap((record) => record.results)
   const timingMissing = results
     .filter((result) => result.timingMissing)
@@ -492,7 +588,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!shard.files.length) throw new Error('Empty Vitest shard')
     const result = execute(shard.files, path.resolve(directory))
     if (command === 'ci-shard') process.exitCode = result.status
+  } else if (command === 'ci-probe') {
+    const { probe } = await import('../testgraph/vitest-probe.mjs')
+    process.exitCode = probe(path.resolve(args[0]), vitest, execute, affectedFiles)
   } else if (command === 'summary') summarize(path.resolve(args[0]))
-  else if (command === 'verify') verify(path.resolve(args[0]))
+  else if (command === 'verify') await verify(path.resolve(args[0]))
   else throw new Error('Expected baseline, plan, shard, ci-shard, verify or summary')
 }

@@ -48,13 +48,18 @@ describe('stores/account/provider', () => {
       defaultOptions: { queries: { retry: false } },
     })
 
-    const { result } = renderHook(() => useAccount(), {
+    const { result, rerender } = renderHook(() => useAccount(), {
       wrapper: wrapperFor(queryClient),
     })
 
     await waitFor(() => expect(request).toHaveBeenCalledOnce())
-    await waitFor(() => expect(result.current.user?.login).toBe('e2e'))
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+      expect(result.current.user?.login).toBe('e2e')
+    })
+    rerender()
     expect(result.current.isLogin).toBe(true)
+    expect(result.current.user?.login).toBe('e2e')
   })
 
   it('keeps a resolved SSR user without probing again', async () => {

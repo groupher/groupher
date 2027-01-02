@@ -1,17 +1,14 @@
 name: Build backend Press
 
 on:
-  pull_request:
-    paths:
-      - 'backend/press/**'
-      - 'ops/press/free-guard*'
-      - '.github/workflows/press-free-guard.yml'
-      - '.github/workflows/build-press.yml'
-      - 'packages/service/**'
-      - 'packages/contracts/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'Makefile'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches: [dev, main]
     paths:
@@ -60,4 +57,22 @@ jobs:
         run: bun test --timeout 120000 ops/press/free-guard.test.mjs
 
       - name: Build
+        id: build
         run: pnpm --filter @groupher/press run build
+
+      - name: Record Press build receipt
+        if: always()
+        env:
+          CI_PLAN_ID: ${{ inputs.ci-plan-id }}
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_DOMAIN: builds
+          CI_TARGET: press
+          CI_COMMAND_RESULTS: '{"build":"${{ steps.build.outcome }}"}'
+        run: node scripts/ci/frontend-receipt.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          overwrite: true
+          name: ci-builds-receipt-press
+          path: .playwright/ci-receipts/builds-press.json
+          if-no-files-found: error

@@ -52,15 +52,27 @@ Hooks do not cover all tests or all workspaces. Formatter and lint jobs use `sta
 
 各 workspace 的 `type-check` 使用 Bun 1.5.0 的 `bun check`，运行整项目检查，并保留路由树、Worker 类型等已有生成步骤。TypeScript 继续提供编译产物和工具所需的编译器接口。`TYPECHECK_PARITY=1` 可以在同一入口依次运行原生 TypeScript 与 Bun，核对诊断位置、错误编号、消息及成功状态。 [Typecheck parity](../../../.github/workflows/typecheck-parity.yml) 在检查器实现及依赖版本变更的 PR 上检查所有 workspace，也支持手动触发。
 
-验证类 Workflow 使用 PR 与 dev/main push 避免同一 feature 分支提交重复执行；普通 PR 仍使用原有的路径过滤和检查名称。
+验证类 Workflow 使用 PR 与 dev/main push 避免同一 feature 分支提交重复执行；PR 由统一可信 Planner 入口选择领域与目标，原有五个必需检查名称由独立 Coverage 核销后给出结果。独立发布仍沿用自身路径边界。
 
-## 前端 Vitest CI
+## 前端质量与 Vitest CI
 
-[Frontend Vitest](../../../.github/workflows/frontend-vitest.yml) 对 PR、dev/main push、merge queue 与夜间运行执行共享 Vitest 配置下的全量测试。四片共享最近一次成功的 dev 运行的文件历史耗时，首次或产物过期时使用仓库保存的实测基线；各分片并行枚举当前提交的完整测试文件，不等待独立的依赖安装和计划作业。按耗时从大到小分配到预计耗时最短的 4 片，新文件采用历史中位耗时。每个 job 两个 worker。汇总核对四份计划一致且所有计划文件恰好执行一次，任何原生测试失败或漏采、重复均令正式 CI 失败。
+[前端 CI 模块指南](../../../scripts/ci/FRONTEND.md)记录统一质量命令、构建与 Worker dry-run 复用、收据、分片和独立重跑方式。[Frontend quality](../../../.github/workflows/frontend-linter.yml)按受信计划选中的应用各安装一次依赖，依次执行 `lint`、`format:check` 和 `type-check`。其中一项失败仍执行其余项，并保留每项退出码、耗时和原检查映射。React Doctor 保留受影响应用的独立诊断与产物。质量与诊断各限制最多两个并发目标，减少短任务抢占长链准备。原 `frontend-typecheck.yml` 的全部检查与 dev/main push 范围合入质量入口，质量入口也支持手动全量运行。
 
-PR 同时采集 Vitest 原生 changed 结果，由宿主 workspace 扩张。共享 Core、锁文件、配置、生成文件、非脚本资源（含 CSS、环境文件）、不明路径和动态引用保守选择全量。报告将候选集合与四片全量失败核对，记录候选文件、漏选的失败及估计耗时。筛选结果目前仅用于报告；真实业务 PR 的窄范围选择仍需核对，验收通过后另行启用。每次成功且采集完整的 dev 运行发布供下一次使用的历史耗时。
+[Frontend Vitest](../../../.github/workflows/frontend-vitest.yml)由统一 PR 计划调用，保留 dev/main push、夜间与手动全量入口。受信计划允许可靠的独立测试直接选择文件；受审计的应用生产源码使用 Git 双侧静态依赖闭包，并把所有未知依赖的原生测试消费者强制纳入必跑集合。共享配置、缺失分析证据或无法核对完整原生根清单时回退全量，不能忽略生成、动态或文件读取缺口。容量规划按两个 worker 的历史执行成本和准备成本分配 1–2 片，完整执行与覆盖核销始终以本轮原生文件清单为准。
 
-[Frontend Vitest CI experiment](../../../.github/workflows/frontend-vitest-report.yml) 保留手动触发的 1/4/8 片对照。两轮 Linux x64、4 CPU、Bun 1.5.0 / Vitest 5.1.2 观测（[第一轮](https://github.com/groupher/groupher/actions/runs/50583554116)、[第二轮](https://github.com/groupher/groupher/actions/runs/50584370566)）的全量为 385 文件、1,807 项。4 片最长 job 平均 74.5s、总 4.35 runner minutes，8 片平均 59s、总 6.80 runner minutes；单 job 平均 193.5s、总 3.23 runner minutes。两组均无漏采、重复或全量失败差异，正式 CI 采用 4 片。
+每片两个 worker。汇总核对计划、提交和本轮实际文件身份，要求选中文件恰好执行一次；失败、漏采、重复、缺片与不一致计划均失败。受信计划为 `full-suite` 时要求完整原生清单，局部计划必须与授权文件逐项相等。原生 changed 结果与独立 TestGraph 探针继续保留候选集合和漏选失败报告；不能独立授权免检。成功且采集完整时发布下一轮历史。
+
+[Frontend Vitest CI experiment](../../../.github/workflows/frontend-vitest-report.yml)保留独立手动 1/4/8 片对照。历史观测只能支持调度取舍，当前动态矩阵、准备复用及最终 PR 墙钟必须以同一集成版本的运行证据验收；工作树实现不代表已通过 CI。
+
+## Browser 服务与业务快照
+
+业务选测和服务需求分别核销：完整 Browser 入口仍覆盖 20 个原生文件、41 个场景 key，服务按声明闭包分组。一个场景可以声明多个原生文件；分片启动前逐文件验证 spec、fixture、启动配置、registry 和布局源码的身份摘要，独立复算 `runtimeDigest` 与服务集合。缺声明或未知基础设施输入扩大服务，不能仅凭 PR 自己声明服务不需要。
+
+`service-processes.jsonl` 保留真实 child PID、端口、run、head 与退出记录；准备收据要求实际启动集合恰好等于计划，汇总再次核对摘要、缺失、重复及退出。Community-only 片不能借用已有 Workspace listener。Home 次数来自公共入口全流程观测，恢复前开始，覆盖探针、测试、fixture 清理与服务退出，闭合并核对原始 ledger 后才签收；pending 或缺证失败。
+
+本地 Dev Hub 隔离库运行与 Actions 原生启动、Docker PostgreSQL 版本及 artifact 传输分别记录，不把本地等价场景或离线成本模型写成真实 CI 通过。
+
+本地私有成员 fixture 的 ID 仅从授权 Dev Hub `dbinspect` 只读观测取得，核对 active run、owner 社区、member alias 和 login；公开 User 返回契约不增加 ID。sharedAuth 的本地域从实际受管 Auth Cookie 配置取得，并核对 secondary 身份及目标域，错误 checkout、域或 Auth 配置均拒绝。CI 继续使用原用户返回和既有六旗标守卫，不调用本地 dbinspect 或放宽隔离。
 
 ## Reporting
 
@@ -79,8 +91,8 @@ Scale the explanation and checks to the risk. AI advice alone is not evidence; t
 
 ## 后端提交检查
 
-- 提交前可从仓库根运行 `bun scripts/check-backend-staged.mjs`。它读取暂存版本，按 HEAD 对比 lib 和 test 的新增原生 SQL，同时对变更文件检查跨行内联 `do:`、模块 directive 与 alias。scripts 只参与模块检查。部分暂存时，工作区修改不会改变这一步读取的源码。
-- 在 `backend/api` 运行 `mix lint.style` 检查工作区。SQL 增量默认相对 HEAD，包含未跟踪的应用和测试文件。审查分支已提交的改动时使用 `RAW_SQL_BASE=<review-base-sha> mix lint.style`。CI 使用 PR 基线或推送前的版本。另跑 `mix lint.context` 核对跨 Context 调用，该检查覆盖工作区。
+- 提交前可从仓库根运行 `bun scripts/check-backend-staged.mjs`。它读取暂存版本，普通提交按 HEAD 对比 lib 和 test 的新增原生 SQL；真实合并期间自动比较 HEAD 与 MERGE_HEAD，每个调用只取两父各自已有数量的最大值，仍拒绝重复增加或全新 SQL。同时对变更文件检查跨行内联 `do:`、模块 directive 与 alias。scripts 只参与模块检查。部分暂存时，工作区修改不会改变这一步读取的源码。
+- 在 `backend/api` 运行 `mix lint.style` 检查工作区。SQL 增量默认相对 HEAD，包含未跟踪的应用和测试文件。审查分支已提交的改动时使用 `RAW_SQL_BASE=<review-base-sha> mix lint.style`。CI 使用 PR 基线或推送前的版本。另跑 `mix lint.context` 核对跨 Context 调用，该检查覆盖工作区。提交 hook 直接使用等效的 `pnpm check:backend-context-v2`、`pnpm check:cms-query-boundary` 和 `pnpm check:cms-facade-boundary`，保留相同检查与失败传播，静态检查不加载 Mix 数据库配置。
 - 测试隔离问题参考[清理范围与整表删除清单](../../../.agents/skills/grstack/references/backend-test-isolation.md)。后台调度改动按[派发验收矩阵](../../../.agents/skills/backend-sql-performance/references/background-dispatch.md)选择场景。
 
 ### Agent 日常使用 TestGraph

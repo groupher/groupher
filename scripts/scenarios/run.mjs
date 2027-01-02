@@ -40,10 +40,11 @@ function execute(command, args, { cwd = root, env = {} } = {}) {
   return result.status ?? 1
 }
 
-function browser(plan, out, full, list) {
+function browser(plan, out, full, list, workers) {
   const selected = { ...plan.selected.e2e, ...plan.selected.ssr }
   if (!full && !Object.keys(selected).length) return { status: 0, samples: [] }
   const args = [cli, 'test', '-c', 'frontend/e2e/playwright.scenarios.config.ts']
+  if (workers) args.push('--workers', workers)
   if (!full) {
     const path = join(out, 'test-list.txt')
     writeFileSync(
@@ -64,7 +65,7 @@ function browser(plan, out, full, list) {
   })
   const report = existsSync(file) ? json(file) : null
   if (report && report.plan !== plan.id) throw new Error('Playwright 产物与计划不匹配')
-  return { status, samples: report?.attempts ?? [] }
+  return { status, samples: report?.attempts ?? [], workers: report?.workers }
 }
 
 function exportDocuments(output) {
@@ -197,6 +198,7 @@ if (import.meta.main) {
       side: { type: 'string', default: 'candidate' },
       output: { type: 'string' },
       'full-e2e': { type: 'boolean' },
+      'e2e-workers': { type: 'string' },
       list: { type: 'boolean' },
     },
     allowPositionals: true,
@@ -226,6 +228,8 @@ export function enabledChecks(plan, values) {
 
 /** 核验工作区并执行固定计划，返回本次产物目录。 */
 export async function runPlan(plan, values, systemUnits) {
+  if (values['e2e-workers'] && !['1', '2'].includes(values['e2e-workers']))
+    throw new Error('--e2e-workers 仅支持 1 或 2')
   verifyPlan(plan)
   if (!['baseline', 'candidate'].includes(values.side)) throw new Error('未知测量端')
   const commit = plan[values.side]
@@ -262,7 +266,7 @@ export async function runPlan(plan, values, systemUnits) {
       if (check === 'system')
         result = await run(plan, directory, systemUnits, undefined, values.control)
       else if (['bundle', 'load'].includes(check)) result = run(plan, directory, values.side)
-      else result = run(plan, directory, values['full-e2e'], values.list)
+      else result = run(plan, directory, values['full-e2e'], values.list, values['e2e-workers'])
       verifyWorkspace()
     } catch (error) {
       console.error(error)
@@ -332,6 +336,7 @@ export async function runPlan(plan, values, systemUnits) {
       ),
       measurement,
       mode: check === 'e2e' && values['full-e2e'] ? 'full' : 'selected',
+      ...(check === 'e2e' ? { workers: result.workers } : {}),
       durationMs: Math.round(performance.now() - start),
       status: result.status,
       reason: result.reason,

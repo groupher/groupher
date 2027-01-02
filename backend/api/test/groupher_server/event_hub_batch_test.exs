@@ -538,8 +538,11 @@ defmodule GroupherServer.EventHubBatchTest do
     parent = self()
 
     Sandbox.unboxed_run(Repo, fn ->
-      for binding <- [1, 2], do: publish(context, %{binding: binding})
-      assert {:ok, _} = Batch.dispatch(context.registry, 2)
+      for binding <- [1, 2] do
+        id = publish(context, %{binding: binding})
+        assert {:ok, _} = EventHub.handoff(context.registry, id, %{})
+        assert progress(context, binding).requested == 1
+      end
 
       for {binding, seconds} <- [{2, -60}, {1, -30}] do
         id = publish(context, %{binding: binding, revision: 2})

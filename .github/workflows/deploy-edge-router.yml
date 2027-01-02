@@ -1,16 +1,14 @@
 name: Deploy Edge Router Worker
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/deploy-edge-router.yml'
-      - 'infra/edge-router/**'
-      - 'frontend/icons/distribution/paths.ts'
-      - 'frontend/icons/distribution/proxy.ts'
-      - 'packages/route-contract/**'
-      - 'packages/contracts/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches:
       - dev
@@ -56,7 +54,7 @@ jobs:
 
       - name: Select the reviewed release commit
         id: release
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.ci-plan-id == ''
         env:
           RELEASE_SHA: ${{ inputs.source_sha }}
         run: |
@@ -99,7 +97,7 @@ jobs:
     needs: validate
     runs-on: ubuntu-latest
     environment: press-production
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_public_router_release == true && github.ref == 'refs/heads/dev'
+    if: inputs.ci-plan-id == '' && (github.event_name == 'workflow_dispatch' && inputs.confirm_public_router_release == true && github.ref == 'refs/heads/dev')
     env:
       CUSTOM_DOMAIN_COMMUNITIES: ${{ vars.CUSTOM_DOMAIN_COMMUNITIES }}
       PRESS_PUBLIC_DISABLED: ${{ vars.PRESS_PUBLIC_DISABLED || 'true' }}

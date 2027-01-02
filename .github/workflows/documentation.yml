@@ -1,7 +1,14 @@
 name: Documentation
 
 on:
-  pull_request:
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches: [dev, main]
 

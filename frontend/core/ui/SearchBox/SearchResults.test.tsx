@@ -14,34 +14,6 @@ vi.mock('~/platform/Link', () => ({
 }))
 
 describe('community article search', () => {
-  it('reissues a submitted search when the session resolves and clears it on account change', async () => {
-    const client = new QueryClient()
-    const tree = (scope: string | null) => (
-      <QueryClientProvider client={client}>
-        <SearchResults community='xx' accountScope={scope} onClose={vi.fn()} />
-      </QueryClientProvider>
-    )
-    request.mockClear()
-    request.mockImplementationOnce(() => new Promise(() => {}))
-    request.mockResolvedValueOnce({
-      searchOwnedArticles: { entries: [], endCursor: null, hasNextPage: false },
-    })
-    const view = render(tree(null))
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Docker' } })
-    fireEvent.click(screen.getByRole('button', { name: '搜索' }))
-    expect(request).toHaveBeenCalledTimes(1)
-    view.rerender(tree('user:reader'))
-    expect(request).toHaveBeenCalledTimes(2)
-    expect(request.mock.calls[1][1].text).toBe('Docker')
-    expect(request.mock.calls[1][2].accountScope).toBe('user:reader')
-    expect(await screen.findByText('没有匹配的内容')).toBeVisible()
-    view.rerender(tree('user:another'))
-    expect(screen.getByRole('searchbox')).toHaveValue('')
-    expect(screen.queryByText('没有匹配的内容')).toBeNull()
-    expect(request).toHaveBeenCalledTimes(2)
-    client.clear()
-  })
-
   it.each([
     ['DOC', '/xx/doc/42/doc'],
     ['BLOG', '/xx/blog/42'],

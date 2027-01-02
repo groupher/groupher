@@ -129,5 +129,16 @@ defmodule GroupherServer.Test.CMS.Tickets.ActivityMigrationTest do
     WHERE conrelid = 'activity.ticket_logs'::regclass
     ORDER BY conname
     """).rows
+    |> Enum.map(fn
+      ["ticket_logs_action_check", definition, validated] ->
+        # pg_dump 可把 varchar[] -> text[] 改写为逐元素 cast；只归一这两种等价表示。
+        definition = String.replace(definition, "::character varying", "::text")
+        definition = Regex.replace(~r/\('([^']+)'::text\)::text/, definition, "'\\1'::text")
+        definition = Regex.replace(~r/\(ARRAY\[(.*?)\]\)::text\[\]/, definition, "ARRAY[\\1]")
+        ["ticket_logs_action_check", definition, validated]
+
+      constraint ->
+        constraint
+    end)
   end
 end

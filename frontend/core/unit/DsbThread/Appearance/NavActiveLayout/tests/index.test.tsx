@@ -69,7 +69,7 @@ describe('<NavActiveLayout />', () => {
     edit.mockClear()
   })
 
-  it('renders three layout toggles with active state', () => {
+  it('shows the active layout and selects another supported option', () => {
     render(<NavActiveLayout />)
 
     const buttons = screen.getAllByRole('button')
@@ -77,13 +77,8 @@ describe('<NavActiveLayout />', () => {
     expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
     expect(buttons[2]).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByTestId('saving-bar')).toHaveTextContent(FIELD.NAV_ACTIVE_LAYOUT)
-  })
 
-  it('updates nav active layout when another option is clicked', () => {
-    render(<NavActiveLayout />)
-
-    fireEvent.click(screen.getAllByRole('button')[2])
-
+    fireEvent.click(buttons[2])
     expect(edit).toHaveBeenCalledWith(NAV_ACTIVE_LAYOUT.SOFT_BG, FIELD.NAV_ACTIVE_LAYOUT)
   })
 

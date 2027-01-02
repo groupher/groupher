@@ -116,58 +116,64 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
     started = System.monotonic_time(:millisecond)
 
     try do
-      case execute_receipt_transaction(fn ->
-             TransactionSettings.configure!(@database_lock_timeout_ms, @database_lock_timeout_ms)
+      case execute_receipt_transaction(
+             fn ->
+               TransactionSettings.configure!(
+                 @database_lock_timeout_ms,
+                 @database_lock_timeout_ms
+               )
 
-             case Store.claim(
-                    initiator_key,
-                    command_id,
-                    command,
-                    resource_type,
-                    resource_id,
-                    data
-                  ) do
-               {:ok, :recovery, receipt} ->
-                 {state, result} = resolve_confirmation(receipt, confirmation)
+               case Store.claim(
+                      initiator_key,
+                      command_id,
+                      command,
+                      resource_type,
+                      resource_id,
+                      data
+                    ) do
+                 {:ok, :recovery, receipt} ->
+                   {state, result} = resolve_confirmation(receipt, confirmation)
 
-                 CMS.Logs.CommandEvents.record(
-                   initiator_key,
-                   command_id,
-                   receipt.operation_ref,
-                   "recovered",
-                   nil,
-                   System.monotonic_time(:millisecond) - started
-                 )
+                   CMS.Logs.CommandEvents.record(
+                     initiator_key,
+                     command_id,
+                     receipt.operation_ref,
+                     "recovered",
+                     nil,
+                     System.monotonic_time(:millisecond) - started
+                   )
 
-                 {state, result}
+                   {state, result}
 
-               {:ok, :new, receipt} ->
-                 TransactionSettings.statement_timeout!(@database_transaction_timeout_ms)
+                 {:ok, :new, receipt} ->
+                   TransactionSettings.statement_timeout!(@database_transaction_timeout_ms)
 
-                 case Ecto.UUID.cast(receipt.operation_ref) do
-                   {:ok, operation_ref} ->
-                     {state, result} =
-                       execute_and_finalize(receipt, execute, confirmation, operation_ref)
+                   case Ecto.UUID.cast(receipt.operation_ref) do
+                     {:ok, operation_ref} ->
+                       {state, result} =
+                         execute_and_finalize(receipt, execute, confirmation, operation_ref)
 
-                     CMS.Logs.CommandEvents.record(
-                       initiator_key,
-                       command_id,
-                       operation_ref,
-                       "committed",
-                       nil,
-                       System.monotonic_time(:millisecond) - started
-                     )
+                       CMS.Logs.CommandEvents.record(
+                         initiator_key,
+                         command_id,
+                         operation_ref,
+                         "committed",
+                         nil,
+                         System.monotonic_time(:millisecond) - started
+                       )
 
-                     {state, result, operation_ref}
+                       {state, result, operation_ref}
 
-                   :error ->
-                     Repo.rollback(ErrorCat.command_result_unavailable())
-                 end
+                     :error ->
+                       Repo.rollback(ErrorCat.command_result_unavailable())
+                   end
 
-               {:error, reason} ->
-                 Repo.rollback(reason)
-             end
-           end) do
+                 {:error, reason} ->
+                   Repo.rollback(reason)
+               end
+             end,
+             wake: wake_ticket?(command)
+           ) do
         {:ok, {:executed, result, operation_ref}} ->
           GroupherServer.CommandPipeline.Outcome.record(:committed)
           wake_notices(command, operation_ref)
@@ -222,6 +228,11 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
   end
 
   defp wake_notices(_, _), do: {:ok, :skipped}
+
+  defp wake_ticket?(command) do
+    command in ["ticket.add_update", "ticket.publish", "ticket.transition"] and
+      match?({:ok, _}, EventHub.live_registry(:post_subscriptions))
+  end
 
   # A retryable receipt-resolution error does not establish whether commit happened.
   defp failure_outcome(ErrorCat.error_pattern(reason: :command_resolution_pending)) do
@@ -388,8 +399,11 @@ defmodule GroupherServer.CMS.Command.Receipt.Runner do
     )
   end
 
-  defp execute_receipt_transaction(fun) when is_function(fun, 0) do
-    case Repo.transaction(fun, timeout: @database_transaction_timeout_ms) do
+  defp execute_receipt_transaction(fun, options) when is_function(fun, 0) do
+    case EventHub.transaction(
+           fun,
+           Keyword.put(options, :timeout, @database_transaction_timeout_ms)
+         ) do
       {:ok, result} -> {:ok, result}
       {:error, reason} -> {:error, normalize_transaction_error(reason)}
     end

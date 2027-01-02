@@ -3,6 +3,8 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import THEME, { THEME_MODE } from '~/const/theme'
 import { makeStoreWrapper } from '~/hooks/__test__/makeStoreWrapper'
 import useTheme from '~/hooks/useTheme'
+import useThemeLoop from '~/hooks/useThemeLoop'
+import ThemeStoreProvider from '~/stores/theme/provider'
 
 let mockMatchMediaDark = false
 
@@ -34,22 +36,25 @@ describe('useTheme', () => {
 
   it('toggles theme and writes the preference cookie', async () => {
     const wrapper = makeStoreWrapper()
-    const { result } = renderHook(() => useTheme(), { wrapper })
+    const { result } = renderHook(() => ({ state: useTheme(), loop: useThemeLoop() }), { wrapper })
+    const { loop } = result.current
+    expect.soft(loop.getNextThemeMode()).toBe(THEME_MODE.DARK)
+    expect.soft(loop.getAriaLabel()).toBe(`${THEME_MODE.SYSTEM} mode`)
 
-    expect(result.current.theme).toBe(THEME.LIGHT)
+    expect(result.current.state.theme).toBe(THEME.LIGHT)
     expect(document.documentElement.getAttribute('data-theme')).toBeNull()
 
-    act(() => result.current.toggle())
+    act(() => result.current.state.toggle())
 
     await waitFor(() => {
-      expect(result.current.theme).toBe(THEME.DARK)
+      expect(result.current.state.theme).toBe(THEME.DARK)
     })
     expect(document.documentElement.getAttribute('data-theme')).toBe(THEME.DARK)
 
-    act(() => result.current.changeMode(THEME_MODE.LIGHT))
+    act(() => result.current.state.changeMode(THEME_MODE.LIGHT))
 
     await waitFor(() => {
-      expect(result.current.themeMode).toBe(THEME_MODE.LIGHT)
+      expect(result.current.state.themeMode).toBe(THEME_MODE.LIGHT)
     })
     expect(document.documentElement.getAttribute('data-theme')).toBe(THEME.LIGHT)
     expect(document.documentElement.style.colorScheme).toBe(THEME.LIGHT)
@@ -87,8 +92,13 @@ describe('useTheme', () => {
   it('uses the pre-paint DOM theme as the current theme', () => {
     document.documentElement.setAttribute('data-theme', THEME.DARK)
 
-    const wrapper = makeStoreWrapper()
-    const { result } = renderHook(() => useTheme(), { wrapper })
+    const { result } = renderHook(() => useTheme(), {
+      wrapper: ({ children }) => (
+        <ThemeStoreProvider initData={{ theme: THEME.LIGHT, themeMode: THEME_MODE.SYSTEM }}>
+          {children}
+        </ThemeStoreProvider>
+      ),
+    })
 
     expect(result.current.themeMode).toBe(THEME_MODE.SYSTEM)
     expect(result.current.theme).toBe(THEME.DARK)

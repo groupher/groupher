@@ -3,7 +3,12 @@ defmodule GroupherServer.Test.CMS.Press do
 
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.CMS
+  alias GroupherServer.{CMS, Test}
+  alias Test.CIPhase
+
+  setup context do
+    CIPhase.track(context, "press.test")
+  end
 
   alias CMS.Model.{
     ArticleStats,
@@ -20,7 +25,9 @@ defmodule GroupherServer.Test.CMS.Press do
   alias GroupherServerWeb.Schema
 
   setup do
-    {community, post, attrs, user} = mock_article(:post)
+    {community, post, attrs, user} =
+      CIPhase.measure("press.fixture", fn -> mock_article(:post) end)
+
     {:ok, ~m(community post attrs user)a}
   end
 
