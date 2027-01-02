@@ -84,7 +84,7 @@ test('首次基线缺策略时固定完整目标，不能用全域标签掩盖�
   assert.ok(browser.includes('needs: [plan, browser-plan, prepare-dev]'))
   assert.ok(!browser.includes('prepare-test'))
   const backend = entry.split('\n  backend-test:\n')[1].split('\n  backend-contracts:')[0]
-  assert.ok(backend.includes('needs: [plan, prepare-test]'))
+  assert.ok(backend.includes('needs: [plan, prepare-test, backend-plan]'))
   assert.ok(!backend.includes('prepare-dev'))
   assert.ok(entry.includes('ci-scope: operations'))
   assert.ok(entry.includes("stage: ${{ needs.plan.outputs.browser == 'true' && 'all' || 'compile' }}"))
@@ -102,4 +102,26 @@ test('Browser计划先用原生安装生成GraphQL，独立汇总保留完整核
   assert.ok(
     readFileSync('package.json', 'utf8').includes('"postinstall": "pnpm run graphql:codegen"'),
   )
+})
+
+test('Community 统一验证构建 execution checkout，独立构建保留原身份', () => {
+  const source = read('build-community')
+  assert.ok(source.includes("ref: ${{ inputs.ci-plan-id != '' && github.sha || github.event.pull_request.head.sha || github.sha }}"))
+  assert.ok(source.includes('VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD)'))
+  assert.ok(source.includes('run: node scripts/ci/frontend-receipt.mjs'))
+})
+
+test('后端清单与编译并行，前端扇出等待已有Browser规划且保持失败隔离', () => {
+  const block = (name) => entry.split(`\n  ${name}:\n`)[1].split(/\n  [\w-]+:/)[0]
+  assert.match(block('backend-plan'), /needs: plan\n/)
+  assert.match(block('backend-plan'), /ci-scope: plan/)
+  assert.doesNotMatch(block('backend-plan'), /prepare-test/)
+  assert.match(block('backend-test'), /needs: \[plan, prepare-test, backend-plan\]/)
+  assert.match(block('backend-test'), /needs.backend-plan.result == 'success'/)
+  assert.match(block('backend-test'), /shared-plan: true/)
+  for (const output of ['matrix', 'attempt'])
+    assert.ok(block('backend-test').includes(`needs.backend-plan.outputs.${output}`))
+  assert.match(block('frontend'), /needs: \[plan, browser-plan\]/)
+  assert.match(block('frontend'), /!cancelled\(\) && needs.plan.result == 'success'/)
+  assert.doesNotMatch(block('frontend'), /needs.browser-plan.result/)
 })

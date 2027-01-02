@@ -118,12 +118,16 @@ jobs:
       - uses: ./.github/actions/setup-bun-runtime
       - name: Prepare native scenario discovery dependencies
         run: pnpm install --frozen-lockfile
-      - name: Restore scheduling observations from the previous successful browser run
+      - name: Restore scheduling observations from a successful browser artifact
         env:
           GH_TOKEN: ${{ github.token }}
+          HISTORY_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           mkdir -p "$RUNNER_TEMP/browser-history"
-          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pr-verification.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+          # 浏览器成功即可复用；其他域失败不应使双worker调度历史永久停留在仓库基线。
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pr-verification.yml --branch "$HISTORY_BRANCH" --status completed --limit 10 --json databaseId --jq '[.[].databaseId]' || echo '[]')
+          artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=browser-timing-history&per_page=100" || echo '{"artifacts":[]}')
+          run=$(printf '%s' "$artifacts" | jq -r --argjson runs "$runs" '[.artifacts[] | select(.expired == false and (.workflow_run.id as $id | $runs | index($id)))] | sort_by(.created_at) | last | .workflow_run.id // empty')
           if [ -n "$run" ]; then
             gh run download "$run" --repo "$GITHUB_REPOSITORY" --name browser-timing-history --dir "$RUNNER_TEMP/browser-history" || true
           fi

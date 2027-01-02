@@ -43,12 +43,26 @@ on:
       ci-scope:
         type: string
         default: all
+      shared-plan:
+        type: boolean
+        default: false
+      backend-matrix:
+        type: string
+        default: ''
+      backend-attempt:
+        type: string
+        default: ''
       shared-database:
         type: boolean
         default: false
       shared-compiled:
         type: boolean
         default: false
+    outputs:
+      matrix:
+        value: ${{ jobs.plan.outputs.matrix }}
+      attempt:
+        value: ${{ jobs.plan.outputs.attempt }}
 
 concurrency:
   group: backend-${{ inputs.ci-scope || 'all' }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
@@ -258,7 +272,7 @@ jobs:
           pnpm exec playwright test -c frontend/e2e/playwright.config.ts --reporter=list
 
   plan:
-    if: inputs.ci-scope == 'all' || inputs.ci-scope == 'test'
+    if: inputs.ci-scope == 'plan' || (!inputs.shared-plan && (inputs.ci-scope == 'all' || inputs.ci-scope == 'test'))
     name: Plan native backend capabilities
     runs-on: ubuntu-latest
     outputs:
@@ -299,7 +313,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      matrix: ${{ fromJSON(inputs.shared-plan && inputs.backend-matrix || needs.plan.outputs.matrix) }}
     env:
       CI_SHARED_COMPILED: 'true'
       APP_ENV: test
@@ -315,7 +329,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: backend-plan-${{ needs.plan.outputs.attempt }}
+          name: backend-plan-${{ inputs.shared-plan && inputs.backend-attempt || needs.plan.outputs.attempt }}
       - *setup_beam
       - uses: pnpm/setup@v3
         if: matrix.javascript
@@ -421,11 +435,12 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
           CI_PLAN_JSON: ${{ inputs.ci-plan }}
           CI_SCOPE: ${{ inputs.ci-scope }}
+          SHARED_PLAN: ${{ inputs.shared-plan }}
         run: |
           node --input-type=module <<'JS'
           const results=JSON.parse(process.env.RESULTS)
           const caps=process.env.CI_PLAN_JSON ? JSON.parse(process.env.CI_PLAN_JSON).targets.backendCapabilities : ['native','validate','integration','contracts','search']
-          if(results.plan.result!=='success') throw Error('backend plan failed')
+          if(results.plan.result!==(process.env.SHARED_PLAN==='true'?'skipped':'success')) throw Error('backend plan failed')
           for(const [cap,job] of Object.entries({native:'test',validate:'validate',integration:'integration',contracts:'contracts',search:'search'})) {
             const active=process.env.CI_SCOPE==='all'||['native','integration','search'].includes(cap)
             const expected=active&&caps.includes(cap)?'success':'skipped'
@@ -435,7 +450,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: backend-plan-${{ needs.plan.outputs.attempt }}
+          name: backend-plan-${{ inputs.shared-plan && inputs.backend-attempt || needs.plan.outputs.attempt }}
       - uses: actions/download-artifact@v8
         with:
           pattern: backend-shard-*

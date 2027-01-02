@@ -106,7 +106,7 @@ jobs:
             ${{ runner.temp }}/ci-plan.json.frontend-analysis.json
           if-no-files-found: error
       - name: Validate planner and independent receipt contracts
-        run: node --test scripts/ci/pr-plan.test.mjs scripts/ci/pr-workflows.test.mjs
+        run: node --test scripts/ci/pr-plan.test.mjs scripts/ci/pr-coverage.test.mjs scripts/ci/pr-workflows.test.mjs
       - name: Compare historical PR forecasts with full native coverage
         run: node scripts/ci/pr-shadow.mjs "$RUNNER_TEMP/ci-plan-shadow.json"
       - uses: actions/upload-artifact@v7
@@ -146,14 +146,27 @@ jobs:
       ci-scope: dev
       shared-compiled: true
 
+  backend-plan:
+    needs: plan
+    if: needs.plan.outputs.backend == 'true'
+    uses: ./.github/workflows/backend-tests.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+      ci-scope: plan
+      shared-compiled: true
+
   backend-test:
-    needs: [plan, prepare-test]
-    if: ${{ !cancelled() && needs.plan.outputs.backend == 'true' && needs.prepare-test.result == 'success' }}
+    needs: [plan, prepare-test, backend-plan]
+    if: ${{ !cancelled() && needs.backend-plan.result == 'success' && needs.plan.outputs.backend == 'true' && needs.prepare-test.result == 'success' }}
     uses: ./.github/workflows/backend-tests.yml
     with:
       ci-plan: ${{ needs.plan.outputs.plan }}
       ci-plan-id: ${{ needs.plan.outputs.id }}
       ci-scope: test
+      shared-plan: true
+      backend-matrix: ${{ needs.backend-plan.outputs.matrix }}
+      backend-attempt: ${{ needs.backend-plan.outputs.attempt }}
       shared-compiled: true
       shared-database: ${{ contains(fromJSON(needs.plan.outputs.plan).targets.backendCapabilities, 'native') }}
 
@@ -246,8 +259,9 @@ jobs:
       ci-plan-id: ${{ needs.plan.outputs.id }}
 
   frontend:
-    needs: plan
-    if: needs.plan.outputs.frontend == 'true'
+    # Browser 规划先占用 runner；规划失败不阻断独立前端检查。
+    needs: [plan, browser-plan]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.frontend == 'true' }}
     uses: ./.github/workflows/frontend-linter.yml
     with:
       ci-plan: ${{ needs.plan.outputs.plan }}
@@ -441,7 +455,7 @@ jobs:
   coverage:
     name: Reconcile planned verification coverage
     if: always()
-    needs: [plan, prepare-dev, prepare-test, backend-dev, backend-test, backend-contracts, backend, browser-plan, browser-execution, browser, graphql-schema, graphql-replay, graphql-operations, performance, release, vitest, frontend, e2e, build-apply, build-community, build-landing, build-workspace, build-press, documentation, graphql, health, route, devhub, icons, edge, apiworker, assets, status, iconsrelease, typecheck]
+    needs: [plan, prepare-dev, prepare-test, backend-plan, backend-dev, backend-test, backend-contracts, backend, browser-plan, browser-execution, browser, graphql-schema, graphql-replay, graphql-operations, performance, release, vitest, frontend, e2e, build-apply, build-community, build-landing, build-workspace, build-press, documentation, graphql, health, route, devhub, icons, edge, apiworker, assets, status, iconsrelease, typecheck]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

@@ -40,6 +40,8 @@ const required = (file, id, inputs = {}) => {
   if (file.endsWith('/backend-prepare.yml'))
     return (inputs.stage || 'all') === 'all' || id === inputs.stage
   if (file.endsWith('/backend-tests.yml')) {
+    if (id === 'plan')
+      return scope === 'plan' || (!inputs['shared-plan'] && ['all', 'test'].includes(scope))
     if (['setup_dev', 'setup_test'].includes(id))
       return (
         !inputs['shared-compiled'] &&
@@ -63,6 +65,7 @@ const required = (file, id, inputs = {}) => {
         plan.domains.browser.selected ||
         plan.graphqlSchema
       )
+    if (id === 'backend-plan') return plan.domains.backend.selected
     if (id === 'backend-dev') return plan.targets.backendCapabilities.includes('validate')
     if (id === 'backend-test')
       return plan.targets.backendCapabilities.some((x) =>

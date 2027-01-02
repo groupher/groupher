@@ -109,7 +109,7 @@ export function auditCoverage(plan, needs, receipts, identity) {
             Number(r.attempt) > Number(identity.attempt)))
       )
         errors.push(`${receiptDomain}/${target}: revision-drift`)
-      if (r.actualRevision && r.actualRevision !== plan.execution)
+      if ((receiptDomain === 'builds' || r.actualRevision) && r.actualRevision !== plan.execution)
         errors.push(`${receiptDomain}/${target}: actual-checkout-drift`)
       for (const command of commands) {
         const value = Array.isArray(r.commands)

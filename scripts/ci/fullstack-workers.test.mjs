@@ -16,6 +16,35 @@ test('Home 观测配置保存在工作区外，固定计划检查不受影响', 
   }
 })
 
+test('浏览器历史按当前分支的完成运行与成功产物匹配，不要求其他域成功', () => {
+  const step = workflow.match(/- name: Restore scheduling observations[^]*?\n      - name:/)[0]
+  assert(step.includes('--branch "$HISTORY_BRANCH" --status completed --limit 10'))
+  assert(step.includes('actions/artifacts?name=browser-timing-history&per_page=100'))
+  assert(step.includes('.expired == false'))
+  assert(step.includes('$runs | index($id)'))
+  assert(!step.includes('--status success'))
+  assert.equal((step.match(/gh run download/g) || []).length, 1)
+  const filter = step.match(/jq -r --argjson runs "\$runs" '([^']+)'/)[1]
+  const artifact = (id, created_at, expired = false) => ({
+    workflow_run: { id },
+    created_at,
+    expired,
+  })
+  const result = spawnSync('jq', ['-r', '--argjson', 'runs', '[10,11]', filter], {
+    input: JSON.stringify({
+      artifacts: [
+        artifact(10, '2027-01-01'),
+        artifact(11, '2027-01-02'),
+        artifact(12, '2027-01-03'),
+        artifact(10, '2027-01-04', true),
+      ],
+    }),
+    encoding: 'utf8',
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.stdout.trim(), '11')
+})
+
 const expression = workflow
   .match(/SCENARIO_E2E_WORKERS: \$\{\{ (.+) \}\}/)[1]
   .replace(/inputs\.([a-z]+(?:-[a-z]+)+)/g, (_, key) => `inputs['${key}']`)

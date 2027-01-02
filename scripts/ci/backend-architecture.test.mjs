@@ -370,3 +370,22 @@ test('SQL 缓存只保存编译签收快照，不归档测量写入的 Mix 清�
     assert.match(workflow.slice(save, workflow.indexOf('      - name:', save + 1)), /uses: actions\/cache\/save@v6/)
   }
 })
+
+test('共享原生计划复用矩阵和原attempt，独立入口仍生成与核销计划', () => {
+  const source = readFileSync('.github/workflows/backend-tests.yml', 'utf8')
+  const block = (name) => source.split(`\n  ${name}:\n`)[1].split(/\n  [\w-]+:/)[0]
+  assert.match(block('plan'), /inputs.ci-scope == 'plan' \|\| \(!inputs.shared-plan/)
+  assert.match(
+    block('test'),
+    /inputs.shared-plan && inputs.backend-matrix \|\| needs.plan.outputs.matrix/,
+  )
+  for (const name of ['test', 'reconcile'])
+    assert.match(
+      block(name),
+      /backend-plan-\$\{\{ inputs.shared-plan && inputs.backend-attempt \|\| needs.plan.outputs.attempt \}\}/,
+    )
+  assert.match(block('reconcile'), /SHARED_PLAN: \$\{\{ inputs.shared-plan \}\}/)
+  assert.ok(block('reconcile').includes("process.env.SHARED_PLAN==='true'?'skipped':'success'"))
+  assert.match(source, /matrix:\n        value: \$\{\{ jobs.plan.outputs.matrix \}\}/)
+  assert.match(source, /attempt:\n        value: \$\{\{ jobs.plan.outputs.attempt \}\}/)
+})
