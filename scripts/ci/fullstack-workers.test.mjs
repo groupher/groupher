@@ -315,6 +315,8 @@ test('真实浅仓库按需加深，超长历史与分叉仍完整恢复累计�
 
 test('Inbox 原生检查跟随实际文件归属，不再固定第1片', () => {
   assert(workflow.includes('SCENARIO_INBOX_CASES:'))
+  // setup-bun-runtime 将 node 链接到 Bun，node 别名会把标准输入标记当作文件名。
+  assert.doesNotMatch(workflow, /node --input-type=module - <</)
   assert(
     workflow.includes('const requirements = shardRequirements(plan, process.env.CI_BROWSER_SHARD)'),
   )

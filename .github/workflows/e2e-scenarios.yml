@@ -339,7 +339,7 @@ jobs:
         env:
           CI_BROWSER_SHARD: ${{ matrix.shard }}
         run: |
-          node --input-type=module - <<'NODE'
+          bun - <<'NODE'
           import { readFileSync, appendFileSync } from 'node:fs'
           import { shardRequirements } from './frontend/e2e/ci/runtime-plan.mjs'
           const plan = JSON.parse(readFileSync('.playwright/scenarios/browser-shard-plan.json'))
