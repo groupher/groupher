@@ -1,5 +1,7 @@
 import { expect, test } from '../../../fixtures/users'
 
+test.use({ siteApps: ['community'] })
+
 test(
   'a guest opens the home docs landing page and reads the FAQ section',
   { annotation: { type: 'e2e-key', description: 'community.doc.read' } },

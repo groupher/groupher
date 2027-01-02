@@ -18,6 +18,7 @@ const monitor = '**/workspace/monitor.live.spec.ts'
 export default defineConfig({
   testDir: './scenarios',
   globalSetup: './ci/prepare.ts',
+  globalTeardown: './ci/teardown.ts',
   ...selection,
   // 仅 CI 双 worker 提前调度 Monitor；本地和单 worker 保留完整 fullstack 入口。
   projects:

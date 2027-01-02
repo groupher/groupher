@@ -52,17 +52,27 @@ Hooks do not cover all tests or all workspaces. Formatter and lint jobs use `sta
 
 各 workspace 的 `type-check` 使用 Bun 1.5.0 的 `bun check`，运行整项目检查，并保留路由树、Worker 类型等已有生成步骤。TypeScript 继续提供编译产物和工具所需的编译器接口。`TYPECHECK_PARITY=1` 可以在同一入口依次运行原生 TypeScript 与 Bun，核对诊断位置、错误编号、消息及成功状态。 [Typecheck parity](../../../.github/workflows/typecheck-parity.yml) 在检查器实现及依赖版本变更的 PR 上检查所有 workspace，也支持手动触发。
 
-验证类 Workflow 使用 PR 与 dev/main push 避免同一 feature 分支提交重复执行；普通 PR 仍使用原有的路径过滤和检查名称。
+验证类 Workflow 使用 PR 与 dev/main push 避免同一 feature 分支提交重复执行；PR 由统一可信 Planner 入口选择领域与目标，原有五个必需检查名称由独立 Coverage 核销后给出结果。独立发布仍沿用自身路径边界。
 
 ## 前端质量与 Vitest CI
 
-[前端 CI 模块指南](../../../scripts/ci/FRONTEND.md)记录统一质量命令、构建与 Worker dry-run 复用、收据、分片和独立重跑方式。[Frontend quality](../../../.github/workflows/frontend-linter.yml)按六个应用各安装一次依赖，依次执行 `lint`、`format:check` 和 `type-check`。其中一项失败仍执行其余项，并保留每项退出码、耗时和原检查映射。React Doctor 保留独立诊断与产物。原 `frontend-typecheck.yml` 的全部检查与 dev/main push 范围合入质量入口，质量入口也支持手动全量运行。
+[前端 CI 模块指南](../../../scripts/ci/FRONTEND.md)记录统一质量命令、构建与 Worker dry-run 复用、收据、分片和独立重跑方式。[Frontend quality](../../../.github/workflows/frontend-linter.yml)按受信计划选中的应用各安装一次依赖，依次执行 `lint`、`format:check` 和 `type-check`。其中一项失败仍执行其余项，并保留每项退出码、耗时和原检查映射。React Doctor 保留受影响应用的独立诊断与产物。质量与诊断各限制最多两个并发目标，减少短任务抢占长链准备。原 `frontend-typecheck.yml` 的全部检查与 dev/main push 范围合入质量入口，质量入口也支持手动全量运行。
 
-[Frontend Vitest](../../../.github/workflows/frontend-vitest.yml)由统一 PR 计划调用，保留 dev/main push、merge queue、夜间与手动入口。容量规划读取最近成功 dev 运行的文件历史耗时，缺失时使用仓库基线；总历史执行成本按每片 45 秒目标分配为 1–8 片。历史不可读取时保守使用四片。这个目标只决定调度容量，不是性能预算，也不保证 GitHub 启动优先级。
+[Frontend Vitest](../../../.github/workflows/frontend-vitest.yml)由统一 PR 计划调用，保留 dev/main push、夜间与手动全量入口。受信计划允许可靠的独立测试直接选择文件；受审计的应用生产源码使用 Git 双侧静态依赖闭包，并把所有未知依赖的原生测试消费者强制纳入必跑集合。共享配置、缺失分析证据或无法核对完整原生根清单时回退全量，不能忽略生成、动态或文件读取缺口。容量规划按两个 worker 的历史执行成本和准备成本分配 1–2 片，完整执行与覆盖核销始终以本轮原生文件清单为准。
 
-每片各自安装依赖并枚举当前提交的原生完整测试文件，按历史耗时由大到小分配，新文件取历史中位值。每片两个 worker。汇总按实际片数核对计划、提交和完整文件身份，要求所有文件恰好执行一次；失败、漏采、重复、缺片与不一致计划均失败。PR 的 Vitest 原生 changed 结果与独立 TestGraph 探针继续报告候选集合和漏选失败，正式执行仍覆盖全量。成功且采集完整时发布下一轮历史。
+每片两个 worker。汇总核对计划、提交和本轮实际文件身份，要求选中文件恰好执行一次；失败、漏采、重复、缺片与不一致计划均失败。受信计划为 `full-suite` 时要求完整原生清单，局部计划必须与授权文件逐项相等。原生 changed 结果与独立 TestGraph 探针继续保留候选集合和漏选失败报告；不能独立授权免检。成功且采集完整时发布下一轮历史。
 
 [Frontend Vitest CI experiment](../../../.github/workflows/frontend-vitest-report.yml)保留独立手动 1/4/8 片对照。历史观测只能支持调度取舍，当前动态矩阵、准备复用及最终 PR 墙钟必须以同一集成版本的运行证据验收；工作树实现不代表已通过 CI。
+
+## Browser 服务与业务快照
+
+业务选测和服务需求分别核销：完整 Browser 入口仍覆盖 20 个原生文件、41 个场景 key，服务按声明闭包分组。一个场景可以声明多个原生文件；分片启动前逐文件验证 spec、fixture、启动配置、registry 和布局源码的身份摘要，独立复算 `runtimeDigest` 与服务集合。缺声明或未知基础设施输入扩大服务，不能仅凭 PR 自己声明服务不需要。
+
+`service-processes.jsonl` 保留真实 child PID、端口、run、head 与退出记录；准备收据要求实际启动集合恰好等于计划，汇总再次核对摘要、缺失、重复及退出。Community-only 片不能借用已有 Workspace listener。Home 次数来自公共入口全流程观测，恢复前开始，覆盖探针、测试、fixture 清理与服务退出，闭合并核对原始 ledger 后才签收；pending 或缺证失败。
+
+本地 Dev Hub 隔离库运行与 Actions 原生启动、Docker PostgreSQL 版本及 artifact 传输分别记录，不把本地等价场景或离线成本模型写成真实 CI 通过。
+
+本地私有成员 fixture 的 ID 仅从授权 Dev Hub `dbinspect` 只读观测取得，核对 active run、owner 社区、member alias 和 login；公开 User 返回契约不增加 ID。sharedAuth 的本地域从实际受管 Auth Cookie 配置取得，并核对 secondary 身份及目标域，错误 checkout、域或 Auth 配置均拒绝。CI 继续使用原用户返回和既有六旗标守卫，不调用本地 dbinspect 或放宽隔离。
 
 ## Reporting
 

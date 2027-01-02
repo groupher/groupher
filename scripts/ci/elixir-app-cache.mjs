@@ -34,7 +34,7 @@ export function inputs(root, env = process.env, toolchain) {
     { cwd: root, encoding: 'utf8' },
   )
     .split('\0')
-    .filter(Boolean)
+    .filter((file) => file && existsSync(path.join(root, file)))
     .sort()
   const variables = new Set([
     'MIX_ENV',
@@ -51,6 +51,7 @@ export function inputs(root, env = process.env, toolchain) {
   let includeTests = false
   const scriptInputs = []
   const scriptFiles = []
+  const fileVariables = new Map()
   const allEntries = files.map((file) => {
     const target = path.join(root, file)
     if (!lstatSync(target).isFile()) throw new Error(`缓存输入必须为普通文件：${file}`)
@@ -79,10 +80,12 @@ export function inputs(root, env = process.env, toolchain) {
       scriptFiles.push({ file, hash })
     }
     // DB_NAME 和运行 ID 只用于隔离运行时配置，不参与编译缓存身份。
+    const referenced = []
     for (const match of content
       .toString()
       .matchAll(/System\.(?:get_env|fetch_env!)\s*\(\s*"([A-Z][A-Z0-9_]*)"/g))
-      variables.add(match[1])
+      referenced.push(match[1])
+    fileVariables.set(file, referenced)
     return { file, hash }
   })
   if (mixEnv === 'dev' && !includeTests && scriptInputs.length) {
@@ -104,6 +107,7 @@ export function inputs(root, env = process.env, toolchain) {
     }
   }
   const entries = includeTests ? allEntries : allEntries.filter(({ file }) => !runtimeTest(file))
+  for (const { file } of entries) for (const name of fileVariables.get(file)) variables.add(name)
   variables.delete('DB_NAME')
   variables.delete('GITHUB_RUN_ID')
   const environment = Object.fromEntries(
@@ -134,6 +138,13 @@ export function inputs(root, env = process.env, toolchain) {
     version: identity.version,
     entries,
     key: digest(JSON.stringify(identity)),
+    // 只允许相同工具链、环境和编译配置的历史应用交给 Mix 增量判断。
+    incrementalKey: digest(JSON.stringify({
+      ...identity,
+      entries: entries.filter(({ file }) =>
+        /^backend\/api\/(?:config\/|mix\.(?:exs|lock)$|\.tool-versions$)/.test(file),
+      ),
+    })),
   }
 }
 
@@ -148,7 +159,12 @@ export function cachePaths(root, mixEnv = 'dev') {
   return { app, manifest: path.join(app, '.ci-inputs.json') }
 }
 
-/** 仅在内容身份和编译产物完整时还原输入时间；失配删除应用后正常编译。 */
+const mixManifests = (app) => existsSync(path.join(app, '.mix'))
+  ? readdirSync(path.join(app, '.mix')).filter((file) => lstatSync(path.join(app, '.mix', file)).isFile()).sort()
+      .map((file) => ({ file, hash: digest(readFileSync(path.join(app, '.mix', file))) }))
+  : []
+
+/** 身份与产物完整时复用未变输入时间；兼容源码差异交给 Mix 增量判断。 */
 export function restore(root, current) {
   const { app, manifest } = cachePaths(root, current.mixEnv)
   let saved
@@ -165,6 +181,12 @@ export function restore(root, current) {
     )
   )
     saved = undefined
+  if (process.env.CI_SHARED_COMPILED === 'true') {
+    const identity = saved?.provenance
+    const execution = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim()
+    if (!identity || identity.execution !== execution || identity.run !== process.env.GITHUB_RUN_ID || !Number.isInteger(identity.attempt) || identity.attempt < 1 || identity.attempt > Number(process.env.GITHUB_RUN_ATTEMPT || 1) || saved.key !== current.key)
+      throw Error('shared compilation run, execution, attempt or input mismatch')
+  }
   const beams = existsSync(path.join(app, 'ebin'))
     ? readdirSync(path.join(app, 'ebin'))
         .filter((file) => file.endsWith('.beam'))
@@ -173,14 +195,14 @@ export function restore(root, current) {
   if (
     !existsSync(path.join(app, '.mix/compile.elixir')) ||
     !beams.length ||
+    JSON.stringify(mixManifests(app)) !== JSON.stringify(saved?.mixManifests) ||
     JSON.stringify(
       beams.map((file) => ({ file, hash: digest(readFileSync(path.join(app, 'ebin', file))) })),
     ) !== JSON.stringify(saved?.beams) ||
     saved?.version !== current.version ||
-    saved?.key !== current.key ||
-    JSON.stringify(saved?.entries?.map(({ file, hash }) => ({ file, hash }))) !==
-      JSON.stringify(current.entries)
+    saved?.incrementalKey !== current.incrementalKey
   ) {
+    if (process.env.CI_SHARED_COMPILED === 'true') throw Error('shared compilation manifest or BEAM integrity mismatch')
     rmSync(app, { recursive: true, force: true })
     return false
   }
@@ -189,15 +211,22 @@ export function restore(root, current) {
       ({ mtimeMs }) => !Number.isFinite(mtimeMs) || mtimeMs < 0 || mtimeMs > 8.64e15,
     )
   ) {
+    if (process.env.CI_SHARED_COMPILED === 'true') throw Error('shared compilation manifest or BEAM integrity mismatch')
     rmSync(app, { recursive: true, force: true })
     return false
   }
-  for (const { file, mtimeMs } of saved.entries) {
+  const exact = saved.key === current.key &&
+    JSON.stringify(saved.entries.map(({ file, hash }) => ({ file, hash }))) === JSON.stringify(current.entries)
+  const previous = new Map(saved.entries.map((entry) => [entry.file, entry]))
+  for (const { file, hash } of current.entries) {
+    const savedEntry = previous.get(file)
+    if (!savedEntry || savedEntry.hash !== hash) continue
+    const { mtimeMs } = savedEntry
     if (!/\.(?:exs?|eex|heex|json|po|pot)$/.test(file) && !file.endsWith('/mix.lock')) continue
     const target = path.join(root, file)
     utimesSync(target, statSync(target).atime, new Date(mtimeMs))
   }
-  return true
+  return exact
 }
 
 /** 成功编译后保存输入时间和 BEAM 清单，供下一次精确命中验证。 */
@@ -209,6 +238,12 @@ export function record(root, current) {
     manifest,
     JSON.stringify({
       ...current,
+      provenance: process.env.GITHUB_ACTIONS === 'true' ? {
+        execution: execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim(),
+        run: process.env.GITHUB_RUN_ID,
+        attempt: Number(process.env.GITHUB_RUN_ATTEMPT || 1),
+      } : null,
+      mixManifests: mixManifests(app),
       beams: readdirSync(path.join(app, 'ebin'))
         .filter((file) => file.endsWith('.beam'))
         .sort()
@@ -225,12 +260,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
   const current = inputs(root)
   switch (process.argv[2]) {
+    case 'incremental-key':
+      console.log(current.incrementalKey)
+      break
     case 'key':
       console.log(current.key)
       break
     case 'restore':
       console.log(
-        `Elixir application cache: ${restore(root, current) ? 'validated' : 'cold compile'}`,
+        `Elixir application cache: ${restore(root, current) ? 'validated' : 'incremental or cold compile'}`,
       )
       break
     case 'record':

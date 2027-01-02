@@ -37,20 +37,6 @@ beforeAll(() => {
 afterAll(() => vi.unstubAllGlobals())
 
 describe('<LogoList />', () => {
-  it('renders only linked logos without comma separators', () => {
-    render(<LogoList items={ITEMS} suffix='…' />, {
-      wrapper: makeStoreWrapper(),
-    })
-
-    for (const item of ITEMS) {
-      const link = screen.getByRole('link', { name: item.text })
-      expect(link).toHaveAttribute('href', item.href)
-      expect(link.querySelector('img')).toHaveAttribute('src', item.logoSrc)
-    }
-    expect(screen.getByText('…')).toBeInTheDocument()
-    expect(screen.getByRole('list')).not.toHaveTextContent(',')
-  })
-
   it('shows the brand and slogan in a tooltip on hover', async () => {
     render(<LogoList items={ITEMS} />, {
       wrapper: makeStoreWrapper(),

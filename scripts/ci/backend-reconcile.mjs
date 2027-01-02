@@ -1,13 +1,14 @@
-import { backendInventory } from './backend-inventory.mjs'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+
+import { backendInventory } from './backend-inventory.mjs'
 const plan = JSON.parse(readFileSync('backend-plan.json'))
 const { id, ...payload } = plan
 if (createHash('sha256').update(JSON.stringify(payload)).digest('hex') !== id)
   throw Error('native plan digest mismatch')
 const native = backendInventory().files
-if (JSON.stringify(native) !== JSON.stringify(plan.files))
+if (JSON.stringify(native) !== JSON.stringify(plan.nativeInventory.files))
   throw Error('plan does not cover native test inventory')
 const seen = new Set(),
   identities = new Set(),
@@ -40,7 +41,7 @@ for (const dir of readdirSync('backend-artifacts')) {
 for (const { root, receipt } of latest.values()) {
   const actualInventory = JSON.parse(readFileSync(join(root, 'backend-native-inventory.json')))
   if (
-    JSON.stringify(actualInventory.files) !== JSON.stringify(plan.files) ||
+    JSON.stringify(actualInventory.files) !== JSON.stringify(plan.nativeInventory.files) ||
     JSON.stringify(actualInventory.helpers) !== JSON.stringify(plan.nativeInventory.helpers)
   )
     throw Error('authoritative Mix inventory differs from plan')
@@ -137,6 +138,16 @@ writeFileSync(
     attempt: Number(process.env.GITHUB_RUN_ATTEMPT || 1),
     domain: 'backend',
     backendPlanId: plan.id,
+    ciScope: process.env.CI_SCOPE || 'all',
+    capabilities: (process.env.CI_PLAN_JSON
+      ? JSON.parse(process.env.CI_PLAN_JSON).targets.backendCapabilities
+      : ['native', 'validate', 'integration', 'contracts', 'search']
+    ).filter(
+      (cap) =>
+        !process.env.CI_SCOPE ||
+        process.env.CI_SCOPE === 'all' ||
+        ['native', 'integration', 'search'].includes(cap),
+    ),
     files: [...seen].sort(),
     shards,
     phases,

@@ -4,7 +4,7 @@
 
 ## 质量与命令收据
 
-[`frontend-linter.yml`](../../.github/workflows/frontend-linter.yml)承担 Core、Workspace、Community、Apply、Landing、Inspire Me 六个目标的质量检查，替代独立 `frontend-typecheck.yml`。每个目标安装一次依赖，由 [`frontend-quality.mjs`](frontend-quality.mjs)执行三项原生 workspace 命令：`lint`、`format:check`、`type-check`。失败不短路，其余命令仍执行；任何非零退出均使目标失败。React Doctor 独立运行并保留诊断、annotation 和 JSON，不写 PR 评论。
+[`frontend-linter.yml`](../../.github/workflows/frontend-linter.yml)承担 Core、Workspace、Community、Apply、Landing、Inspire Me 六个可选目标的质量检查；受信计划的 `targets.frontend` 和 `targets.reactDoctor` 分别决定执行目标，替代独立 `frontend-typecheck.yml`。每个目标安装一次依赖，由 [`frontend-quality.mjs`](frontend-quality.mjs)执行三项原生 workspace 命令：`lint`、`format:check`、`type-check`。失败不短路，其余命令仍执行；任何非零退出均使目标失败。React Doctor 独立运行并保留诊断、annotation 和 JSON，不写 PR 评论。
 
 [`worker-contract.yml`](../../.github/workflows/worker-contract.yml)以相同执行器分别检查 Route Contract 与 Edge Router；每目标安装一次依赖并执行 `lint`、`type-check`、`test`。此处复用准备，不复用测试结果。
 
@@ -20,15 +20,25 @@ Apply 的图标许可证、Workspace 的生产 Auth 端点测试、Community 的
 
 ## Vitest 与浏览器
 
-[`frontend-vitest.yml`](../../.github/workflows/frontend-vitest.yml)用 [`frontend-vitest-matrix.mjs`](frontend-vitest-matrix.mjs)按成功 dev 历史总成本决定 1–8 片，缺历史则使用仓库实测基线或保守四片。每片独立枚举完整原生清单，以 [`frontend-vitest-report.mjs`](frontend-vitest-report.mjs)平衡文件成本并核销当前实际片数。候选选测与 TestGraph 仍是旁路报告；不能代替全量文件执行。`ci-vitest-receipt`同时携带统一身份、计划和完整核销报告。
+[`frontend-vitest.yml`](../../.github/workflows/frontend-vitest.yml)用 [`frontend-vitest-matrix.mjs`](frontend-vitest-matrix.mjs)按成功 dev 历史总成本决定 1–2 片，按双 worker 总执行成本折算并保留每片 120 秒执行预算；缺历史使用一片保守执行。每片独立枚举完整原生清单，以 [`frontend-vitest-report.mjs`](frontend-vitest-report.mjs)平衡文件成本并核销当前实际片数。仅受信 Planner 已证明的独立新增/修改测试使用精确文件列表；生产源码、共享依赖、删除及证据不足仍全量。原生枚举先确认每个目标存在，分片核销拒绝漏跑、重复和失败。TestGraph 保留全量路径旁路报告，不自行授权免检。`ci-vitest-receipt`同时携带统一身份、计划和完整核销报告。
 
-[`e2e-scenarios.yml`](../../.github/workflows/e2e-scenarios.yml)保持 `--full-e2e`、四个独立 runner 与每片双 worker。每片消费同一个历史输入，依据当前 `.live.spec.ts` 文件清单生成确定的成本分配；Monitor/Inbox 固定首片，BS2 与 BS3 保留第 2/3 片的角色隔离和恢复验证。历史只是容量观测：缺失、损坏或不是双 worker 时，使用仓库保存的 R25–28 成功双 worker 原生报告文件耗时中位数和 R25–27 固定阶段成本；新的文件取历史中位数，仍全部加入分片。历史来源与降级写入分片计划。模型按两 worker、文件内串行、Monitor 项目优先和原生文件顺序估算片尾，不按文件数量或测试数量均分。每片先生成未分片的 Playwright 原生 inventory，汇总比对所有清单、分配与实际场景键，要求每个场景恰好成功一次，拒绝漏跑、重复、错片、重试与缺报告。[Registry](../../scenarios/registry)中已审阅的 About、Doc、Changelog、Kanban、Post 游客读取通过 `checks.e2e.runtime`声明 Community 服务、home 数据和测试/共享准备源码摘要。声明随原有场景计划传播，分片再独立核验来源摘要和依赖闭包。Community 传递依赖 Auth/Phoenix，home Seed 也要求这三项服务。闭包归组还须通过历史成本比较：最长片与总成本均不劣才采用，避免廉价游客文件独占 runner 挤占全栈容量。当前完整 41 场景的历史模型拒绝将五游客文件独立成片，因此完整场景仍使用四个全栈环境；需要的场景集合形成有利闭包时才省去 Workspace 与该片 Inbox/Search 准备。任一未知/歧义场景、源码摘要变化、生产依赖路径变化、缺少可信变更计划均回退全部四服务与原始数据前置。新增写入、角色或跨应用动作前须重新审阅声明和来源证据，不能仅更新摘要放行。每片仍保留独立数据库和基础迁移，home 数据由原生 Seed 实际准备，运行收据记录服务、前置数据及准备成功事实；没有共享可写数据库。
+[`e2e-scenarios.yml`](../../.github/workflows/e2e-scenarios.yml)保持 `--full-e2e` 与每片双 worker。layout 一次生成完整场景计划和成本分片并上传同 run 产物，每片只消费这份计划。容量比较 2、3、4 片，在 240 秒领域模型预算内选 runner 总成本最低的方案；没有达标候选则选最短尾部。每片准备成本默认假设 60 秒，计划明确记录估计和所有候选，不能当作线上承诺。Monitor/Inbox 固定首片，BS2 固定第 2 片，BS3 固定第 3 片；两片时 BS3 与 BS2 在第 2 片串行，模型计入合并的额外阶段成本。历史只是容量观测：缺失、损坏或不是双 worker 时，使用仓库保存的 R25–28 成功双 worker 原生报告文件耗时中位数和 R25–27 固定阶段成本；新的文件取历史中位数，仍全部加入分片。历史来源与降级写入分片计划。模型按两 worker、文件内串行、Monitor 项目优先和原生文件顺序估算片尾，不按文件数量或测试数量均分。每片先生成未分片的 Playwright 原生 inventory，汇总比对所有清单、分配与实际场景键，要求每个场景恰好成功一次，拒绝漏跑、重复、错片、重试与缺报告。[Registry](../../scenarios/registry)中已审阅的 About、Doc、Changelog、Kanban、Post 游客读取通过 `checks.e2e.runtime`声明 Community 服务、home 数据和测试/共享准备源码摘要。声明随原有场景计划传播，分片再独立核验来源摘要和依赖闭包。Community 传递依赖 Auth/Phoenix，home Seed 也要求这三项服务。闭包归组还须通过历史成本比较：最长片与总成本均不劣才采用，避免廉价游客文件独占 runner 挤占全栈容量。完整场景按容量模型选择环境数量；需要的场景集合形成有利闭包时才省去 Workspace 与该片 Inbox/Search 准备。任一未知/歧义场景、源码摘要变化、生产依赖路径变化、缺少可信变更计划均回退全部四服务与原始数据前置。新增写入、角色或跨应用动作前须重新审阅声明和来源证据，不能仅更新摘要放行。每片仍保留独立数据库和基础迁移，home 数据由原生 Seed 实际准备，运行收据记录服务、前置数据及准备成功事实；没有共享可写数据库。
 
-`browser-timing-history`由成功的四片报告聚合文件耗时，下一轮只用于调度。手动单片、SSR 与 Load 不消费分片归属。原独立关键浏览器 Workflow `e2e.yml`保留 Workspace、Landing 与 Auth P0 的执行；领域选中后全部执行三项目标，避免内部路径过滤再次缩减可信计划的必跑范围，额外生成 `ci-e2e-receipt`；全栈输出 `ci-browser-receipt`。完整覆盖的唯一依据是本次原生清单与报告，历史数量不是覆盖基线。
+`browser-timing-history`由成功的实际分片报告聚合文件耗时，下一轮只用于调度。手动单片、SSR 与 Load 不消费分片归属。原独立关键浏览器 Workflow `e2e.yml`保留 Workspace、Landing 与 Auth P0 的执行；按 `targets.e2e` 精确执行，空计划的独立运行保留三个入口，额外生成 `ci-e2e-receipt`；全栈输出 `ci-browser-receipt`。完整覆盖的唯一依据是本次原生清单与报告，历史数量不是覆盖基线。
+
+## 增量状态和同轮编译
+
+所有应用继承 `core/tsconfig.app.json` 的 incremental。`typecheck.mjs` 使用 Bun check `--incremental`，移除了强制重检；quality 保存每目标的 `*.bun-check.tsbuildinfo`（文件头为 `bun check`，不是 TypeScript tsc 的 JSON 状态），缓存键包含 Bun、锁文件和全部 tsconfig，恢复后仍由编译器核对源码与依赖。Vite 生产打包独立执行，不能把类型检查缓存当成构建产物。本地以独立 fixture 核验 cold 创建状态、warm 状态 SHA 不变、依赖类型变化使检查失败且状态 SHA 更新、修复后恢复成功。
+
+生成资源按实际入口区分：Widget 只有 Landing 的 `prepare:widget` 生产一次，其他三个应用构建不调用它；Wallpaper 指定应用参数时只验证并复制 canonical 素材，不执行图片编码；应用构建使用 `sync-iconhub --clean` 清理当前应用旧分发目录，React Icons 的 Vite 插件只转换模块引用，不重新生成完整目录或执行 SVGO。完整 IconHub 生成器另以内容摘要复用不可变缓存。这些不同应用的目的目录复制不作为相同输入重复计算，生产构建与 prebuilt Worker dry-run 仍只构建一次。
+
+Browser 的 `shared-compiled` 输入消费统一入口唯一 producer 的 `backend-compiled-dev`。独立运行由本域调用同一个 dev producer。归档只含 dev 编译与依赖；消费者仍执行 run、execution、非未来 producer attempt 的清单验证和 Mix 增量检查。每片保持独立数据库，没有共享可写业务库。
+
+前端测试删减的逐项依据及现有场景对照见[测试覆盖取舍](FRONTEND_TEST_COVERAGE.md)。纯静态断言可删除；真实权限、身份、失败恢复、异步加载、算法和协议边界不得因表面上有同名 E2E 而删除。
 
 ## 验收和独立重跑
 
-质量 Workflow 支持 dev/main push 和 `workflow_dispatch`；原类型检查独有的 tsconfig、package.json 路径均已被质量入口覆盖。Vitest 保留 push、merge queue、夜间与手动入口。Build 与关键 E2E 保留原 push/手动入口，PR 统一由 reusable workflow 调用。统一入口的 PR、merge queue 和手动验证均使用四片双 worker，独立手动对照与夜间 SSR/Load 保留原单片语义，产物按 e2e/ssr/load 分别命名。GitHub 的失败 job 或整轮重跑继续使用原生机制；失败 job 独立重跑允许复用同一 run、相同提交与文件计划的旧成功片，拒绝其他 run、未来 attempt、计划漂移和旧失败片。每片保留自身 attempt，汇总绑定当前 attempt。
+质量 Workflow 支持 dev/main push 和 `workflow_dispatch`；原类型检查独有的 tsconfig、package.json 路径均已被质量入口覆盖。Vitest 保留 push、merge queue、夜间与手动入口。Build 与关键 E2E 保留原 push/手动入口，PR 统一由 reusable workflow 调用。统一入口的 PR、merge queue 和手动验证使用成本决策的 2–4 片双 worker，独立手动对照与夜间 SSR/Load 保留原单片语义，产物按 e2e/ssr/load 分别命名。GitHub 的失败 job 或整轮重跑继续使用原生机制；失败 job 独立重跑允许复用同一 run、相同提交与文件计划的旧成功片，拒绝其他 run、未来 attempt、计划漂移和旧失败片。每片保留自身 attempt，汇总绑定当前 attempt。
 
 统一集成后运行：
 

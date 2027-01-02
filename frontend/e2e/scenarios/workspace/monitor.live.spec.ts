@@ -10,6 +10,7 @@ import {
 } from '../../../../packages/contracts/src/auth'
 import { exerciseApiToken } from '../../fixtures/api-token-lifecycle'
 import { isolatedReads } from '../../fixtures/isolated-reads'
+import { observeRequestOrigins } from '../../fixtures/observation'
 import { hub, monitorCase, seed } from '../../fixtures/seed'
 
 type Prepared = {
@@ -57,7 +58,8 @@ const test = base.extend<{ monitor: Monitor; workspaceSession: Monitor }, { prep
       } finally {
         if (!supplied && finished && !state.failed) {
           await seed(run, 'cleanup', 'run')
-          await seed(run, 'cleanup', 'run', '--apply')
+          const cleanup = await seed<{ status: string }>(run, 'cleanup', 'run', '--apply')
+          expect(cleanup.status).toBe('cleaned')
         }
       }
     },
@@ -71,6 +73,7 @@ const test = base.extend<{ monitor: Monitor; workspaceSession: Monitor }, { prep
     await use(workspaceSession)
   },
   workspaceSession: async ({ browser, prepared }, use, testInfo) => {
+    const requestEvidence: (() => Promise<void>)[] = []
     const contexts = [] as Awaited<ReturnType<typeof browser.newContext>>[]
     testInfo.annotations.push({ type: 'seed run', description: prepared.run })
     try {
@@ -87,6 +90,7 @@ const test = base.extend<{ monitor: Monitor; workspaceSession: Monitor }, { prep
           }
           const context = await browser.newContext({ colorScheme: 'light', ...display })
           contexts.push(context)
+          requestEvidence.push(observeRequestOrigins(context))
           await context.addCookies([
             {
               name: GROUPHER_AUTH_TOKEN_COOKIE,
@@ -102,6 +106,7 @@ const test = base.extend<{ monitor: Monitor; workspaceSession: Monitor }, { prep
         },
       })
     } finally {
+      await Promise.all(requestEvidence.map((flush) => flush()))
       if (testInfo.status !== testInfo.expectedStatus) prepared.failed = true
       await Promise.all(contexts.map((context) => context.close()))
     }

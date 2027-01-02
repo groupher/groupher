@@ -45,6 +45,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/
+            /scripts/ci/
+            /scripts/verification/
+            /backend/api/Dockerfile
+            /scenarios/.bun-version
           persist-credentials: false
       - name: Materialize the trusted baseline policy
         id: policy
@@ -53,15 +61,20 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/ci-policy"
           if git cat-file -e "$BASE:scripts/ci/pr-plan.mjs" 2>/dev/null; then
-            git archive "$BASE" scripts/ci/pr-plan.mjs scripts/verification/plan.mjs | tar -x -C "$RUNNER_TEMP/ci-policy"
+            git archive "$BASE" scripts/ci/pr-plan.mjs scripts/ci/frontend-impact.mjs scripts/ci/frontend-vitest-history.json scripts/verification/plan.mjs | tar -x -C "$RUNNER_TEMP/ci-policy"
             echo 'trusted=true' >> "$GITHUB_OUTPUT"
           else
             # 首次上线基线没有策略，固定全量；候选策略不能授权免检。
             mkdir -p "$RUNNER_TEMP/ci-policy/scripts/ci" "$RUNNER_TEMP/ci-policy/scripts/verification"
-            cp scripts/ci/pr-plan.mjs "$RUNNER_TEMP/ci-policy/scripts/ci/"
+            cp scripts/ci/pr-plan.mjs scripts/ci/frontend-impact.mjs scripts/ci/frontend-vitest-history.json "$RUNNER_TEMP/ci-policy/scripts/ci/"
             cp scripts/verification/plan.mjs "$RUNNER_TEMP/ci-policy/scripts/verification/"
             echo 'trusted=false' >> "$GITHUB_OUTPUT"
           fi
+      - name: Install the pinned parser runtime without a dependency store
+        if: steps.policy.outputs.trusted == 'true' && github.event_name == 'pull_request'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: scenarios/.bun-version
       - name: Plan cumulative changes and bind execution identity
         id: plan
         env:
@@ -77,15 +90,19 @@ jobs:
           elif [ "$EVENT" = pull_request ]; then
             mode=selected
           fi
-          node "$RUNNER_TEMP/ci-policy/scripts/ci/pr-plan.mjs" create "$GITHUB_WORKSPACE" "$BASE" "$HEAD" "$EXECUTION" "$RUNNER_TEMP/ci-plan.json" "$BASE" "$mode"
+          runtime=node
+          if [ "$mode" = selected ]; then runtime=bun; fi
+          "$runtime" "$RUNNER_TEMP/ci-policy/scripts/ci/pr-plan.mjs" create "$GITHUB_WORKSPACE" "$BASE" "$HEAD" "$EXECUTION" "$RUNNER_TEMP/ci-plan.json" "$BASE" "$mode"
           if [ "$TRUSTED" != true ]; then
-            node -e 'const p=require(process.env.RUNNER_TEMP+"/ci-plan.json"); if(p.mode!=="full" || Object.values(p.domains).some(d=>d.selected!==true)) process.exit(1)'
+            node -e 'const p=require(process.env.RUNNER_TEMP+"/ci-plan.json"); const apps=["core","workspace","community","apply","landing","inspire-me"]; const targets={frontend:apps,reactDoctor:apps,e2e:["workspace","landing","auth"],vitest:["full-suite"],browser:["full-suite"],backendCapabilities:["native","validate","integration","contracts","search"]}; if(p.mode!=="full" || p.graphqlRuntime!==true || p.graphqlSchema!==true || Object.values(p.domains).some(d=>d.selected!==true) || JSON.stringify(p.targets)!==JSON.stringify(targets) || JSON.stringify(p.backendFiles)!==JSON.stringify(["full-suite"]) || JSON.stringify(p.buildTargets)!==JSON.stringify(["apply","community","landing","workspace","press"])) process.exit(1)'
           fi
       - uses: actions/upload-artifact@v7
         with:
           name: ci-plan
           overwrite: true
-          path: ${{ runner.temp }}/ci-plan.json
+          path: |
+            ${{ runner.temp }}/ci-plan.json
+            ${{ runner.temp }}/ci-plan.json.frontend-analysis.json
           if-no-files-found: error
       - name: Validate planner and independent receipt contracts
         run: node --test scripts/ci/pr-plan.test.mjs scripts/ci/pr-workflows.test.mjs
@@ -98,21 +115,119 @@ jobs:
           overwrite: true
           if-no-files-found: error
 
-  backend:
+  prepare-dev:
     needs: plan
-    if: needs.plan.outputs.backend == 'true'
+    if: contains(fromJSON(needs.plan.outputs.plan).targets.backendCapabilities, 'validate') || fromJSON(needs.plan.outputs.plan).domains.browser.selected || fromJSON(needs.plan.outputs.plan).graphqlSchema
+    uses: ./.github/workflows/backend-prepare.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+      environment: dev
+      stage: compile
+
+  prepare-test:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).domains.backend.selected || fromJSON(needs.plan.outputs.plan).graphqlRuntime
+    uses: ./.github/workflows/backend-prepare.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+      environment: test
+      stage: compile
+
+  prepare-dev-db:
+    needs: [plan, prepare-dev]
+    if: ${{ !cancelled() && needs.plan.outputs.browser == 'true' && needs.prepare-dev.result == 'success' }}
+    uses: ./.github/workflows/backend-prepare.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+      environment: dev
+      stage: template
+
+  backend-dev:
+    needs: [plan, prepare-dev]
+    if: ${{ !cancelled() && contains(fromJSON(needs.plan.outputs.plan).targets.backendCapabilities, 'validate') && needs.prepare-dev.result == 'success' }}
     uses: ./.github/workflows/backend-tests.yml
     with:
       ci-plan: ${{ needs.plan.outputs.plan }}
       ci-plan-id: ${{ needs.plan.outputs.id }}
+      ci-scope: dev
+      shared-compiled: true
 
-  browser:
+  backend-test:
+    needs: [plan, prepare-test]
+    if: ${{ !cancelled() && needs.plan.outputs.backend == 'true' && needs.prepare-test.result == 'success' }}
+    uses: ./.github/workflows/backend-tests.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+      ci-scope: test
+      shared-compiled: true
+
+  backend-contracts:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.plan).targets.backendCapabilities, 'contracts')
+    uses: ./.github/workflows/backend-tests.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+      ci-scope: contracts
+      shared-compiled: true
+
+  backend:
+    if: always() && needs.plan.outputs.backend == 'true'
+    needs: [plan, backend-dev, backend-test, backend-contracts]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reconcile independently started backend capabilities
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: |
+          node --input-type=module <<'JS'
+          const results=JSON.parse(process.env.RESULTS), plan=JSON.parse(process.env.PLAN)
+          if(results.plan.result!=='success') throw Error('trusted plan failed')
+          for(const [job,capability] of [['backend-dev','validate'],['backend-test','native'],['backend-contracts','contracts']]) {
+            const expected=plan.targets.backendCapabilities.includes(capability)?'success':'skipped'
+            if(results[job].result!==expected) throw Error(`${job}: expected ${expected}, got ${results[job].result}`)
+          }
+          JS
+
+  browser-plan:
     needs: plan
     if: needs.plan.outputs.browser == 'true'
     uses: ./.github/workflows/e2e-scenarios.yml
     with:
       ci-plan: ${{ needs.plan.outputs.plan }}
       ci-plan-id: ${{ needs.plan.outputs.id }}
+      ci-scope: plan
+      shared-compiled: true
+
+  browser-execution:
+    needs: [plan, browser-plan, prepare-dev, prepare-dev-db]
+    if: ${{ !cancelled() && needs.plan.outputs.browser == 'true' && needs.browser-plan.result == 'success' && needs.prepare-dev.result == 'success' && needs.prepare-dev-db.result == 'success' }}
+    uses: ./.github/workflows/e2e-scenarios.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+      ci-scope: execute
+      browser-matrix: ${{ needs.browser-plan.outputs.browser-matrix }}
+      browser-count: ${{ needs.browser-plan.outputs.browser-count }}
+      shared-compiled: true
+      shared-database: true
+
+  browser:
+    if: always() && needs.plan.outputs.browser == 'true'
+    needs: [plan, browser-plan, browser-execution]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the planned browser execution and independent summary
+        env:
+          PLAN: ${{ needs.plan.result }}
+          LAYOUT: ${{ needs.browser-plan.result }}
+          EXECUTION: ${{ needs.browser-execution.result }}
+        run: test "$PLAN:$LAYOUT:$EXECUTION" = success:success:success
 
   performance:
     needs: plan
@@ -202,13 +317,54 @@ jobs:
       ci-plan: ${{ needs.plan.outputs.plan }}
       ci-plan-id: ${{ needs.plan.outputs.id }}
 
-  graphql:
+  graphql-schema:
+    needs: [plan, prepare-dev]
+    if: ${{ !cancelled() && fromJSON(needs.plan.outputs.plan).graphqlSchema && needs.prepare-dev.result == 'success' }}
+    uses: ./.github/workflows/graphql-contract.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+      ci-scope: schema
+      shared-compiled: true
+
+  graphql-replay:
+    needs: [plan, prepare-test]
+    if: ${{ !cancelled() && fromJSON(needs.plan.outputs.plan).graphqlRuntime && needs.prepare-test.result == 'success' }}
+    uses: ./.github/workflows/graphql-contract.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+      ci-scope: replay
+      shared-compiled: true
+
+  graphql-operations:
     needs: plan
     if: needs.plan.outputs.graphql == 'true'
     uses: ./.github/workflows/graphql-contract.yml
     with:
       ci-plan: ${{ needs.plan.outputs.plan }}
       ci-plan-id: ${{ needs.plan.outputs.id }}
+      ci-scope: operations
+      shared-compiled: true
+
+  graphql:
+    if: always() && needs.plan.outputs.graphql == 'true'
+    needs: [plan, graphql-schema, graphql-replay, graphql-operations]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reconcile GraphQL capabilities without a shared environment barrier
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: |
+          node --input-type=module <<'JS'
+          const results=JSON.parse(process.env.RESULTS), plan=JSON.parse(process.env.PLAN)
+          if(results.plan.result!=='success'||results['graphql-operations'].result!=='success') throw Error('GraphQL operations failed')
+          for(const [job,selected] of [['graphql-schema',plan.graphqlSchema],['graphql-replay',plan.graphqlRuntime]]) {
+            const expected=selected?'success':'skipped'
+            if(results[job].result!==expected) throw Error(`${job}: expected ${expected}, got ${results[job].result}`)
+          }
+          JS
 
   health:
     needs: plan
@@ -293,13 +449,20 @@ jobs:
   coverage:
     name: Reconcile planned verification coverage
     if: always()
-    needs: [plan, backend, browser, performance, release, vitest, frontend, e2e, build-apply, build-community, build-landing, build-workspace, build-press, documentation, graphql, health, route, devhub, icons, edge, apiworker, assets, status, iconsrelease, typecheck]
+    needs: [plan, prepare-dev, prepare-test, prepare-dev-db, backend-dev, backend-test, backend-contracts, backend, browser-plan, browser-execution, browser, graphql-schema, graphql-replay, graphql-operations, performance, release, vitest, frontend, e2e, build-apply, build-community, build-landing, build-workspace, build-press, documentation, graphql, health, route, devhub, icons, edge, apiworker, assets, status, iconsrelease, typecheck]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/ci/
+            /scripts/verification/
+            /backend/api/Dockerfile
+            /scenarios/.bun-version
       - uses: actions/download-artifact@v8
         with:
           name: ci-plan
@@ -308,30 +471,38 @@ jobs:
         with:
           pattern: ci-*-receipt*
           path: ${{ runner.temp }}/ci-domain-receipts
+      - name: Install the pinned parser runtime without a dependency store
+        if: needs.plan.outputs.plan != '' && fromJSON(needs.plan.outputs.plan).frontendEvidence != null
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: scenarios/.bun-version
       - name: Verify independent domain results and plan identity
         env:
           RESULTS: ${{ toJSON(needs) }}
           EXECUTION: ${{ github.sha }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           PLAN_ID: ${{ needs.plan.outputs.id }}
+          PARSER: ${{ needs.plan.outputs.plan != '' && fromJSON(needs.plan.outputs.plan).frontendEvidence != null }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
           EVENT: ${{ github.event_name }}
         run: |
           mkdir -p "$RUNNER_TEMP/receipt-policy"
           if git cat-file -e "$BASE:scripts/ci/pr-plan.mjs" 2>/dev/null; then
-            git archive "$BASE" scripts/ci/pr-plan.mjs scripts/ci/pr-coverage.mjs scripts/verification/plan.mjs | tar -x -C "$RUNNER_TEMP/receipt-policy"
+            git archive "$BASE" scripts/ci/pr-plan.mjs scripts/ci/pr-coverage.mjs scripts/ci/frontend-impact.mjs scripts/ci/frontend-vitest-history.json scripts/verification/plan.mjs | tar -x -C "$RUNNER_TEMP/receipt-policy"
             mode=full
             if [ "$EVENT" = pull_request ]; then mode=selected; fi
           else
             mkdir -p "$RUNNER_TEMP/receipt-policy/scripts/ci" "$RUNNER_TEMP/receipt-policy/scripts/verification"
-            cp scripts/ci/pr-plan.mjs scripts/ci/pr-coverage.mjs "$RUNNER_TEMP/receipt-policy/scripts/ci/"
+            cp scripts/ci/pr-plan.mjs scripts/ci/pr-coverage.mjs scripts/ci/frontend-impact.mjs scripts/ci/frontend-vitest-history.json "$RUNNER_TEMP/receipt-policy/scripts/ci/"
             cp scripts/verification/plan.mjs "$RUNNER_TEMP/receipt-policy/scripts/verification/"
             mode=bootstrap
-            node -e 'const p=require(process.env.RUNNER_TEMP+"/ci-receipt/ci-plan.json"); if(p.mode!=="full" || Object.values(p.domains).some(d=>d.selected!==true)) process.exit(1)'
+            node -e 'const p=require(process.env.RUNNER_TEMP+"/ci-receipt/ci-plan.json"); const apps=["core","workspace","community","apply","landing","inspire-me"]; const targets={frontend:apps,reactDoctor:apps,e2e:["workspace","landing","auth"],vitest:["full-suite"],browser:["full-suite"],backendCapabilities:["native","validate","integration","contracts","search"]}; if(p.mode!=="full" || p.graphqlRuntime!==true || p.graphqlSchema!==true || Object.values(p.domains).some(d=>d.selected!==true) || JSON.stringify(p.targets)!==JSON.stringify(targets) || JSON.stringify(p.backendFiles)!==JSON.stringify(["full-suite"]) || JSON.stringify(p.buildTargets)!==JSON.stringify(["apply","community","landing","workspace","press"])) process.exit(1)'
           fi
-          GITHUB_OUTPUT= node "$RUNNER_TEMP/receipt-policy/scripts/ci/pr-plan.mjs" create "$GITHUB_WORKSPACE" "$BASE" "$HEAD" "$EXECUTION" "$RUNNER_TEMP/ci-receipt/expected-plan.json" "$BASE" "$mode"
+          runtime=node
+          if [ "$PARSER" = true ]; then runtime=bun; fi
+          GITHUB_OUTPUT= "$runtime" "$RUNNER_TEMP/receipt-policy/scripts/ci/pr-plan.mjs" create "$GITHUB_WORKSPACE" "$BASE" "$HEAD" "$EXECUTION" "$RUNNER_TEMP/ci-receipt/expected-plan.json" "$BASE" "$mode"
           cmp "$RUNNER_TEMP/ci-receipt/ci-plan.json" "$RUNNER_TEMP/ci-receipt/expected-plan.json"
-          node "$RUNNER_TEMP/receipt-policy/scripts/ci/pr-coverage.mjs" "$RUNNER_TEMP/ci-receipt/ci-plan.json" "$RUNNER_TEMP/ci-domain-receipts" "$RUNNER_TEMP/ci-receipt/coverage.json"
+          "$runtime" "$RUNNER_TEMP/receipt-policy/scripts/ci/pr-coverage.mjs" "$RUNNER_TEMP/ci-receipt/ci-plan.json" "$RUNNER_TEMP/ci-domain-receipts" "$RUNNER_TEMP/ci-receipt/coverage.json"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

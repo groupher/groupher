@@ -6,6 +6,12 @@ on:
       ci-plan:
         type: string
         default: ''
+      ci-scope:
+        type: string
+        default: all
+      shared-compiled:
+        type: boolean
+        default: false
       ci-plan-id:
         type: string
         default: ''
@@ -32,14 +38,21 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('ci-pr-graphql-contract-{0}', github.event.pull_request.number) || format('ci-run-{0}-{1}', github.run_id, github.run_attempt) }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-graphql-contract-{0}', github.event.pull_request.number) || format('ci-run-{0}-{1}', github.run_id, github.run_attempt) }}-${{ inputs.ci-scope || 'all' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   schema:
-    if: inputs.ci-plan == '' || fromJSON(inputs.ci-plan).mode == 'full' || fromJSON(inputs.ci-plan).graphqlRuntime
+    if: (inputs.ci-scope == 'all' || inputs.ci-scope == 'schema') && (inputs.ci-plan == '' || fromJSON(inputs.ci-plan).mode == 'full' || fromJSON(inputs.ci-plan).graphqlRuntime)
     name: SDL freshness and pagination complexity
     runs-on: ubuntu-latest
+    env:
+      CI_SHARED_COMPILED: ${{ inputs.shared-compiled && 'true' || 'false' }}
+      GROUPHER_E2E_SEED: '1'
+      DB_HOST: 127.0.0.1
+      DB_POOL_SIZE: 5
+      E2E_COMMUNITY_URL: http://community.groupher.localhost:3107
+      E2E_WORKSPACE_URL: http://ws.groupher.localhost:3103
     steps:
       - uses: actions/checkout@v7
 
@@ -61,6 +74,7 @@ jobs:
           elixir-version: '1.20.5'
 
       - name: Cache backend dependencies
+        if: ${{ !inputs.shared-compiled }}
         uses: actions/cache@v6
         with:
           path: backend/api/deps
@@ -69,6 +83,7 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-
 
       - name: Cache compiled dev dependencies
+        if: ${{ !inputs.shared-compiled }}
         uses: actions/cache@v6
         with:
           path: |
@@ -77,6 +92,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-dev-deps-v1-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
 
       - name: Install backend dependencies
+        if: ${{ !inputs.shared-compiled }}
         working-directory: backend/api
         run: |
           mix deps.get
@@ -90,7 +106,17 @@ jobs:
           key=$(node scripts/ci/elixir-app-cache.mjs key)
           [[ "$key" =~ ^[0-9a-f]{64}$ ]]
           echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Download same-run compilation
+        if: inputs.shared-compiled
+        uses: actions/download-artifact@v8
+        with:
+          name: backend-compiled-dev
+          path: ${{ runner.temp }}/backend-compilation
+      - name: Extract verified compilation
+        if: inputs.shared-compiled
+        run: tar -xzf "$RUNNER_TEMP/backend-compilation/backend-dev.tgz" -C backend/api
       - name: Restore the backend dev application
+        if: ${{ !inputs.shared-compiled }}
         uses: actions/cache/restore@v6
         with:
           path: backend/api/_build/dev/lib/groupher_server
@@ -111,6 +137,7 @@ jobs:
 
 
   operations:
+    if: inputs.ci-scope == 'all' || inputs.ci-scope == 'operations'
     name: GraphQL document scan and codegen
     runs-on: ubuntu-latest
     steps:
@@ -151,9 +178,16 @@ jobs:
 
 
   replay:
-    if: inputs.ci-plan == '' || fromJSON(inputs.ci-plan).mode == 'full' || fromJSON(inputs.ci-plan).graphqlRuntime
+    if: (inputs.ci-scope == 'all' || inputs.ci-scope == 'replay') && (inputs.ci-plan == '' || fromJSON(inputs.ci-plan).mode == 'full' || fromJSON(inputs.ci-plan).graphqlRuntime)
     name: GraphQL execution budget replay
     runs-on: ubuntu-latest
+    env:
+      CI_SHARED_COMPILED: ${{ inputs.shared-compiled && 'true' || 'false' }}
+      GROUPHER_E2E_SEED: '1'
+      DB_HOST: 127.0.0.1
+      DB_POOL_SIZE: 5
+      E2E_COMMUNITY_URL: http://community.groupher.localhost:3107
+      E2E_WORKSPACE_URL: http://ws.groupher.localhost:3103
     steps:
       - uses: actions/checkout@v7
 
@@ -172,6 +206,7 @@ jobs:
           elixir-version: '1.20.5'
 
       - name: Cache backend dependencies
+        if: ${{ !inputs.shared-compiled }}
         uses: actions/cache@v6
         with:
           path: backend/api/deps
@@ -180,12 +215,14 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-
 
       - name: Install backend dependencies
+        if: ${{ !inputs.shared-compiled }}
         working-directory: backend/api
         run: |
           mix deps.get
           git diff --exit-code -- mix.lock
 
       - name: Restore compiled test dependencies for replay
+        if: ${{ !inputs.shared-compiled }}
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -203,7 +240,17 @@ jobs:
           key=$(node scripts/ci/elixir-app-cache.mjs key)
           [[ "$key" =~ ^[0-9a-f]{64}$ ]]
           echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Download same-run compilation
+        if: inputs.shared-compiled
+        uses: actions/download-artifact@v8
+        with:
+          name: backend-compiled-test
+          path: ${{ runner.temp }}/backend-compilation
+      - name: Extract verified compilation
+        if: inputs.shared-compiled
+        run: tar -xzf "$RUNNER_TEMP/backend-compilation/backend-test.tgz" -C backend/api
       - name: Restore the backend test application
+        if: ${{ !inputs.shared-compiled }}
         uses: actions/cache/restore@v6
         with:
           path: backend/api/_build/test/lib/groupher_server

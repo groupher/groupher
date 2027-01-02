@@ -153,6 +153,7 @@ test('隔离库只在镜像与编译完成后迁移，与前端准备重叠', ()
     'done docker exec scenarios-db pg_isready -h 127.0.0.1 -U postgres -d groupher_e2e_123',
     'start mark database', 'done mark database', 'start read marker', 'done read marker',
     'start verify migration lock', 'done verify migration lock', 'start mix run --no-start', 'done mix run --no-start',
+    'start node scripts/ci/backend-db-template.mjs restore-empty', 'done node scripts/ci/backend-db-template.mjs restore-empty',
     'start mix ecto.migrate', 'done mix ecto.migrate')
   assertOrder(result.events, 'start pnpm exec playwright install --with-deps chromium',
     'start mix ecto.migrate', 'done mix ecto.migrate', 'done pnpm exec playwright install --with-deps chromium')
@@ -209,4 +210,11 @@ test('提前启动失败保留错误码，禁止迁移并等待其他准备结�
     assert.doesNotMatch(result.calls, /mix ecto.migrate/)
     assert.match(result.done, /pnpm exec playwright install/)
   }
+})
+
+test('空库模板恢复失败阻断迁移和浏览器准备', () => {
+  const result = prepare({ database: true, fail: 'node scripts/ci/backend-db-template.mjs restore-empty' })
+  assert.equal(result.status, 17)
+  assert.doesNotMatch(result.calls, /mix ecto.migrate/)
+  assert.match(result.done, /pnpm exec playwright install/)
 })

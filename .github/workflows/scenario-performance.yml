@@ -185,9 +185,11 @@ jobs:
         run: |
           key=$(TEST_DB_NAME=groupher_scenario_sql_candidate node scripts/ci/elixir-app-cache.mjs key)
           echo "candidate=$key" >> "$GITHUB_OUTPUT"
+          echo "candidate-compatible=$(TEST_DB_NAME=groupher_scenario_sql_candidate node scripts/ci/elixir-app-cache.mjs incremental-key)" >> "$GITHUB_OUTPUT"
           if [ "$BASELINE_SUPPORTED" = true ]; then
             if key=$(cd .scenario-baseline && TEST_DB_NAME=groupher_scenario_sql_baseline node ../scripts/ci/elixir-app-cache.mjs key); then
               echo "baseline=$key" >> "$GITHUB_OUTPUT"
+              echo "baseline-compatible=$(cd .scenario-baseline && TEST_DB_NAME=groupher_scenario_sql_baseline node ../scripts/ci/elixir-app-cache.mjs incremental-key)" >> "$GITHUB_OUTPUT"
             else
               echo '::warning::Baseline cache identity unavailable, compiling independently.'
             fi
@@ -197,13 +199,15 @@ jobs:
         if: steps.plan.outputs.sql == 'true' && steps.sql-app.outputs.baseline != ''
         with:
           path: .scenario-baseline/backend/api/_build/test/lib/groupher_server
-          key: ${{ runner.os }}-${{ runner.arch }}-sql-baseline-app-v1-${{ steps.sql-app.outputs.baseline }}
+          key: ${{ runner.os }}-${{ runner.arch }}-sql-baseline-app-v3-${{ steps.sql-app.outputs.baseline-compatible }}-${{ steps.sql-app.outputs.baseline }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-sql-baseline-app-v3-${{ steps.sql-app.outputs.baseline-compatible }}-
       - name: Cache compiled candidate SQL application
         uses: actions/cache@v6
         if: steps.plan.outputs.sql == 'true' && steps.sql-app.outputs.candidate != ''
         with:
           path: backend/api/_build/test/lib/groupher_server
-          key: ${{ runner.os }}-${{ runner.arch }}-sql-candidate-app-v1-${{ steps.sql-app.outputs.candidate }}
+          key: ${{ runner.os }}-${{ runner.arch }}-sql-candidate-app-v3-${{ steps.sql-app.outputs.candidate-compatible }}-${{ steps.sql-app.outputs.candidate }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-sql-candidate-app-v3-${{ steps.sql-app.outputs.candidate-compatible }}-
       - name: Restore the verified PostgreSQL image for this PR
         if: steps.plan.outputs.sql == 'true'
         uses: ./.github/actions/postgres-cache

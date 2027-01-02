@@ -41,13 +41,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Emit conservative complete application matrix
+      - name: Consume trusted frontend targets
         id: matrix
-        run: |
-          echo 'targets={"include":[{"target":"core","workspace":"@groupher/frontend-core"},{"target":"workspace","workspace":"@groupher/frontend-workspace"},{"target":"community","workspace":"@groupher/frontend-community"},{"target":"apply","workspace":"@groupher/frontend-apply"},{"target":"landing","workspace":"@groupher/frontend-landing"},{"target":"inspire-me","workspace":"@groupher/inspire-me"}]}' >> "$GITHUB_OUTPUT"
-          echo 'react_doctor_targets={"include":[{"target":"core","workspace":"@groupher/frontend-core"},{"target":"workspace","workspace":"@groupher/frontend-workspace"},{"target":"community","workspace":"@groupher/frontend-community"},{"target":"apply","workspace":"@groupher/frontend-apply"},{"target":"landing","workspace":"@groupher/frontend-landing"},{"target":"inspire-me","workspace":"@groupher/inspire-me"}]}' >> "$GITHUB_OUTPUT"
-          echo 'has_targets=true' >> "$GITHUB_OUTPUT"
-          echo 'has_react_doctor_targets=true' >> "$GITHUB_OUTPUT"
+        env:
+          CI_PLAN: ${{ inputs.ci-plan }}
+        run: node scripts/ci/frontend-targets.mjs quality
 
   quality:
     name: quality (${{ matrix.target }})
@@ -56,6 +54,7 @@ jobs:
     if: needs.changes.outputs.has_targets == 'true'
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix: ${{ fromJson(needs.changes.outputs.targets) }}
     steps:
       - uses: actions/checkout@v7
@@ -65,6 +64,14 @@ jobs:
       - uses: ./.github/actions/setup-bun-runtime
       - name: Install dependencies once
         run: pnpm install --frozen-lockfile
+      - name: Restore incremental typecheck state
+        uses: actions/cache@v6
+        with:
+          path: |
+            frontend/**/*.tsbuildinfo
+          key: ${{ runner.os }}-${{ runner.arch }}-typecheck-v1-${{ matrix.target }}-${{ hashFiles('scenarios/.bun-version', 'pnpm-lock.yaml', 'frontend/**/tsconfig*.json') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-typecheck-v1-${{ matrix.target }}-${{ hashFiles('scenarios/.bun-version', 'pnpm-lock.yaml', 'frontend/**/tsconfig*.json') }}-
       - name: Run independent quality commands and record every outcome
         env:
           CI_PLAN_ID: ${{ inputs.ci-plan-id }}
@@ -89,6 +96,7 @@ jobs:
     if: needs.changes.outputs.has_react_doctor_targets == 'true'
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix: ${{ fromJson(needs.changes.outputs.react_doctor_targets) }}
 
     steps:

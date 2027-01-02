@@ -47,7 +47,12 @@
             "additionalProperties": false,
             "properties": {
               "tests": { "$ref": "#/$defs/refs" },
-              "runtime": { "$ref": "#/$defs/runtime" }
+              "runtime": {
+                "oneOf": [
+                  { "$ref": "#/$defs/runtime" },
+                  { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/runtime" } }
+                ]
+              }
             }
           },
           "ssr": { "$ref": "#/$defs/cases" },
@@ -89,7 +94,7 @@
           "minItems": 1,
           "uniqueItems": true,
           "items": {
-            "enum": ["home"]
+            "enum": ["home", "scenario-fixtures", "search-ownership"]
           }
         },
         "proof": {

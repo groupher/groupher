@@ -2,19 +2,22 @@ import { randomUUID } from 'node:crypto'
 
 import { test as base, type BrowserContext, type Page } from '@playwright/test'
 
+import type { ThemeSession } from '../../../local/dev-hub/src/server/seed/cases/prepare'
 import {
   assertPreparedRole,
   type ThemeSeedRole,
 } from '../../../local/dev-hub/src/server/seed/cases/roles'
 import { ciSeedDatabase } from '../../../local/dev-hub/src/server/seed/ci'
+import { measureSeed } from '../../../local/dev-hub/src/server/seed/observation'
 import {
   GROUPHER_AUTH_SIGNED_IN_COOKIE,
   GROUPHER_AUTH_TOKEN_COOKIE,
 } from '../../../packages/contracts/src/auth'
 import { flushNotifications } from './notification-diagnostics'
-import { observe } from './observation'
+import { observe, observeRequestOrigins } from './observation'
 import { hub, seed, themeCase } from './seed'
 
+type SiteApp = 'community' | 'workspace'
 type Sites = { community: string; workspace: string }
 type Role = 'owner' | 'editor' | 'limited' | 'member'
 type MemberIdentity = { alias: string; login: string; id?: string }
@@ -26,16 +29,28 @@ type Users = {
   grantGlobal: (role: Role, permission: string) => Promise<void>
 }
 
-export const test = base.extend<{ users: Users; seedRoles: ThemeSeedRole[] }, { sites: Sites }>({
+export const test = base.extend<
+  { users: Users; seedRoles: ThemeSeedRole[] },
+  { sites: Sites; siteApps: SiteApp[] }
+>({
+  context: async ({ context }, use) => {
+    const flush = observeRequestOrigins(context)
+    try {
+      await use(context)
+    } finally {
+      await flush()
+    }
+  },
   seedRoles: [[], { option: true }],
+  siteApps: [['community', 'workspace'], { option: true, scope: 'worker' }],
   sites: [
-    async ({}, use) => {
+    async ({ siteApps }, use) => {
       const origins = {} as Sites
       for (const app of ['community', 'workspace'] as const) {
         if (process.env.CI === 'true') {
           origins[app] = new URL(process.env[`E2E_${app.toUpperCase()}_URL`]!).origin
         } else {
-          await hub('start', app)
+          if (siteApps.includes(app)) await hub('start', app)
           origins[app] = new URL(await hub('url', app)).origin
         }
       }
@@ -48,6 +63,7 @@ export const test = base.extend<{ users: Users; seedRoles: ThemeSeedRole[] }, { 
     const run = `e2e-${randomUUID().slice(0, 12)}`
     testInfo.annotations.push({ type: 'seed run', description: run })
     const contexts: BrowserContext[] = []
+    const requestEvidence: (() => Promise<void>)[] = []
     let member: MemberIdentity | undefined
     try {
       const sessions = await observe('fixture.seed', () => themeCase(run, seedRoles))
@@ -55,16 +71,21 @@ export const test = base.extend<{ users: Users; seedRoles: ThemeSeedRole[] }, { 
         assertPreparedRole(role, seedRoles)
         const context = page.context()
         if (!contexts.includes(context)) throw new Error('Cannot sign in outside the Seed run')
-        if (sharedAuth) ciSeedDatabase()
+        const ciSharedAuth = sharedAuth && process.env.CI === 'true'
+        if (ciSharedAuth) ciSeedDatabase()
         const prepared = sessions.get(role)
-        sessions.delete(role)
-        const { accessToken } = await observe('fixture.login', () =>
+        const session = await observe('fixture.login', () =>
           prepared && Date.parse(prepared.accessExpiresAt) > Date.now()
-            ? Promise.resolve(prepared)
-            : seed<{ accessToken: string }>(run, 'user', 'login', '--as', role),
+            ? measureSeed(run, 'session.reuse', () => Promise.resolve(prepared))
+            : seed<ThemeSession>(run, 'user', 'login', '--as', role),
         )
+        sessions.set(role, session)
+        const { accessToken } = session
         if (sharedAuth) {
-          const scope = { domain: '.groupher.localhost', path: '/' }
+          const domain = ciSharedAuth
+            ? '.groupher.localhost'
+            : await (await import('./local-shared-auth')).sharedLocalCookieDomain(sites)
+          const scope = { domain, path: '/' }
           await context.addCookies([
             { ...scope, name: GROUPHER_AUTH_TOKEN_COOKIE, value: accessToken, httpOnly: true },
             { ...scope, name: GROUPHER_AUTH_SIGNED_IN_COOKIE, value: '1' },
@@ -102,29 +123,38 @@ export const test = base.extend<{ users: Users; seedRoles: ThemeSeedRole[] }, { 
         },
         open: async (role, sharedAuth) => {
           assertPreparedRole(role, seedRoles)
-          if (role === 'member') {
+          if (role === 'member' && !member) {
             const created = await observe('fixture.member', () =>
               seed<MemberIdentity[]>(run, 'user', 'create', '--alias', role),
             )
             if (created.length !== 1 || created[0].alias !== role)
               throw new Error('Expected exactly one member in this Seed run')
             member = created[0]
+            if (process.env.CI !== 'true') {
+              const { localMemberId } = await import('./local-member')
+              member = { ...member, id: await localMemberId(run, member.login) }
+            }
           }
           const context = await browser.newContext({ colorScheme: 'light' })
           contexts.push(context)
+          requestEvidence.push(observeRequestOrigins(context))
           const page = await context.newPage()
           await signIn(page, role, sharedAuth)
           return page
         },
       })
     } finally {
+      await Promise.all(requestEvidence.map((flush) => flush()))
       await flushNotifications()
       await observe('fixture.context-close', () =>
         Promise.all(contexts.map((context) => context.close())),
       )
       if (testInfo.status === 'passed') {
         await observe('fixture.cleanup-preview', () => seed(run, 'cleanup', 'run'))
-        await observe('fixture.cleanup-apply', () => seed(run, 'cleanup', 'run', '--apply'))
+        const cleanup = await observe('fixture.cleanup-apply', () =>
+          seed<{ status: string }>(run, 'cleanup', 'run', '--apply'),
+        )
+        if (cleanup.status !== 'cleaned') throw new Error('Seed fixture cleanup incomplete')
       }
     }
   },

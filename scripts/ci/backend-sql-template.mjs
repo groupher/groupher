@@ -13,9 +13,13 @@ export function databaseInputs(root) {
       '-C',
       root,
       'ls-files',
+      '--cached',
+      '--others',
+      '--exclude-standard',
       '-z',
       '--',
       'backend/api/priv',
+      'backend/api/dev',
       'backend/api/lib',
       'backend/api/config',
       'backend/api/scripts',
@@ -38,6 +42,8 @@ export function databaseInputs(root) {
       .update('\0')
       .update(readFileSync(join(root, path)))
       .update('\0')
+  for (const path of ['scripts/ci/backend-home-fixture.exs', 'scripts/ci/backend-db-snapshot.mjs', 'scripts/ci/home-observation.mjs', 'scripts/ci/backend-browser-snapshot-local.mjs', 'scripts/ci/backend-browser-ownership.exs'])
+    if (existsSync(join(root, path))) hash.update(path).update('\0').update(readFileSync(join(root, path))).update('\0')
   return hash.digest('hex')
 }
 if (process.argv[1]?.endsWith('backend-sql-template.mjs')) {

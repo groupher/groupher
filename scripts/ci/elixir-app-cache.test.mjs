@@ -182,7 +182,7 @@ for (const mixEnv of ['test', 'dev']) {
     assert.equal(readFileSync(testFile, 'utf8').includes('changed assertion'), true)
     assert.equal(Math.round(statSync(testFile).mtimeMs), mtime.getTime())
     env.TEST_SAMPLE = 'two'
-    assert.notEqual(key().key, original.key)
+    assert.equal(key().key, original.key, 'ordinary test runtime environment does not invalidate compilation')
     env.TEST_SAMPLE = 'one'
     assert.notEqual(
       inputs(root, { ...env, MIX_ENV: mixEnv === 'dev' ? 'test' : 'dev' }, 'fixture-toolchain').key,
@@ -295,4 +295,75 @@ test('dev AST guard 对无法确认的脚本依赖保守保留，UTF-8 大输入
   assert.equal(check(good).safe, true)
   writeFileSync(path.join(root, 'backend/api/test/support/simple.exs'), '# 编译判定后资源漂移')
   assert.equal(check([good.at(-1)]).safe, false)
+})
+
+test('真实 Mix 保留兼容历史，业务单文件只重编依赖闭包并删除已移除模块', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'groupher-incremental-cache-'))
+  const api = path.join(root, 'backend/api')
+  const env = {...process.env, MIX_ENV: 'test', ERL_FLAGS: '+S 2:2'}
+  const write = (file, value) => writeFileSync(path.join(api,file),value)
+  const compile = () => execFileSync('mix',['compile'],{cwd:api,env,encoding:'utf8'})
+  const current = () => inputs(root,env)
+  try {
+    mkdirSync(path.join(api,'lib'),{recursive:true})
+    execFileSync('git',['init','-q',root])
+    writeFileSync(path.join(root,'.gitignore'),'_build/\n')
+    write('mix.exs','defmodule Incremental.MixProject do\nuse Mix.Project\ndef project, do: [app: :groupher_server, version: "0.1.0"]\nend\n')
+    write('lib/leaf.ex','defmodule Incremental.Leaf do\ndef value, do: 1\nend\n')
+    write('lib/consumer.ex','defmodule Incremental.Consumer do\n@value Incremental.Leaf.value()\ndef value, do: @value\nend\n')
+    write('lib/independent.ex','defmodule Incremental.Independent do\ndef value, do: :stable\nend\n')
+    assert.match(compile(), /Compiling 3 files/)
+    record(root,current())
+    const original = current()
+    const beam = path.join(cachePaths(root,'test').app,'ebin/Elixir.Incremental.Independent.beam')
+    const mtime = statSync(beam).mtimeMs
+    write('lib/leaf.ex','defmodule Incremental.Leaf do\ndef value, do: 2\nend\n')
+    assert.equal(current().incrementalKey,original.incrementalKey)
+    assert.notEqual(current().key,original.key)
+    assert.equal(restore(root,current()),false)
+    assert.match(compile(),/Compiling 2 files/)
+    assert.equal(statSync(beam).mtimeMs,mtime)
+    record(root,current())
+    rmSync(path.join(api,'lib/independent.ex'))
+    assert.equal(restore(root,current()),false)
+    compile()
+    assert.ok(!readdirSync(path.dirname(beam)).includes(path.basename(beam)))
+    console.log(JSON.stringify({incrementalProbe:{cold:3,sourceChange:2,independentBeamPreserved:true,deletedModuleRemoved:true}}))
+  } finally {rmSync(root,{recursive:true,force:true})}
+})
+
+test('同轮共享编译拒绝错run/SHA、未来attempt、缺失身份与损坏清单，允许失败任务重跑消费旧成功产物', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'groupher-shared-cache-'))
+  const previous = Object.fromEntries(['CI_SHARED_COMPILED','GITHUB_RUN_ID','GITHUB_RUN_ATTEMPT'].map((key) => [key,process.env[key]]))
+  try {
+    const api = path.join(root,'backend/api')
+    mkdirSync(api,{recursive:true})
+    execFileSync('git',['init','-q',root])
+    writeFileSync(path.join(api,'mix.exs'),'fixture')
+    execFileSync('git',['add','.'],{cwd:root})
+    execFileSync('git',['-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','fixture'],{cwd:root})
+    const current = inputs(root,{MIX_ENV:'test'},'fixture-toolchain')
+    const {app,manifest} = cachePaths(root,'test')
+    mkdirSync(path.join(app,'ebin'),{recursive:true})
+    mkdirSync(path.join(app,'.mix'))
+    writeFileSync(path.join(app,'ebin/fixture.beam'),'beam')
+    writeFileSync(path.join(app,'.mix/compile.elixir'),'manifest')
+    record(root,current)
+    const saved=JSON.parse(readFileSync(manifest,'utf8'))
+    const execution=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim()
+    const save=(provenance) => writeFileSync(manifest,JSON.stringify({...saved,provenance}))
+    process.env.CI_SHARED_COMPILED='true'; process.env.GITHUB_RUN_ID='123';process.env.GITHUB_RUN_ATTEMPT='2'
+    const identity={execution,run:'123',attempt:1}
+    save(identity)
+    assert.equal(restore(root,current),true)
+    for (const bad of [null,{...identity,execution:'0'.repeat(40)},{...identity,run:'456'},{...identity,attempt:3}]) {
+      save(bad);assert.throws(()=>restore(root,current),/shared compilation/)
+    }
+    save(identity)
+    writeFileSync(path.join(app,'.mix/compile.elixir'),'corrupt')
+    assert.throws(()=>restore(root,current),/integrity/)
+  } finally {
+    for (const [key,value] of Object.entries(previous)) {if(value===undefined)delete process.env[key];else process.env[key]=value}
+    rmSync(root,{recursive:true,force:true})
+  }
 })

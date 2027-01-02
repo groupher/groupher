@@ -1,5 +1,7 @@
 import { expect, test } from '../../../fixtures/users'
 
+test.use({ siteApps: ['community'] })
+
 test(
   'a guest can open a seeded Post preview and revisit its public detail',
   { annotation: { type: 'e2e-key', description: 'community.post.read' } },

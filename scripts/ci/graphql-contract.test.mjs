@@ -85,3 +85,10 @@ test('同步dev保留完整Phoenix/MCP合同且所有后端调用均执行', () 
     assert.ok(!header.includes('  pull_request:'))
   }
 })
+
+test('同PR的能力调用拥有独立互斥键，dev/test与schema/replay不会互相取消', () => {
+  for (const name of ['backend-tests', 'graphql-contract']) {
+    const header = workflow(name).split('jobs:')[0]
+    assert.ok(header.includes("inputs.ci-scope || 'all'"))
+  }
+})

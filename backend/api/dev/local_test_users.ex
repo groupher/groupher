@@ -25,6 +25,9 @@ defmodule GroupherServer.LocalTestUsers do
 
       try do
         case {command, input["apply"]} do
+          {"home.observe", _} ->
+            GroupherServer.CMS.Seeds.HomeObservation.checkpoint()
+
           {"home.prepare", _} ->
             GroupherServer.Seed.Home.Prepare.run()
 

@@ -15,7 +15,7 @@ import type { ThemeLogin, ThemeSession } from './seed/cases/prepare.ts'
 import { REPO_ROOT } from './services.ts'
 
 const USAGE =
-  'Usage: pnpm devhub identity [--page] | status | logs <id> | start <id> [chain|related|self] | stop <id> | restart <id> | url <id> | ensure | setup | doctor [--service <id>] [--json]'
+  'Usage: pnpm devhub identity [--page] | status | logs <id> | start <id> [chain|related|self] | stop <id> | restart <id> | url <id> | scenario-profile enable|disable|status | ensure | setup | doctor [--service <id>] [--json]'
 
 const legacyPortOccupied = () =>
   new Promise<boolean>((resolve, reject) => {
@@ -40,6 +40,10 @@ export async function runHubCommand(
   if (args[0] === 'seed' && (args.length === 1 || args.includes('--help') || args[1] === 'help')) {
     const { SEED_HELP } = await import('./seed/cli.ts')
     return SEED_HELP
+  }
+  if (args[0] === 'scenario-profile') {
+    const { runScenarioRuntimeProfile } = await import('./scenario-runtime-profile.ts')
+    return runScenarioRuntimeProfile(args.slice(1), REPO_ROOT)
   }
   if (args[0] === 'env') {
     const { runEnvironmentCommand } = await import('./environment-command.ts')

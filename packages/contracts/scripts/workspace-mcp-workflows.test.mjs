@@ -15,6 +15,7 @@ import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 
 import { registry, repoRoot } from './registry.mjs'
+import { classify } from '../../../scripts/ci/pr-plan.mjs'
 
 const workflow = (name) =>
   Bun.YAML.parse(readFileSync(path.join(repoRoot, `.github/workflows/${name}.yml`), 'utf8'))
@@ -40,23 +41,33 @@ const triggered = (config, event, files, branch = 'dev') => {
   )
 }
 
-test('Workspace PR and dev push paths select only the MCP catalog among contracts', () => {
+test('统一 PR 入口按 MCP 契约选择 Workspace，dev 发布保留精确路径边界', () => {
+  const entry = workflow('pr-verification')
+  assert.ok(Object.hasOwn(entry.on, 'pull_request'))
+  assert.equal(entry.jobs['build-workspace'].uses, './.github/workflows/build-workspace.yml')
+  assert.equal(entry.jobs['backend-test'].uses, './.github/workflows/backend-tests.yml')
+  assert.ok(entry.jobs.backend.needs.includes('backend-test'))
+  for (const config of [build, release, contracts]) {
+    assert.equal(Object.hasOwn(config.on, 'pull_request'), false)
+    assert.ok(Object.hasOwn(config.on, 'workflow_call'))
+  }
   for (const config of [build, release]) {
-    for (const event of ['pull_request', 'push']) {
-      assert.equal(triggered(config, event, [catalog]), true)
-      assert.equal(triggered(config, event, [manifest]), false)
-      assert.equal(triggered(config, event, ['backend/mcp/src/feedback.ts']), false)
-      assert.equal(triggered(config, event, ['packages/contracts/notice.json']), false)
-      assert.equal(triggered(config, event, [manifest, 'frontend/workspace/src/app.ts']), true)
-      assert.deepEqual(
-        config.on[event].paths.filter((entry) => entry.includes('contracts')),
-        [catalog],
-      )
-    }
+    assert.equal(triggered(config, 'push', [catalog]), true)
+    assert.equal(triggered(config, 'push', [manifest]), false)
+    assert.equal(triggered(config, 'push', ['backend/mcp/src/feedback.ts']), false)
+    assert.equal(triggered(config, 'push', ['packages/contracts/notice.json']), false)
+    assert.equal(triggered(config, 'push', [manifest, 'frontend/workspace/src/app.ts']), true)
+    assert.deepEqual(config.on.push.paths.filter((entry) => entry.includes('contracts')), [catalog])
     assert.deepEqual(config.on.push.branches, ['dev'])
     assert.equal(triggered(config, 'push', [catalog], 'main'), false)
   }
-  assert.equal(triggered(contracts, 'pull_request', [manifest]), true)
+  const catalogPlan = classify([{ status: 'M', paths: [catalog] }])
+  assert.ok(catalogPlan.buildTargets.includes('workspace'))
+  assert.equal(catalogPlan.domains.backend.selected, true)
+  assert.ok(catalogPlan.targets.frontend.includes('workspace'))
+  // 未生成目录的 manifest 变动仍进入后端契约核验，不能绕过 catalog freshness。
+  const manifestPlan = classify([{ status: 'M', paths: [manifest] }])
+  assert.equal(manifestPlan.domains.backend.selected, true)
   assert.equal(triggered(contracts, 'push', [manifest]), true)
 })
 

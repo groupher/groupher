@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 import type { MonitorAlias } from '../../../local/dev-hub/src/server/seed/cases/monitor'
 import type { ThemeSession } from '../../../local/dev-hub/src/server/seed/cases/prepare'
 import type { ThemeSeedRole } from '../../../local/dev-hub/src/server/seed/cases/roles'
+import { measureSeed } from '../../../local/dev-hub/src/server/seed/observation'
 
 export const repoRoot = resolve(__dirname, '../../..')
 
@@ -133,16 +134,18 @@ async function invokeSeed<T>(
   label: string,
   token?: string,
 ): Promise<T> {
-  // Login stdout contains an access token. Never attach subprocess output to reports.
-  // Use the same checkout-verified Dev Hub CLI as pnpm seed without nested pnpm processes per fixture.
-  const { stdout } = await exec('bun', command, {
-    cwd: repoRoot,
-    ...(token ? { env: { ...process.env, GROUPHER_USER_TOKEN: token } } : {}),
-  }).catch((error: { stderr?: string }) => {
-    const code = error.stderr?.match(/"error"\s*:\s*"([a-z][a-z0-9_]{0,80})"/)?.[1]
-    throw new Error(`Seed ${label} failed for ${run} (${code || 'command_failed'})`)
+  return measureSeed(run, `transport.${label}`, async () => {
+    // Login stdout contains an access token. Never attach subprocess output to reports.
+    // Use the same checkout-verified Dev Hub CLI as pnpm seed without nested pnpm processes per fixture.
+    const { stdout } = await exec('bun', command, {
+      cwd: repoRoot,
+      ...(token ? { env: { ...process.env, GROUPHER_USER_TOKEN: token } } : {}),
+    }).catch((error: { stderr?: string }) => {
+      const code = error.stderr?.match(/"error"\s*:\s*"([a-z][a-z0-9_]{0,80})"/)?.[1]
+      throw new Error(`Seed ${label} failed for ${run} (${code || 'command_failed'})`)
+    })
+    return seedResponse<T>(run, stdout)
   })
-  return seedResponse<T>(run, stdout)
 }
 
 function seedResponse<T>(run: string, stdout: string): T {

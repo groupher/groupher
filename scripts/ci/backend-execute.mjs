@@ -1,6 +1,7 @@
 import { spawnSync, execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { partitionDatabase } from './backend-inventory.mjs'
 const plan = JSON.parse(readFileSync('backend-plan.json'))
 const partition = process.env.BACKEND_PARTITION
 const shard = plan.matrix.find((s) => s.partition === partition)
@@ -13,10 +14,14 @@ const native = spawnSync('elixir', ['scripts/ci/backend-native-inventory.exs'], 
 })
 if (native.status !== 0) throw Error(`native Mix inventory failed: ${native.stderr}`)
 const nativeInventory = JSON.parse(native.stdout)
-if (JSON.stringify(nativeInventory.files) !== JSON.stringify(plan.files))
+if (JSON.stringify(nativeInventory.files) !== JSON.stringify(plan.nativeInventory.files))
   throw Error('planned files differ from authoritative Mix loader inventory')
 writeFileSync('backend-native-inventory.json', JSON.stringify(nativeInventory))
+if (plan.mode === 'selected')
+  execFileSync('mix', ['format', '--check-formatted', ...shard.files], {cwd: 'backend/api', env: {...process.env,MIX_ENV:'test'},stdio:'inherit'})
 const started = Date.now()
+if (process.env.GITHUB_ACTIONS === 'true')
+  execFileSync(process.execPath, ['scripts/ci/backend-db-template.mjs', 'restore', 'test', 'groupher-postgres', partitionDatabase(partition)], {stdio: 'inherit'})
 const result = spawnSync(
   'elixir',
   [
@@ -49,7 +54,7 @@ const result = spawnSync(
     env: {
       ...process.env,
       MIX_ENV: 'test',
-      TEST_DB_NAME: `groupher_ci_${partition.replaceAll('-', '_')}`,
+      TEST_DB_NAME: partitionDatabase(partition),
       TESTGRAPH_API: resolve('backend/api'),
       TESTGRAPH_EVENTS: resolve('backend-events.jsonl'),
       BACKEND_BUSINESS_EVENTS: resolve('backend-business.jsonl'),

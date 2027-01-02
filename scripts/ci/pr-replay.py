@@ -20,11 +20,16 @@ def schedule(jobs, overhead=0, policy='fifo', slots=20):
     while pending or active:
         ready = [k for k in pending if all(d in completed for d in nodes[k]['deps'])]
         ready.sort(key=lambda k: (-tails[k] if policy == 'tail' else 0, nodes[k].get('order', 0), k))
-        for key in ready[:slots - len(active)]:
+        for key in ready:
+            if len(active) >= slots: break
+            group = nodes[key].get('group')
+            limit = nodes[key].get('maxParallel')
+            if group and limit and sum(nodes[k].get('group') == group for _, k in active) >= limit:
+                continue
             pending.remove(key)
             end = time + nodes[key]['dur']
             active.append((end, key))
-            rows.append({'id': key, 'name': nodes[key]['name'], 'start': time, 'end': end, 'duration': nodes[key]['dur']})
+            rows.append({'id': key, 'name': nodes[key]['name'], 'ready': max([completed[d] for d in nodes[key]['deps']] or [0]), 'start': time, 'end': end, 'duration': nodes[key]['dur']})
         if not active: raise ValueError('missing dependency')
         time = min(t for t, _ in active)
         finished = [(t, k) for t, k in active if t == time]
@@ -34,6 +39,7 @@ def schedule(jobs, overhead=0, policy='fifo', slots=20):
     by_id = {r['id']: r for r in rows}
     for r in rows:
         assert all(by_id[d]['end'] <= r['start'] for d in nodes[r['id']]['deps'])
+        r['modeledQueueSeconds'] = r['start'] - r['ready']
     events = sorted([(r['start'], 1) for r in rows] + [(r['end'], -1) for r in rows])
     used, peak = 0, 0
     for _, delta in events:
@@ -73,6 +79,22 @@ def main():
     parser.add_argument('--light-seconds', type=float, default=8)
     args = parser.parse_args()
     rounds = json.loads(Path(args.constraints).read_text())
+    if isinstance(rounds, dict) and isinstance(rounds.get('jobs'), list):
+        simulations = {
+            str(slots): {
+                str(extra): {policy: schedule(rounds['jobs'], extra, policy, slots) for policy in ['fifo', 'tail']}
+                for extra in [0, 2, 5]
+            } for slots in [8, 12, 16, 20]
+        }
+        result = {
+            'schema': 1, 'model': 'current-native-workflow-DAG', 'planId': rounds.get('planId'),
+            'workflows': rounds.get('workflows'), 'native': rounds.get('native'),
+            'limitations': rounds.get('limitations', []) + ['tail为离线优先级模拟，GitHub不保证全局顺序；模拟排队不是平台实测'],
+            'simulations': simulations,
+        }
+        Path(args.output).write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
+        print(json.dumps({slots: {overhead: {policy: {k: v[k] for k in ['wallSeconds', 'runnerSeconds', 'peak']} for policy, v in policies.items()} for overhead, policies in rows.items()} for slots, rows in simulations.items()}))
+        return
     reports = []
     for row in rounds:
         native = row['jobs']

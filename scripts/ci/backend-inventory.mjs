@@ -34,3 +34,10 @@ export function backendInventory(root = process.cwd()) {
   if (!files.length) throw Error('empty backend native inventory')
   return { files, excluded, rawFiles: raw.length, helpers: roots.map((p) => `${p}test_helper.exs`) }
 }
+
+/** 动态库名只接受计划生成的能力片身份，保留测试库安全标识。 */
+export function partitionDatabase(partition) {
+  if (!/^(?:db|javascript)-[1-9]\d*$/.test(partition))
+    throw Error('invalid backend partition database identity')
+  return `groupher_ci_${partition.replaceAll('-', '_')}_test`
+}

@@ -69,3 +69,17 @@ test('统一手动验证不会进入独立发布的source_sha或deploy分支', (
       assert.ok(step[0].includes("inputs.ci-plan-id == ''"), file)
   }
 })
+
+
+test('首次基线缺策略时固定完整目标，不能用全域标签掩盖少跑文件', () => {
+  assert.equal((entry.match(/JSON.stringify\(p.targets\)!==JSON.stringify\(targets\)/g) || []).length, 2)
+  assert.equal((entry.match(/JSON.stringify\(p.backendFiles\)!==JSON.stringify\(\["full-suite"\]\)/g) || []).length, 2)
+  const browser = entry.split('\n  browser-execution:\n')[1].split('\n  browser:')[0]
+  assert.ok(browser.includes('needs: [plan, browser-plan, prepare-dev, prepare-dev-db]'))
+  assert.ok(!browser.includes('prepare-test'))
+  const backend = entry.split('\n  backend-test:\n')[1].split('\n  backend-contracts:')[0]
+  assert.ok(backend.includes('needs: [plan, prepare-test]'))
+  assert.ok(!backend.includes('prepare-dev'))
+  assert.ok(entry.includes('ci-scope: operations'))
+  assert.ok(entry.includes('stage: compile'))
+})

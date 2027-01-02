@@ -28,28 +28,26 @@ export const jobMapping = {
   iconsrelease: ['iconsrelease'],
   typecheck: ['typecheck'],
 }
-const receiptRequirements = {
-  frontend: ['core', 'workspace', 'community', 'apply', 'landing', 'inspire-me'].map((t) => [
-    'frontend',
-    t,
-    ['lint', 'format:check', 'type-check'],
-  ]),
-  route: ['route-contract', 'edge-router'].map((t) => ['route', t, ['lint', 'type-check', 'test']]),
-  builds: ['apply', 'community', 'landing', 'workspace']
-    .map((t) => ['builds', t, ['build', 'worker-dry-run']])
-    .concat([['builds', 'press', ['build']]]),
-  vitest: [['vitest', 'full-suite', ['verify']]],
-  browser: [['browser', 'full-suite', ['summary']]],
-  e2e: [['e2e', 'critical', ['workspace', 'landing', 'auth']]],
-  backend: [['backend', null, []]],
-  performance: [['performance', null, []]],
-  release: [['release', null, []]],
+/** 逐目标核销与 planner 同一份清单，不把全量成功套到局部执行。 */
+export function receiptRequirements(plan) {
+  return {
+    frontend: plan.targets.frontend.map((t) => ['frontend', t, ['lint', 'format:check', 'type-check']]),
+    route: ['route-contract', 'edge-router'].map((t) => ['route', t, ['lint', 'type-check', 'test']]),
+    builds: plan.buildTargets.map((t) => ['builds', t, t === 'press' ? ['build'] : ['build', 'worker-dry-run']]),
+    vitest: [['vitest', 'full-suite', ['verify']]],
+    browser: [['browser', 'full-suite', ['summary']]],
+    e2e: [['e2e', 'critical', plan.targets.e2e]],
+    backend: [['backend', null, []]],
+    performance: [['performance', null, []]],
+    release: [['release', null, []]],
+  }
 }
 
 /** 领域结果与执行收据分别核销；失败、取消、缺失和重复不可转换成不涉及。 */
 export function auditCoverage(plan, needs, receipts, identity) {
   verifyPlan(plan)
   const errors = []
+  const required = receiptRequirements(plan)
   if (
     needs.plan?.result !== 'success' ||
     plan.id !== identity.planId ||
@@ -58,6 +56,23 @@ export function auditCoverage(plan, needs, receipts, identity) {
     plan.base !== identity.base
   )
     errors.push('missing-or-stale-plan')
+  for (const [job, selected] of [
+    ['prepare-dev', plan.targets.backendCapabilities.includes('validate') || plan.domains.browser.selected || plan.graphqlSchema],
+    ['prepare-test', plan.domains.backend.selected || plan.graphqlRuntime],
+  ]) if (needs[job]?.result !== (selected ? 'success' : 'skipped'))
+    errors.push(`${job}: ${needs[job]?.result ?? 'missing'}`)
+  for (const [job, selected] of [
+    ['prepare-dev-db', plan.domains.browser.selected],
+    ['backend-dev', plan.targets.backendCapabilities.includes('validate')],
+    ['backend-test', plan.targets.backendCapabilities.includes('native')],
+    ['backend-contracts', plan.targets.backendCapabilities.includes('contracts')],
+    ['browser-plan', plan.domains.browser.selected],
+    ['browser-execution', plan.domains.browser.selected],
+    ['graphql-schema', plan.graphqlSchema],
+    ['graphql-replay', plan.graphqlRuntime],
+    ['graphql-operations', plan.domains.graphql.selected],
+  ]) if (needs[job]?.result !== (selected ? 'success' : 'skipped'))
+    errors.push(`${job}: ${needs[job]?.result ?? 'missing'}`)
   for (const domain of domains) {
     const selection = plan.domains[domain]
     const selected = ['builds', 'workers'].includes(domain)
@@ -74,7 +89,7 @@ export function auditCoverage(plan, needs, receipts, identity) {
       )
         errors.push(`${job}: ${needs[job]?.result ?? 'missing'}`)
     if (!selected) continue
-    for (const [receiptDomain, target, commands] of receiptRequirements[domain] || []) {
+    for (const [receiptDomain, target, commands] of required[domain] || []) {
       if (domain === 'builds' && !plan.buildTargets.includes(target)) continue
       const matches = receipts.filter(
         (r) => r.domain === receiptDomain && (target === null || r.target === target),
@@ -95,7 +110,7 @@ export function auditCoverage(plan, needs, receipts, identity) {
             Number(r.attempt) > Number(identity.attempt)))
       )
         errors.push(`${receiptDomain}/${target}: revision-drift`)
-      if (r.actualRevision && ![plan.execution, plan.head].includes(r.actualRevision))
+      if (r.actualRevision && r.actualRevision !== plan.execution)
         errors.push(`${receiptDomain}/${target}: actual-checkout-drift`)
       for (const command of commands) {
         const value = Array.isArray(r.commands)
@@ -117,13 +132,42 @@ export function auditCoverage(plan, needs, receipts, identity) {
           (identity.attempt && String(r.attempt) !== String(identity.attempt)))
       )
         errors.push('performance: measurement-revision-drift')
+      if (domain === 'backend' && (r.ciScope !== 'test' ||
+          JSON.stringify(r.capabilities) !== JSON.stringify(plan.targets.backendCapabilities.filter((cap) => ['native','integration','search'].includes(cap)))))
+        errors.push('backend: actual-capability-coverage-drift')
+      if (domain === 'backend' && !plan.backendFiles.includes('full-suite') &&
+          JSON.stringify([...(r.files || [])].sort()) !== JSON.stringify([...plan.backendFiles].sort()))
+        errors.push('backend: selected-file-coverage-drift')
+      if (['vitest', 'browser'].includes(domain)) {
+        const expected = plan.targets[domain]
+        const selection = r.selection
+        if (!selection || !Array.isArray(selection.files) || !selection.files.length ||
+            new Set(selection.files).size !== selection.files.length ||
+            JSON.stringify(selection.planTargets) !== JSON.stringify(expected) ||
+            selection.scope !== (expected.includes('full-suite') ? 'full-suite' : 'files'))
+          errors.push(`${domain}: missing-or-drifted-execution-identities`)
+        else if (!expected.includes('full-suite') &&
+            JSON.stringify([...selection.files].sort()) !== JSON.stringify([...expected].sort()))
+          errors.push(`${domain}: selected-file-coverage-drift`)
+        if (domain === 'vitest' && plan.frontendEvidence?.nativeInventoryDigest && selection?.nativeInventoryDigest !== plan.frontendEvidence.nativeInventoryDigest)
+          errors.push('vitest: native-inventory-coverage-drift')
+      }
+      if (domain === 'e2e') {
+        const actual = Object.entries(r.commands || {}).filter(([, v]) => v === 'success').map(([k]) => k).sort()
+        if (JSON.stringify(actual) !== JSON.stringify([...plan.targets.e2e].sort()))
+          errors.push('e2e: selected-target-coverage-drift')
+      }
       if (domain === 'release' && !r.commands?.length)
         errors.push('release: missing-command-identities')
     }
   }
-  for (const r of receipts)
+  for (const r of receipts) {
     if (r.domain && (!r.planId || r.planId !== plan.id))
       errors.push(`${r.domain}: foreign-plan-receipt`)
+    if (r.domain && (!plan.domains[r.domain]?.selected ||
+        (required[r.domain] && !required[r.domain].some(([, target]) => target === null || target === r.target))))
+      errors.push(`${r.domain}/${r.target}: unplanned-receipt`)
+  }
   return {
     schema: 1,
     planId: plan.id,

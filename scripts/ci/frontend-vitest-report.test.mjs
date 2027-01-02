@@ -138,7 +138,8 @@ test('PR 首片和分类保留足够历史及缺失回退，汇总仅检出核�
   assert.ok(shards.includes(`matrix.index == 1 && (${prDepth}) || '1'`))
   assert.ok(shards.includes('git fetch --no-tags --unshallow origin'))
   assert.ok(shards.includes('git merge-base "$BASE" HEAD'))
-  assert.ok(shards.includes('index: ${{ fromJSON(needs.history.outputs.matrix) }}'))
+  assert.ok(shards.includes("index: ${{ inputs.ci-plan != '' && fromJSON(inputs.ci-plan).scheduling.vitest.matrix || fromJSON(needs.history.outputs.matrix) }}"))
+  assert.ok(workflow.includes("if: inputs.ci-plan == ''"))
   assert.ok(shards.includes('bun scripts/ci/frontend-vitest-report.mjs ci-shard'))
   assert.ok(
     shards.includes("!cancelled() && github.event_name == 'pull_request' && matrix.index == 1"),

@@ -67,6 +67,10 @@ defmodule GroupherServer.CMS.Seeds.LiteHome do
   """
   @spec seed(keyword()) :: T.domain_res(Community.t())
   def seed(opts \\ []) when is_list(opts) do
+    CMS.Seeds.HomeObservation.around("lite-home.seed", fn -> seed_observed(opts) end)
+  end
+
+  defp seed_observed(opts) do
     result =
       Repo.transaction(fn ->
         case seed_in_transaction(opts) do

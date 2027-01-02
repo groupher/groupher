@@ -1,6 +1,6 @@
 // Only the isolated Actions runner owns these listeners. Local runs use Dev Hub.
 import { execFileSync, spawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { appendFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import {
@@ -34,7 +34,7 @@ async function main() {
     DB_HOST: process.env.DB_HOST,
     DB_POOL_SIZE: process.env.DB_POOL_SIZE,
     E2E_AUTH_STACK: '1',
-    ...(id === 'phoenix' && process.env.SCENARIO_INBOX === '1'
+    ...(id === 'phoenix'
       ? {
           EVENT_HUB_LIVE_SCOPES: 'direct_mentions,post_subscriptions,search,interaction',
           EVENT_HUB_LIVE_TOPICS: 'true',
@@ -61,18 +61,46 @@ async function main() {
   }
   const directory = resolve(REPO_ROOT, cwd)
   if (id === 'phoenix' && process.env.SCENARIO_INBOX === '1') {
-    // The disposable, migrated Actions database has no producers or seeds yet.
-    for (const action of ['bind', 'freeze', 'take-over']) {
-      execFileSync('mix', ['search.ownership', action, '--offline', randomUUID()], {
-        cwd: directory,
-        env: { ...serviceEnv, SEARCH_WRITER_GENERATION: '1' },
-        stdio: 'inherit',
-      })
-    }
+    // 空库接管只在唯一producer发生；消费者核验恢复后的同代写权，禁止再次接管。
+    execFileSync('mix', ['run', '--no-start', '../../scripts/ci/backend-browser-ownership.exs'], {
+      cwd: directory,
+      env: { ...serviceEnv, CI_BROWSER_OWNERSHIP_CHECK: 'owned' },
+      stdio: 'inherit',
+    })
   }
   const child = spawn(command, args, { cwd: directory, stdio: 'inherit', env: serviceEnv })
-  child.once('exit', (code) => {
-    process.exitCode = code ?? 1
+  const evidenceDirectory = resolve(REPO_ROOT, '.playwright/scenarios')
+  mkdirSync(evidenceDirectory, { recursive: true })
+  const record = (event: string, detail: Record<string, unknown> = {}) =>
+    appendFileSync(
+      resolve(evidenceDirectory, 'service-processes.jsonl'),
+      JSON.stringify({
+        event,
+        service: id,
+        pid: child.pid,
+        port: scenarioPorts[id],
+        run: process.env.GITHUB_RUN_ID,
+        attempt: process.env.GITHUB_RUN_ATTEMPT,
+        head: process.env.SCENARIO_HEAD,
+        at: new Date().toISOString(),
+        ...detail,
+      }) + '\n',
+    )
+  record('service.start')
+  let stopping = false
+  for (const signal of ['SIGTERM', 'SIGINT'] as const)
+    process.on(signal, () => {
+      stopping = true
+      record('service.stop-request', { signal })
+      child.kill(signal)
+    })
+  child.once('error', (error) => {
+    record('service.spawn-error', { error: error.name })
+    process.exitCode = 1
+  })
+  child.once('exit', (code, signal) => {
+    record('service.exit', { code, signal, requested: stopping })
+    process.exitCode = stopping ? 0 : (code ?? 1)
   })
 }
 

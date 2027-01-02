@@ -12,7 +12,10 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
+
+import { partitionDatabase } from './backend-inventory.mjs'
 import { databaseInputs } from './backend-sql-template.mjs'
+import { backendTestEvidence } from './pr-plan.mjs'
 const planner = resolve('scripts/ci/backend-plan.mjs')
 const reconcile = resolve('scripts/ci/backend-reconcile.mjs')
 const phase = resolve('scripts/ci/backend-phase.mjs')
@@ -31,7 +34,10 @@ function fixture(run) {
       'test_paths: ["test", "dev/seed/__test__", "dev/seed/cases/__test__"]\ntest_load_filters: [&current_test_file?/1]\ndefp current_test_file?(file) do\n String.ends_with?(file, "_test.exs") and not String.starts_with?(file, "test/performance/interaction_a0/")\nend',
     )
     for (let i = 0; i < 12; i++) write(`backend/api/test/db_${i}_test.exs`, 'test "db", do: true')
-    write('backend/api/test/cross_test.exs', 'System.cmd("pnpm", [])')
+    write(
+      'backend/api/test/cross_test.exs',
+      'defmodule CrossTest do\nuse ExUnit.Case\ntest "cross", do: System.cmd("pnpm", [])\nend\n',
+    )
     execFileSync('git', ['-C', root, 'add', '.'])
     execFileSync('git', ['-C', root, 'commit', '-qm', 'fixture'])
     run({ root, write })
@@ -247,3 +253,71 @@ test('SQL模板仅复用匹配的迁移输入，普通测试变化不失效，�
       )
     }),
   ))
+
+test('动态分片库名符合原安全断言并拒绝未规划身份', () => {
+  for (const partition of ['javascript-1', 'db-1', 'javascript-20']) {
+    const name = partitionDatabase(partition)
+    assert.match(name, /^groupher_ci_[a-z]+_[1-9]\d*_test$/)
+    assert.ok(name.includes('test'))
+  }
+  for (const partition of ['javascript-0', '../test', 'db-1;drop', '', undefined])
+    assert.throws(() => partitionDatabase(partition), /identity/)
+})
+
+test('可靠独立测试计划只执行目标，未知范围保留完整原生清单', () =>
+  fixture(({ root }) => {
+    const execution = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim()
+    const run = (backendFiles, executionSha = execution) => {
+      execFileSync(process.execPath, [planner], {
+        cwd: root,
+        env: {
+          ...process.env,
+          CI_PLAN_JSON: JSON.stringify({
+            mode: 'selected',
+            execution: executionSha,
+            backendFiles,
+            testEvidence: {
+              'backend/api/test/cross_test.exs': backendTestEvidence(
+                null,
+                readFileSync(join(root, 'backend/api/test/cross_test.exs'), 'utf8'),
+              ),
+            },
+          }),
+        },
+      })
+      return JSON.parse(readFileSync(join(root, 'backend-plan.json')))
+    }
+    const selected = run(['test/cross_test.exs'])
+    assert.equal(selected.mode, 'selected')
+    assert.deepEqual(selected.files, ['test/cross_test.exs'])
+    assert.equal(selected.nativeInventory.files.length, 13)
+    assert.equal(selected.matrix.length, 1)
+    assert.equal(run(['full-suite']).files.length, 13)
+    assert.throws(() => run(['test/not-found_test.exs']))
+    assert.throws(() => run(['test/cross_test.exs'], '0'.repeat(40)))
+  }))
+
+test('编译与数据库模板阶段独立，发布前分别核对canonical产物且不冒领作用域', () => {
+  const source = readFileSync('.github/workflows/backend-prepare.yml', 'utf8')
+  const [compile, template] = source.split('\n  template:\n')
+  assert.ok(!compile.includes('postgres-cache'))
+  const audit = compile.indexOf('Audit final canonical compilation')
+  const archive = compile.indexOf('Package immutable compilation')
+  assert.ok(audit >= 0 && audit < archive)
+  assert.match(compile.slice(audit, archive), /CI_SHARED_COMPILED: 'true'/)
+  assert.doesNotMatch(compile.slice(audit, archive), /record|continue-on-error/)
+  const migration = template.indexOf('Prepare clean migration template')
+  const finalAudit = template.indexOf('Audit canonical compilation after migration')
+  const databaseArchive = template.indexOf('Package isolated database template')
+  assert.ok(migration < finalAudit && finalAudit < databaseArchive)
+  assert.match(template, /backend-database-\$\{\{ inputs.environment \}\}/)
+  const backend = readFileSync('.github/workflows/backend-tests.yml', 'utf8')
+  assert.match(backend, /needs: \[plan, setup_test, template_test\]/)
+  for (const name of ['integration', 'search']) {
+    const job = backend.split('\n  ' + name + ':\n')[1].split('\n  ')[0]
+    assert.ok(!job.includes('template_test'))
+  }
+})

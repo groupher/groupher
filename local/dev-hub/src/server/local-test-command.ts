@@ -234,6 +234,7 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
     'comment.create': ['run', 'as', 'community', 'thread', 'article', 'key', 'markdown'],
     'comment.reply': ['run', 'as', 'community', 'thread', 'article', 'parent', 'key', 'markdown'],
     'home.prepare': ['run'],
+    'home.observe': ['run'],
   }
   const allowed = commands[`${area}.${action}`]
   if (!allowed) throw new Error(USAGE)
@@ -382,7 +383,7 @@ export const parseLocalTestCommand = (args: string[]): { command: string; option
       area === 'case'
         ? `case.${action}`
         : area === 'home'
-          ? 'home.prepare'
+          ? `home.${action}`
           : area === 'comment'
             ? `comment.${action}`
             : area === 'admin'
@@ -458,7 +459,9 @@ export const runLocalTestCommand = async (
   }
   const app = options.app === 'community' ? 'community' : 'workspace'
   const required =
-    command === 'home.prepare'
+    command === 'home.observe'
+      ? ['phoenix']
+      : command === 'home.prepare'
       ? ciSeed
         ? ['phoenix']
         : ['phoenix', 'auth', 'assets-hub']

@@ -18,6 +18,7 @@ export const SEED_HELP = `Local development seed commands (run from the intended
   pnpm seed case admin-invitation-pending --run <run> --community <slug>
   pnpm seed case admin-invitation-accepted --run <run> --community <slug>
   pnpm seed home prepare
+  pnpm seed home observe
   pnpm seed cleanup run --run <run> [--apply]
   pnpm seed cleanup run --run <run> --apply --retain-unconfirmed <operation-ref> --reason <text>
   pnpm seed cleanup close --run <run>
@@ -68,6 +69,7 @@ export function mapSeedCommand(args: string[]): string[] {
     'cleanup.run': ['cleanup', 'run'],
     'cleanup.close': ['cleanup', 'close'],
     'home.prepare': ['home', 'prepare'],
+    'home.observe': ['home', 'observe'],
   }
   const command = commands[`${area}.${action}`]
   if (!command) throw new Error('Unknown seed command.')

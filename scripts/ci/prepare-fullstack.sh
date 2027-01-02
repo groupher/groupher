@@ -69,6 +69,7 @@ migrate_database() {
     true = config[:database] == "groupher_e2e_" <> System.fetch_env!("GITHUB_RUN_ID")
     true = config[:hostname] == "127.0.0.1"
   '
+  (cd ../.. && node scripts/ci/backend-db-template.mjs restore-empty dev scenarios-db "$DB_NAME" browser) || return
   run_task database-migrate mix ecto.migrate
 }
 

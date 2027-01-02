@@ -465,6 +465,8 @@ async function privatePostLink(page: Page, list: URL, title: string) {
   }
 }
 
+test.use({ siteApps: ['community'] })
+
 test(
   'a private member receives one Docker edit mention and loses access on revocation',
   { annotation: { type: 'e2e-key', description: 'community.account.inbox-private-edit' } },

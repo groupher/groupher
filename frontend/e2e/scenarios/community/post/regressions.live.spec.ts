@@ -5,6 +5,8 @@ import { expect, test } from '../../../fixtures/users'
 import { voteRoundtrip } from '../../../fixtures/vote-roundtrip'
 import { visit, refresh, visitSignedIn, preparePostList, publishPost } from '../../browser-phase'
 
+test.use({ siteApps: ['community'] })
+
 test(
   'a guest and a member open a Post in a new community without a homepage',
   { annotation: { type: 'e2e-key', description: 'community.post.no-homepage' } },

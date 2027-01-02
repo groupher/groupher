@@ -23,6 +23,8 @@ import {
   publishPost,
 } from '../../browser-phase'
 
+test.use({ siteApps: ['community'] })
+
 test(
   'two users publish a Post, comment and reply through Publisher; a guest reads the thread',
   {

@@ -1,15 +1,16 @@
 import { appendFileSync, readFileSync } from 'node:fs'
-// 这里只决定容量，不决定覆盖；新文件仍由每片的原生清单发现并完整核销。
-let timings = []
+// 容量只读受信目标与历史，覆盖仍由原生文件清单和收据核销。
+const plan = process.env.CI_RUNTIME_PLAN ? JSON.parse(process.env.CI_RUNTIME_PLAN) : null
+const targets = plan?.targets?.vitest ?? ['full-suite']
+let timings = {}
 try {
-  const history = JSON.parse(readFileSync(process.env.VITEST_HISTORY, 'utf8'))
-  timings = Object.values(history.timings).filter((ms) => Number.isFinite(ms) && ms > 0)
-} catch {
-  /* 缺少历史沿用保守四片。 */
-}
-const count = timings.length
-  ? Math.max(1, Math.min(8, Math.ceil(timings.reduce((a, b) => a + b, 0) / 45000)))
-  : 4
+  timings = JSON.parse(readFileSync(process.env.VITEST_HISTORY, 'utf8')).timings
+} catch {}
+const files = targets.includes('full-suite') ? Object.keys(timings) : targets
+const costs = files.map((file) => timings[file]).filter((ms) => Number.isFinite(ms) && ms > 0)
+// 双worker历史总成本除以两条执行lane；准备成本计入，避免7片重复准备。
+const work = costs.reduce((sum, ms) => sum + ms, 0) / 2
+const count = Math.max(1, Math.min(2, files.length || 1, Math.ceil(work / 120000) || 1))
 appendFileSync(
   process.env.GITHUB_OUTPUT,
   `count=${count}\nmatrix=${JSON.stringify(Array.from({ length: count }, (_, i) => i + 1))}\n`,

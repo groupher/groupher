@@ -11,7 +11,7 @@ import { withPrHistoryFixtures } from './helpers/pr-history-fixture.mjs'
 const workflow = readFileSync('.github/workflows/e2e-scenarios.yml', 'utf8')
 const expression = workflow
   .match(/SCENARIO_E2E_WORKERS: \$\{\{ (.+) \}\}/)[1]
-  .replaceAll('inputs.ci-plan-id', "inputs['ci-plan-id']")
+  .replace(/inputs\.([a-z]+(?:-[a-z]+)+)/g, (_, key) => `inputs['${key}']`)
 // 此表达式只使用 GitHub 与 JavaScript 相同的布尔/属性运算。
 const evaluateWorkers = new Function('github', 'inputs', `return (${expression})`)
 const workers = (github, inputs) => evaluateWorkers(github, { 'ci-plan-id': '', ...inputs })
@@ -60,12 +60,22 @@ test('PR 与手动 full-e2e 都校验原生报告 worker 和版本身份', () =>
 test('仅普通 PR 按文件分片，其他入口保持单次执行', () => {
   const expression = workflow
     .match(/shard: \$\{\{ fromJSON\((.+)\) \}\}/)[1]
-    .replaceAll('inputs.ci-plan-id', "inputs['ci-plan-id']")
-  const evaluateShards = new Function('github', 'inputs', `return JSON.parse(${expression})`)
-  const shards = (github, inputs) => evaluateShards(github, { 'ci-plan-id': '', ...inputs })
-  assert.deepEqual(shards({ event_name: 'pull_request' }, {}), ['1', '2', '3', '4'])
+    .replace(/inputs\.([a-z]+(?:-[a-z]+)+)/g, (_, key) => `inputs['${key}']`)
+  const evaluateShards = new Function(
+    'github',
+    'inputs',
+    'needs',
+    `return JSON.parse(${expression})`,
+  )
+  const shards = (github, inputs) =>
+    evaluateShards(
+      github,
+      { 'ci-plan-id': '', ...inputs },
+      { layout: { outputs: { matrix: '["1","2","3"]' } } },
+    )
+  assert.deepEqual(shards({ event_name: 'pull_request' }, {}), ['1', '2', '3'])
   for (const event_name of ['workflow_dispatch', 'merge_group'])
-    assert.deepEqual(shards({ event_name }, { 'ci-plan-id': 'plan' }), ['1', '2', '3', '4'])
+    assert.deepEqual(shards({ event_name }, { 'ci-plan-id': 'plan' }), ['1', '2', '3'])
   for (const event_name of ['pull_request', 'workflow_dispatch', 'workflow_call']) {
     for (const inputs of [{ ssr_only: true }, { load_only: true }]) {
       assert.deepEqual(shards({ event_name }, inputs), ['single'])
@@ -153,6 +163,32 @@ test('四片合并核对原生全量清单、身份和尝试，拒绝漏跑、�
     merge(seal(shards), identity).samples.map(({ shard }) => shard),
     [1, 2, 3, 4],
   )
+  for (const count of [2, 3]) {
+    const allocation = layout(
+      inventory.map(({ file }) => file),
+      {},
+      {},
+      {},
+      count,
+    )
+    const grouped = allocation.shards.map((shard) => ({
+      ...structuredClone(shards[0]),
+      layout: allocation,
+      report: {
+        ...structuredClone(shards[0].report),
+        samples: inventory
+          .filter(({ file }) => shard.files.includes(file))
+          .map((sample) => ({ ...sample, attempt: 0, status: 'passed' })),
+      },
+    }))
+    assert.equal(merge(seal(grouped), identity).samples.length, inventory.length)
+    const missing = structuredClone(grouped)
+    missing[0].report.samples.pop()
+    assert.throws(() => merge(seal(missing), identity))
+    const duplicate = structuredClone(grouped)
+    duplicate[0].report.samples.push(duplicate[0].report.samples[0])
+    assert.throws(() => merge(seal(duplicate), identity))
+  }
   for (const corrupt of [
     (entries) => entries.pop(),
     (entries) => entries[0].report.samples.pop(),
@@ -192,7 +228,9 @@ test('四片合并核对原生全量清单、身份和尝试，拒绝漏跑、�
 })
 
 test('固定 PR 基线可达时复用浅历史，分叉或缺失时补齐两端', () => {
-  const body = workflow.match(/Complete the PR history[^]*?run: \|\n([^]*?)\n      - name:/)[1]
+  const body = workflow.match(
+    /Complete the PR history[^]*?run: \|\n([^]*?)\n      - (?:name|uses):/,
+  )[1]
   const root = mkdtempSync(join(tmpdir(), 'fullstack-history-'))
   const head = 'a'.repeat(40)
   const base = 'b'.repeat(40)
@@ -257,7 +295,9 @@ esac
 })
 
 test('真实浅仓库按需加深，超长历史与分叉仍完整恢复累计差异', () => {
-  const body = workflow.match(/Complete the PR history[^]*?run: \|\n([^]*?)\n      - name:/)[1]
+  const body = workflow.match(
+    /Complete the PR history[^]*?run: \|\n([^]*?)\n      - (?:name|uses):/,
+  )[1]
   withPrHistoryFixtures(({ checkout, base, head }) => {
     const run = (overrides = {}) =>
       spawnSync('bash', ['-c', body], {
@@ -273,14 +313,13 @@ test('真实浅仓库按需加深，超长历史与分叉仍完整恢复累计�
   })
 })
 
-test('Inbox 原生检查仅在第 1 片和手动单片执行', () => {
-  const condition = workflow.match(/if \[ "\$SCENARIO_INBOX" = 1 \] && (.+); then/)[1]
-  for (const shard of ['1', '2', '3', '4', '']) {
-    const result = spawnSync('bash', ['-c', condition], {
-      env: { ...process.env, SCENARIO_E2E_SHARD: shard },
-    })
-    assert.equal(result.status === 0, shard === '1' || shard === '')
-  }
+test('Inbox 原生检查跟随实际文件归属，不再固定第1片', () => {
+  assert(workflow.includes('SCENARIO_INBOX_CASES:'))
+  assert(
+    workflow.includes('const requirements = shardRequirements(plan, process.env.CI_BROWSER_SHARD)'),
+  )
+  assert(workflow.includes('inbox-cases=${requirements.inboxCases}'))
+  assert(workflow.includes('if [ "$SCENARIO_INBOX_CASES" = true ]; then'))
 })
 
 test('仅首片发布 PG，BS2 与 BS3 分别由第 2、3 片执行并留证', () => {
@@ -296,18 +335,33 @@ test('仅首片发布 PG，BS2 与 BS3 分别由第 2、3 片执行并留证', (
   assert.equal(expressions.length, 2)
   for (const [index, [, expression]] of expressions.entries()) {
     const owner = index === 0 ? '2' : '3'
-    const enabled = new Function('matrix', 'inputs', `return (${expression})`)
+    const enabled = new Function(
+      'matrix',
+      'inputs',
+      'needs',
+      `return (${expression.replace(/inputs\.([a-z]+(?:-[a-z]+)+)/g, (_, key) => `inputs['${key}']`)})`,
+    )
     const artifact = workflow
       .split(`name: bs${index + 2}-`)[0]
       .split('uses: actions/upload-artifact@v7')
       .at(-1)
-    assert.ok(artifact.includes(`matrix.shard == 'single' || matrix.shard == '${owner}'`))
+    assert.ok(
+      artifact.includes(
+        index === 0
+          ? `matrix.shard == 'single' || matrix.shard == '2'`
+          : `matrix.shard == 'single' || matrix.shard == (needs.layout.outputs.bs3 ||`,
+      ),
+    )
     assert.ok(artifact.includes('!inputs.load_only && !inputs.ssr_only'))
     assert.match(workflow, /name: Run browser scenarios\n\s+if: .*\(!inputs.load_only\)/)
-    for (const shard of ['1', '2', '3', '4', 'single']) {
-      assert.equal(enabled({ shard }, {}), [owner, 'single'].includes(shard) ? '1' : '0')
-      assert.equal(enabled({ shard }, { ssr_only: true }), '0')
-      assert.equal(enabled({ shard }, { load_only: true }), '0')
+    for (const count of [2, 3, 4]) {
+      const owner = index === 0 ? '2' : String(Math.min(3, count))
+      const needs = { layout: { outputs: { bs3: String(Math.min(3, count)) } } }
+      for (const shard of ['1', '2', '3', '4', 'single']) {
+        assert.equal(enabled({ shard }, {}, needs), [owner, 'single'].includes(shard) ? '1' : '0')
+        assert.equal(enabled({ shard }, { ssr_only: true }, needs), '0')
+        assert.equal(enabled({ shard }, { load_only: true }, needs), '0')
+      }
     }
   }
 })
@@ -354,7 +408,7 @@ test('文档快速路径要求四个分片都独立确认，任何缺失都进�
 })
 
 test('定时双调用的Load/SSR与统一E2E产物名称隔离', () => {
-  for (const prefix of ['browser-cost-input', 'ci-browser-receipt', 'scenario-summary']) {
+  for (const prefix of ['browser-plan', 'ci-browser-receipt', 'scenario-summary']) {
     const expression = workflow.match(new RegExp(`name: ${prefix}-\\$\\{\\{ (.+?) \\}\\}`))[1]
     const suffix = new Function('inputs', `return (${expression})`)
     assert.deepEqual(
@@ -362,4 +416,23 @@ test('定时双调用的Load/SSR与统一E2E产物名称隔离', () => {
       ['e2e', 'load', 'ssr'],
     )
   }
+})
+
+// 编译产物和浏览器必须执行同一棵合成树，PR head 仍作为收据独立身份。
+test('共享dev产物与browser计划和执行均绑定合成execution', () => {
+  assert.match(workflow, /SCENARIO_HEAD: \$\{\{ github.sha \}\}/)
+  assert.match(workflow, /HEAD_SHA: \$\{\{ github.sha \}\}/)
+  assert.doesNotMatch(workflow, /ref: \$\{\{ github.event.pull_request.head.sha/)
+  assert.match(workflow, /CI_HEAD: \$\{\{ github.event.pull_request.head.sha \|\| github.sha \}\}/)
+  assert.match(workflow, /extra=\(--full --check e2e\)/)
+})
+
+test('Browser计划与执行并行前置并隔离concurrency scope', () => {
+  assert.match(workflow, /group: scenarios-.*inputs.ci-scope/)
+  assert.match(workflow, /ci-scope:\n\s+type: string\n\s+default: all/)
+  assert.match(workflow, /stage: compile/)
+  assert.match(workflow, /stage: template/)
+  assert.match(workflow, /name: backend-database-dev/)
+  assert.match(workflow, /inputs.browser-matrix/)
+  assert.match(workflow, /SCENARIO_SEED_LEDGER:.*seed-operations/)
 })

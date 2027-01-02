@@ -24,6 +24,8 @@ const commentIds = (page: Page) =>
     .locator(`#${ANCHOR.COMMENTS_ID} [id^="comment-"]`)
     .evaluateAll((rows) => rows.map(({ id }) => id.slice('comment-'.length)))
 
+test.use({ siteApps: ['community'] })
+
 test(
   'guest and member comment page turns retain page and viewer SQL evidence',
   { annotation: { type: 'e2e-key', description: 'community.post.comment-page' } },

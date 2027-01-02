@@ -46,17 +46,46 @@ defmodule InboxEvidence do
   end
 
   defp admit(run, commands) do
-    unless System.get_env("RUNNER_ENVIRONMENT") == "github-hosted" and
-             System.get_env("GITHUB_JOB") == "scenarios" and
-             System.get_env("SCENARIO_INBOX") == "1" and
-             System.get_env("CI") == "true" and
-             Regex.match?(~r/\Ae2e-[0-9a-f]{8}-[0-9a-f]{3}\z/, run) and
-             Enum.all?(commands, &(Ecto.UUID.cast(&1) == {:ok, &1})),
-           do: raise("Unexpected inbox evidence target")
+    ci? = System.get_env("CI") == "true"
+
+    if ci? do
+      unless System.get_env("RUNNER_ENVIRONMENT") == "github-hosted" and
+               System.get_env("GITHUB_JOB") == "scenarios" and
+               System.get_env("SCENARIO_INBOX") == "1" do
+        raise("Unexpected inbox evidence target")
+      end
+    else
+      local = System.fetch_env!("INBOX_LOCAL_OBSERVATION") |> Jason.decode!()
+      {root, 0} = System.cmd("git", ["rev-parse", "--show-toplevel"])
+      {head, 0} = System.cmd("git", ["rev-parse", "HEAD"])
+      true = System.get_env("DEV_HUB_MANAGED_ENVIRONMENT") == "true"
+      true = System.get_env("GITHUB_ACTIONS") != "true"
+      true = Path.expand("../..") == local["root"] and String.trim(root) == local["root"]
+      true = String.trim(head) == local["head"]
+      true = Regex.match?(~r/\A[0-9a-f]{16}\z/, local["worktreeId"])
+      true = String.ends_with?(local["database"], "_" <> local["worktreeId"] <> "_dev")
+      true = Repo.config()[:database] == local["database"]
+
+      true =
+        Application.fetch_env!(:groupher_server, :managed_database_target)[:database] ==
+          local["database"]
+    end
+
+    unless Regex.match?(~r/\Ae2e-[0-9a-f]{8}-[0-9a-f]{3}\z/, run) and
+             Enum.all?(commands, &(Ecto.UUID.cast(&1) == {:ok, &1})) do
+      raise("Unexpected inbox evidence ownership")
+    end
 
     {:ok, _} = Application.ensure_all_started(:ecto_sql)
     {:ok, _} = Application.ensure_all_started(:postgrex)
-    {:ok, _} = Repo.start_link(pool_size: 1)
+
+    {:ok, _} =
+      Repo.start_link(
+        pool_size: 1,
+        parameters:
+          Keyword.put(Repo.config()[:parameters] || [], :default_transaction_read_only, "on")
+      )
+
     {:ok, :pass} = Seed.Target.admit()
     {:ok, owner, binding} = Seed.Run.user(run, "owner")
     {:ok, member, _} = Seed.Run.user(run, "member")
@@ -133,7 +162,8 @@ defmodule InboxEvidence do
         where:
           m.private_boundary > 0 and
             fragment("?->>'private_member_id' = ?", e.payload, ^to_string(member)),
-        where: fragment("?->>'private_boundary' = CAST(? AS text)", e.payload, m.private_boundary),
+        where:
+          fragment("?->>'private_boundary' = CAST(? AS text)", e.payload, m.private_boundary),
         where: fragment("?->>'recipient_id' = ?", e.payload, ^to_string(recipient)),
         where: fragment("?->>'scope_ref' = CAST(? AS text)", e.payload, m.scope_ref),
         where: fragment("?->>'article_ref' = CAST(? AS text)", e.payload, m.target_ref),
@@ -202,7 +232,8 @@ defmodule InboxEvidence do
       Repo.all(
         from(j in Oban.Job,
           prefix: "public",
-          where: j.worker in ^workers and j.attempted_at >= ^lower and j.attempted_at <= ^captured,
+          where:
+            j.worker in ^workers and j.attempted_at >= ^lower and j.attempted_at <= ^captured,
           order_by: [j.attempted_at, j.id],
           limit: 201,
           select: %{

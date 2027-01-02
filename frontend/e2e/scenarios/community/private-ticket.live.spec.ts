@@ -9,10 +9,7 @@ import { privateMember } from '../../fixtures/private-member'
 import { expect, test } from '../../fixtures/users'
 import { visit, refresh, openAccountMenu, publishPost } from '../browser-phase'
 
-test.skip(
-  process.env.CI !== 'true' || process.env.SCENARIO_INBOX !== '1',
-  'Requires the isolated subscription environment',
-)
+test.skip(process.env.SCENARIO_INBOX !== '1', 'Requires the isolated subscription environment')
 
 type TicketVersion = { id: string; lifecycleVersion: number; workflowVersion: number }
 type Row = { id: string; read: boolean; readRef: string }
@@ -130,6 +127,8 @@ async function progress(
   )
   return result.addTicketUpdate
 }
+
+test.use({ siteApps: ['community'] })
 
 test(
   'private Ticket progress reaches a subscribed member once and revocation closes the old subscription',

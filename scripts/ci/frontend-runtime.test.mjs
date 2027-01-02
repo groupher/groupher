@@ -39,7 +39,7 @@ test('未知、共享来源歧义、来源漂移、生产变化和缺声明均�
     runtimeForFiles(['new.live.spec.ts'], entries, options),
     runtimeForFiles([source], [...entries, ...entries], options),
     runtimeForFiles([source], entries, { ...options, read: () => 'changed source' }),
-    runtimeForFiles([source], entries),
+    runtimeForFiles([source], entries, { productionChanged: true }),
     runtimeForFiles([source], [], options),
   ]) {
     assert.equal(runtime.mode, 'full')
@@ -49,14 +49,10 @@ test('未知、共享来源歧义、来源漂移、生产变化和缺声明均�
   assert(productionInputsChanged(''))
   assert(
     productionInputsChanged(
-      JSON.stringify({ changes: [{ paths: ['frontend/core/ui/Example.tsx'] }] }),
+      JSON.stringify({ changes: [{ paths: ['frontend/e2e/fixtures/users.ts'] }] }),
     ),
   )
-  assert(
-    !productionInputsChanged(
-      JSON.stringify({ changes: [{ paths: ['.github/workflows/e2e-scenarios.yml'] }] }),
-    ),
-  )
+  assert(!productionInputsChanged(JSON.stringify({ changes: [{ paths: ['docs/example.md'] }] })))
 })
 test('已证明场景复用同域环境，未知场景保持其完整覆盖', () => {
   const files = [
@@ -109,4 +105,126 @@ test('同双worker冷启动历史阻止廉价游客片挤占全栈容量', async
       full.shards.reduce((sum, row) => sum + row.estimatedMs, 0),
   )
   assert.equal(selected.strategy, 'balanced-full-environments')
+})
+
+test('普通生产业务不改变已证明服务闭包，全部20文件按服务分组无重漏', async () => {
+  const { registry } = await import('../../frontend/e2e/ci/runtime-plan.mjs')
+  const { readdirSync, readFileSync } = await import('node:fs')
+  assert.equal(
+    productionInputsChanged(
+      JSON.stringify({
+        changes: [
+          {
+            paths: [
+              'frontend/community/src/unit/Post/index.tsx',
+              'backend/api/lib/groupher_server/cms/communities/query.ex',
+            ],
+          },
+        ],
+      }),
+    ),
+    false,
+  )
+  const files = readdirSync('frontend/e2e/scenarios', { recursive: true }).filter((f) =>
+    f.endsWith('.live.spec.ts'),
+  )
+  assert.equal(files.length, 20)
+  const runtimes = Object.fromEntries(
+    files.map((file) => [file, runtimeForFiles([file], registry(), { productionChanged: false })]),
+  )
+  assert(files.every((file) => runtimes[file].mode === 'closed'))
+  const history = JSON.parse(readFileSync('scripts/ci/frontend-browser-history.json'))
+  for (const count of [2, 3, 4]) {
+    const plan = layout(files, history.timings, runtimes, history.overheads, count)
+    assert.equal(plan.strategy, 'service-groups-then-cost')
+    assert.deepEqual(plan.shards.flatMap((s) => s.files).sort(), files.sort())
+    for (const shard of plan.shards)
+      assert.equal(
+        new Set(shard.files.map((f) => runtimes[f].services.includes('workspace'))).size,
+        1,
+      )
+  }
+})
+
+test('消费端拒绝源码漂移或少声明服务，不静默借用其他服务', async () => {
+  const { registry, runtimeForShard } = await import('../../frontend/e2e/ci/runtime-plan.mjs')
+  const { mkdtempSync, readFileSync, writeFileSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const directory = mkdtempSync(join(tmpdir(), 'groupher-runtime-'))
+  const path = join(directory, 'plan.json')
+  const previous = { CI: process.env.CI, SCENARIO_SHARD_PLAN: process.env.SCENARIO_SHARD_PLAN }
+  const file = 'frontend/e2e/scenarios/' + source
+  const runtime = runtimeForFiles([source], registry(), { productionChanged: false })
+  const plan = {
+    infrastructureUnknown: false,
+    sourceIdentity: { [file]: createHash('sha256').update(readFileSync(file)).digest('hex') },
+    shards: [{ id: '1', files: [source], runtime }],
+  }
+  try {
+    process.env.CI = 'true'
+    process.env.SCENARIO_SHARD_PLAN = path
+    writeFileSync(path, JSON.stringify(plan))
+    assert.deepEqual(runtimeForShard('1'), runtime)
+    writeFileSync(
+      path,
+      JSON.stringify({
+        ...plan,
+        shards: [{ ...plan.shards[0], runtime: { ...runtime, services: ['community'] } }],
+      }),
+    )
+    assert.throws(() => runtimeForShard('1'), /服务需求与独立复算不符/)
+    writeFileSync(path, JSON.stringify({ ...plan, sourceIdentity: { [file]: '0'.repeat(64) } }))
+    assert.throws(() => runtimeForShard('1'), /服务计划源码漂移/)
+  } finally {
+    for (const [key, value] of Object.entries(previous))
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('正式CI与本地共享Search/Inbox及服务判定，单片和动态布局不靠固定片号', async () => {
+  const { shardRequirements } = await import('../../frontend/e2e/ci/runtime-plan.mjs')
+  const files = [
+    'workspace/info.live.spec.ts',
+    'community/search.live.spec.ts',
+    'community/inbox.live.spec.ts',
+  ]
+  const plan = {
+    files,
+    shards: [
+      {
+        id: 'one',
+        files: [files[0]],
+        runtime: {
+          services: ['phoenix', 'auth', 'community', 'workspace'],
+          data: ['home', 'scenario-fixtures'],
+        },
+      },
+      {
+        id: 'two',
+        files: [files[1]],
+        runtime: { services: ['phoenix', 'auth', 'community'], data: ['home', 'search-ownership'] },
+      },
+      {
+        id: 'three',
+        files: [files[2]],
+        runtime: { services: ['phoenix', 'auth', 'community'], data: ['home', 'search-ownership'] },
+      },
+    ],
+  }
+  const first = shardRequirements(plan, 'one'),
+    second = shardRequirements(plan, 'two'),
+    third = shardRequirements(plan, 'three')
+  assert.equal(first.inbox, false)
+  assert.equal(first.inboxCases, false)
+  assert.equal(second.inbox, true)
+  assert.equal(second.inboxCases, false)
+  assert.equal(third.inbox, true)
+  assert.equal(third.inboxCases, true)
+  assert.equal(second.bs2, true)
+  assert.equal(third.bs3, true)
+  assert.equal(shardRequirements(plan, 'single').inboxCases, true)
+  assert.throws(() => shardRequirements(plan, 'missing'))
 })

@@ -44,3 +44,11 @@ Elixir 的 `config.exs` / `dev.exs` / `runtime.exs` 仍是原生配置入口，�
 - 浏览器结果与截图输出到 `.playwright/dev-hub-environment-acceptance/`。
 
 以上隔离验收不代表已运行的 Hub 加载了新代码。启用时仍需在所属工作树正常重启 Hub，并按需要单独重启相关服务。
+
+## 隔离 Browser 场景配置
+
+`pnpm devhub scenario-profile enable` 只为当前已登记的 secondary checkout 启用固定场景配置；`status` 查看状态，`disable` 删除本次覆盖。启用与每次 Phoenix 启动都会核对 checkout 身份和归属的独立 dev 数据库，主 checkout、其他目录、test 数据库及任意自定义环境字段均不准入。配置记录于忽略的 `local/dev-hub/config/scenario-runtime.json`，不改变通用环境编辑权限或其他服务默认值。
+
+该配置固定启用场景需要的 Event Hub scope、live topic 与隔离 Search writer 标识，仅在下一次通过 Dev Hub 启动 Phoenix 时生效；已有进程须协调后重启。验收结束执行 `pnpm devhub scenario-profile disable` 并确认 `status` 已关闭，再按本次验收的服务恢复约定收尾。
+
+配置重置不会改写数据库中的 Search writer 所有权。若本次场景已将任务库接管为 owned 状态，停服务并关闭 profile 后不可直接用不匹配的默认目标启动 Phoenix；应保留停止状态交接，或在获得该任务库重建授权后走正式恢复流程。

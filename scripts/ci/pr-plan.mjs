@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { digest } from '../verification/plan.mjs'
+import { frontendImpact } from './frontend-impact.mjs'
 
 // 领域选择只允许由基线版本的本文件授权；未知输入继续全量。
 export const domains = [
@@ -73,26 +74,133 @@ export function parseChanges(output) {
 }
 
 const buildApplications = ['apply', 'community', 'landing', 'workspace', 'press']
+export const frontendApplications = ['core', 'workspace', 'community', 'apply', 'landing', 'inspire-me']
+const criticalApplications = ['workspace', 'landing', 'auth']
+const fullTargets = () => ({
+  frontend: [...frontendApplications],
+  reactDoctor: [...frontendApplications],
+  e2e: [...criticalApplications],
+  vitest: ['full-suite'],
+  browser: ['full-suite'],
+  backendCapabilities: ['native', 'validate', 'integration', 'contracts', 'search'],
+})
+
+/** 目标与领域来自同一受信策略；独立测试可直接选中，生产图证据不足保留原生全量。 */
+export function independentBackendTest(source) {
+  if (typeof source !== 'string' || source.length > 65536) return false
+  const modules = [...source.matchAll(/\bdefmodule\s+([A-Z][\w.]*)\s+do\b/g)]
+  return modules.length === 1 && modules[0][1].endsWith('Test') &&
+    !/\bdefmacro[p]?\b|\b(?:quote|unquote|unquote_splicing)\b|\b(?:Code|Module)\s*\.|@external_resource|\brequire_file\b|\beval_file\b|\bcompile_file\b/.test(source)
+}
+
+/** 以未裁剪的Git双侧测试源码生成身份摘要和独立性证据，供计划与执行器一致核对。 */
+export function backendTestEvidence(before, after) {
+  return {
+    before: before === null ? null : digest(before),
+    after: after === null ? null : digest(after),
+    independent: independentBackendTest(after) && (before === null || independentBackendTest(before)),
+  }
+}
+
+const runtimeChanges = (changes) => changes.filter((c) => !c.paths.every(documentation))
+
+/** 只接收完整原生根清单和未知消费者必跑集；独立核销另从Git双树重新生成。 */
+function frontendTargets(changes, scope) {
+  if (!scope) return ['full-suite']
+  const { files, evidence } = scope
+  if (!Array.isArray(files) || !evidence || evidence.schema !== 1) throw Error('Invalid frontend evidence')
+  if (files.length === 1 && files[0] === 'full-suite') return files
+  const native = evidence.nativeFiles
+  if (evidence.reason !== 'dual-static-closure-with-mandatory-unknown-consumers' ||
+      evidence.parser?.name !== 'Bun.Transpiler' || evidence.parser?.version !== '1.5.0' ||
+      !Array.isArray(native) || new Set(native).size !== native.length ||
+      evidence.nativeInventoryDigest !== digest(native) ||
+      new Set(files).size !== files.length || files.some((f) => !native.includes(f)) ||
+      evidence.selectedFilesDigest !== digest([...files].sort()) ||
+      JSON.stringify(evidence.changed) !== JSON.stringify(runtimeChanges(changes)) ||
+      ![evidence.beforeGraphDigest,evidence.afterGraphDigest,evidence.rootInputsDigest].every((s) => /^[0-9a-f]{64}$/.test(s)))
+    throw Error('Unproven frontend file selection')
+  const mandatory = evidence.mandatoryNativeIndexes
+  const unknown = Object.values(evidence.unknownConsumers || {}).flat()
+  if (!Array.isArray(mandatory) ||
+      [...mandatory,...unknown].some((i) => !Number.isInteger(i) || i < 0 || i >= native.length) ||
+      mandatory.some((i) => !files.includes(native[i])) ||
+      unknown.some((i) => !mandatory.includes(i))) throw Error('Missing mandatory unknown frontend consumers')
+  for (const change of runtimeChanges(changes))
+    if (/^[AM]$/.test(change.status)) for (const path of change.paths)
+      if (native.includes(path) && !files.includes(path)) throw Error('Changed native frontend test omitted')
+  return [...files].sort()
+}
+
+function executionTargets(changes, selected, testEvidence, frontendScope) {
+  const paths = changes.flatMap((c) => c.paths).filter((p) => !documentation(p))
+  const frontend = new Set()
+  const e2e = new Set()
+  let browser = false
+  for (const p of paths) {
+    const app = p.match(/^frontend\/(core|workspace|community|apply|landing|inspire-me)\//)?.[1]
+    if (app) {
+      if (app === 'core') frontendApplications.forEach((t) => frontend.add(t))
+      else frontend.add(app)
+      if (/\.test\.[jt]sx?$/.test(p)) continue
+      if (app === 'landing') e2e.add('landing')
+      else if (app === 'workspace') { e2e.add('workspace'); e2e.add('auth'); browser = true }
+      else if (app === 'core') { criticalApplications.forEach((t) => e2e.add(t)); browser = true }
+      else if (app !== 'inspire-me') browser = true
+      continue
+    }
+    // 其余已经选中的公共消费者没有独立范围证明，保留完整目标。
+    if (selected.has('frontend')) frontendApplications.forEach((t) => frontend.add(t))
+    if (selected.has('e2e')) criticalApplications.forEach((t) => e2e.add(t))
+    if (selected.has('browser')) browser = true
+  }
+  const tests = changes.filter((c) => !c.paths.every(documentation))
+  const directVitest = tests.length > 0 && tests.every((c) =>
+    /^[AM]$/.test(c.status) && c.paths.length === 1 &&
+    /^frontend\/(?:core|workspace|community|apply|landing|inspire-me)\/.*\.test\.[jt]sx?$/.test(c.paths[0]),
+  )
+  const directBackend = tests.length > 0 && tests.every((c) =>
+    /^[AM]$/.test(c.status) && c.paths.length === 1 &&
+    /^backend\/api\/test\/.*_test\.exs$/.test(c.paths[0]) && testEvidence[c.paths[0]]?.independent === true,
+  )
+  return {
+    targets: {
+      frontend: selected.has('frontend') ? frontendApplications.filter((t) => frontend.has(t)) : [],
+      reactDoctor: selected.has('frontend') && !directVitest ? frontendApplications.filter((t) => frontend.has(t)) : [],
+      e2e: selected.has('e2e') ? criticalApplications.filter((t) => e2e.has(t)) : [],
+      vitest: selected.has('vitest') ? directVitest ? tests.map((c) => c.paths[0]).sort() : frontendTargets(changes, frontendScope) : [],
+      browser: selected.has('browser') && browser ? ['full-suite'] : [],
+      backendCapabilities: !selected.has('backend') ? [] : !directBackend
+        ? ['native', 'validate', 'integration', 'contracts', 'search']
+        : tests.some((c) => /\/search\/(?:switch_proof|comment_index)_test\.exs$/.test(c.paths[0]))
+          ? ['native', 'search'] : ['native'],
+    },
+    backendFiles: selected.has('backend') ? directBackend ? tests.map((c) => c.paths[0].replace('backend/api/', '')).sort() : ['full-suite'] : [],
+  }
+}
 const releaseInput = (p) =>
   /^backend\/api\/(?:Dockerfile$|\.dockerignore$|mix\.(?:exs|lock)$|config\/(?:config|prod|runtime)\.exs$|scripts\/production_seed\.sh$|(?:priv|lib|assets|rel)\/)/.test(
     p,
   )
 
 /** 按受信基线的领域输入闭包选择；未知或缺证输入全量。 */
-export function classify(changes, { trusted = true, forceFull = false } = {}) {
+export function classify(changes, { trusted = true, forceFull = false, testEvidence = {}, frontendScope = null } = {}) {
   const paths = changes.flatMap((c) => c.paths)
   const full = (reason) => ({
     mode: 'full',
     domains: all(reason),
     buildTargets: [...buildApplications],
     graphqlRuntime: true,
+    graphqlSchema: true,
+    targets: fullTargets(),
+    backendFiles: ['full-suite'],
   })
   if (!trusted || forceFull || !paths.length)
     return full(
       !trusted ? 'baseline-policy-missing' : forceFull ? 'explicit-full' : 'empty-change-evidence',
     )
   if (paths.some(policyInput)) return full('shared-policy-or-toolchain-input')
-  let graphqlRuntime = false
+  let graphqlRuntime = false, graphqlSchema = false
   const selected = new Set(['documentation', 'graphql']),
     targets = new Set()
   const select = (...names) => names.forEach((n) => selected.add(n))
@@ -119,6 +227,7 @@ export function classify(changes, { trusted = true, forceFull = false } = {}) {
     }
     if (/^backend\/api\/(?:dev|scripts)\//.test(p)) {
       graphqlRuntime = true
+      graphqlSchema = true
       select('backend', 'browser', 'e2e', 'performance')
       continue
     }
@@ -127,6 +236,7 @@ export function classify(changes, { trusted = true, forceFull = false } = {}) {
       /^backend\/api\/(?:mix\.(?:exs|lock)|Dockerfile|\.dockerignore)$/.test(p)
     ) {
       graphqlRuntime = true
+      graphqlSchema = true
       select('backend', 'browser', 'e2e', 'performance')
       if (p.endsWith('/linked_checkout_guard.exs')) select('devhub')
       continue
@@ -195,6 +305,11 @@ export function classify(changes, { trusted = true, forceFull = false } = {}) {
       select('assets', 'browser', 'e2e')
       continue
     }
+    if (p === 'packages/contracts/mcp/tools.contract.json') {
+      select('backend', 'frontend', 'vitest', 'browser', 'e2e')
+      builds('workspace')
+      continue
+    }
     if (p.startsWith('packages/route-contract/')) {
       // 实际消费者含Core GraphQL代理、Community公共路径、Auth与Edge Router。
       select(
@@ -218,9 +333,15 @@ export function classify(changes, { trusted = true, forceFull = false } = {}) {
     // 宏、动态边和未登记的公共包仍缺少闭包证明。
     return full('runtime-shared-or-unknown-input')
   }
+  const scope = executionTargets(changes, selected, testEvidence, frontendScope)
+  if (!scope.targets.e2e.length) selected.delete('e2e')
+  if (!scope.targets.browser.length) selected.delete('browser')
+  if (!scope.targets.vitest.length) selected.delete('vitest')
   return {
     mode: 'selected',
+    ...scope,
     graphqlRuntime,
+    graphqlSchema,
     buildTargets: buildApplications.filter((n) => targets.has(n)),
     domains: Object.fromEntries(
       domains.map((name) => [
@@ -238,6 +359,19 @@ export function classify(changes, { trusted = true, forceFull = false } = {}) {
   }
 }
 
+/** PR容量由受信成本直接给出，消费侧不再排队读取独立history job。 */
+function scheduling(targets) {
+  let history = { timings: {} }
+  try { history = JSON.parse(readFileSync(new URL('./frontend-vitest-history.json', import.meta.url), 'utf8')) } catch { /* 缺历史只影响容量，不减免覆盖。 */ }
+  const observed = Object.values(history.timings || {}).filter((n) => Number.isFinite(n) && n > 0).sort((a,b) => a-b)
+  const fallback = observed[Math.floor(observed.length / 2)] || 1000
+  const full = targets.vitest.includes('full-suite')
+  const files = full ? Object.keys(history.timings || {}) : targets.vitest
+  const workMs = files.reduce((sum, file) => sum + (history.timings?.[file] || fallback), 0) / 2
+  const count = !targets.vitest.length ? 0 : full && !observed.length ? 2 : Math.max(1, Math.min(2, files.length || 1, Math.ceil(workMs / 120000) || 1))
+  return { vitest: { count, matrix: Array.from({length: count}, (_,i) => i+1), workMs, preparationMs: 30000, history: digest(history), reason: 'trusted-cost-two-workers-120s-execution-budget' } }
+}
+
 /** 绑定累计变更、策略和实际执行树，生成不可混用的计划身份。 */
 export function makePlan({
   base,
@@ -249,9 +383,12 @@ export function makePlan({
   trusted = true,
   policy,
   forceFull = false,
+  testEvidence = {},
+  frontendScope = null,
 }) {
   if (![base, head, execution, tree, mergeBase].every((s) => sha.test(s)))
     throw new Error('Plan requires exact commit/tree identities')
+  const selection = classify(changes, { trusted, forceFull, testEvidence, frontendScope })
   const plan = {
     schema: 1,
     base,
@@ -261,7 +398,10 @@ export function makePlan({
     mergeBase,
     policy,
     changes,
-    ...classify(changes, { trusted, forceFull }),
+    testEvidence,
+    frontendEvidence: selection.mode === 'selected' ? frontendScope?.evidence || null : null,
+    ...selection,
+    scheduling: scheduling(selection.targets),
   }
   return { ...plan, id: digest(plan) }
 }
@@ -292,19 +432,35 @@ export function verifyPlan(plan) {
     plan.buildTargets.some((n) => !buildApplications.includes(n))
   )
     throw new Error('Invalid application scope')
-  if (typeof plan.graphqlRuntime !== 'boolean') throw new Error('Invalid GraphQL execution scope')
+  if (typeof plan.graphqlRuntime !== 'boolean' || typeof plan.graphqlSchema !== 'boolean') throw new Error('Invalid GraphQL execution scope')
+  if (!plan.testEvidence || typeof plan.testEvidence !== 'object' || Array.isArray(plan.testEvidence))
+    throw new Error('Missing test source evidence')
+  for (const [path, evidence] of Object.entries(plan.testEvidence))
+    if (!/^backend\/api\/test\/.*_test\.exs$/.test(path) ||
+        !plan.changes.some((c) => c.paths.includes(path)) ||
+        !evidence || typeof evidence.independent !== 'boolean' ||
+        ![evidence.before, evidence.after].every((v) => v === null || /^[0-9a-f]{64}$/.test(v)) ||
+        (evidence.independent && !evidence.after)) throw new Error('Invalid test source evidence')
+  if (plan.frontendEvidence &&
+      (plan.frontendEvidence.base !== plan.mergeBase || plan.frontendEvidence.head !== plan.head || plan.frontendEvidence.execution !== plan.execution))
+    throw Error('Frontend evidence revision drift')
+  const expected = classify(plan.changes, { forceFull: plan.mode === 'full', testEvidence: plan.testEvidence,
+    frontendScope: plan.frontendEvidence ? {files:plan.targets.vitest,evidence:plan.frontendEvidence} : null })
+  if (JSON.stringify(plan.scheduling) !== JSON.stringify(scheduling(plan.targets))) throw new Error('Scheduling is not authorized by policy')
+  for (const key of ['targets', 'backendFiles'])
+    if (JSON.stringify(plan[key]) !== JSON.stringify(expected[key]))
+      throw new Error(`Selection is not authorized by policy: ${key}`)
   if (
     plan.mode === 'selected' &&
-    (JSON.stringify(plan.domains) !== JSON.stringify(classify(plan.changes).domains) ||
-      JSON.stringify(plan.buildTargets) !== JSON.stringify(classify(plan.changes).buildTargets) ||
-      plan.graphqlRuntime !== classify(plan.changes).graphqlRuntime)
-  )
-    throw new Error('Selection is not authorized by policy')
+    ['domains', 'buildTargets', 'graphqlRuntime', 'graphqlSchema'].some((key) =>
+      JSON.stringify(plan[key]) !== JSON.stringify(expected[key]),
+    )
+  ) throw new Error('Selection is not authorized by policy')
   if (!['full', 'selected'].includes(plan.mode)) throw new Error('Invalid coverage mode')
   if (
     !plan.domains.documentation.selected ||
     (plan.mode === 'full' &&
-      (Object.values(plan.domains).some((v) => !v.selected) ||
+      (!plan.graphqlRuntime || !plan.graphqlSchema || Object.values(plan.domains).some((v) => !v.selected) ||
         JSON.stringify(plan.buildTargets) !== JSON.stringify(buildApplications)))
   )
     throw new Error('Incomplete mandatory coverage')
@@ -361,6 +517,29 @@ function main() {
         encoding: 'utf8',
       }),
     )
+    const testEvidence = {}
+    const source = (revision, path) => {
+      try { return execFileSync('git', ['show', `${revision}:${path}`], { cwd: root, encoding: 'utf8' }) } catch { return null }
+    }
+    for (const change of changes)
+      if (/^[AM]$/.test(change.status) && change.paths.length === 1 &&
+          /^backend\/api\/test\/.*_test\.exs$/.test(change.paths[0])) {
+        const path = change.paths[0]
+        testEvidence[path] = backendTestEvidence(change.status === 'A' ? null : source(mergeBase, path), source(execution, path))
+        if (change.status === 'M' && !testEvidence[path].before) testEvidence[path].independent = false
+      }
+    let frontendScope = null
+    const preliminary = classify(changes, {trusted:mode!=='bootstrap',forceFull:mode==='full'||!releaseBoundary,testEvidence})
+    if (preliminary.mode === 'selected' && preliminary.domains.vitest.selected &&
+        preliminary.targets.vitest.includes('full-suite') &&
+        changes.some((c) => c.paths.some((p) => /^frontend\/(?:apply|community|landing|workspace|inspire-me)\/src\/.*\.[tj]sx?$/.test(p) && !/\.test\.[tj]sx?$/.test(p)))) {
+      const result = frontendImpact({root,base:mergeBase,head,execution,changes:runtimeChanges(changes)})
+      writeFileSync(out+'.frontend-analysis.json', JSON.stringify(result,null,2)+'\n')
+      frontendScope = {files:result.files,evidence:result.evidence}
+      if (result.evidence.nativeFiles && result.files.length === result.evidence.nativeFiles.length)
+        frontendScope = {files:['full-suite'],evidence:{schema:1,base:mergeBase,head,execution,changed:runtimeChanges(changes),reason:'unknown-consumers-require-complete-native-inventory',nativeInventoryDigest:result.evidence.nativeInventoryDigest,nativeFileCount:result.evidence.nativeFiles.length,fullEvidenceDigest:digest(result.evidence)}}
+      console.log(JSON.stringify({phase:'frontend-impact',metrics:result.metrics,files:result.files.length,reason:frontendScope.evidence.reason}))
+    }
     const plan = makePlan({
       base,
       head,
@@ -368,6 +547,8 @@ function main() {
       tree,
       mergeBase,
       changes,
+      testEvidence,
+      frontendScope,
       trusted: mode !== 'bootstrap',
       forceFull: mode === 'full' || !releaseBoundary,
       policy,

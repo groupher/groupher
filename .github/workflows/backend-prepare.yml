@@ -1,0 +1,164 @@
+name: Prepare shared backend compilation
+on:
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        required: true
+      stage:
+        type: string
+        default: all
+      environment:
+        type: string
+        required: true
+      ci-plan-id:
+        type: string
+        required: true
+jobs:
+  compile:
+    if: inputs.stage == 'all' || inputs.stage == 'compile'
+    name: Compile shared backend (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: ${{ inputs.environment }}
+      GROUPHER_E2E_SEED: '1'
+      DB_HOST: 127.0.0.1
+      DB_POOL_SIZE: 5
+      E2E_COMMUNITY_URL: http://community.groupher.localhost:3107
+      E2E_WORKSPACE_URL: http://ws.groupher.localhost:3103
+    steps:
+      - name: Validate compilation environment
+        run: test "$APP_ENV" = dev || test "$APP_ENV" = test
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '29.1.3'
+          elixir-version: '1.20.5'
+      - uses: actions/cache@v6
+        with:
+          path: backend/api/deps
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-${{ hashFiles('backend/api/mix.lock', 'backend/api/mix.exs') }}
+      - name: Sync dependencies
+        working-directory: backend/api
+        run: |
+          mix deps.get
+          git diff --exit-code -- mix.lock
+      - name: Identify compatible and exact compilation inputs
+        id: inputs
+        working-directory: backend/api
+        env:
+          MIX_ENV: ${{ inputs.environment }}
+        run: |
+          node ../../scripts/ci/elixir-app-cache.mjs key | sed 's/^/key=/' >> "$GITHUB_OUTPUT"
+          node ../../scripts/ci/elixir-app-cache.mjs incremental-key | sed 's/^/compatible=/' >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: compiled
+        with:
+          path: backend/api/_build/${{ inputs.environment }}
+          key: backend-compilation-v3-${{ inputs.environment }}-${{ steps.inputs.outputs.compatible }}-${{ steps.inputs.outputs.key }}
+          restore-keys: backend-compilation-v3-${{ inputs.environment }}-${{ steps.inputs.outputs.compatible }}-
+      - name: Produce verified compilation once
+        run: bash scripts/ci/compile-backend.sh
+      - uses: actions/cache/save@v6
+        if: steps.compiled.outputs.cache-hit != 'true'
+        with:
+          path: backend/api/_build/${{ inputs.environment }}
+          key: ${{ steps.compiled.outputs.cache-primary-key }}
+      - name: Audit final canonical compilation before publication
+        env:
+          CI_SHARED_COMPILED: 'true'
+          MIX_ENV: ${{ inputs.environment }}
+        run: node scripts/ci/elixir-app-cache.mjs restore
+      - name: Package immutable compilation
+        run: tar -czf "$RUNNER_TEMP/backend-${APP_ENV}.tgz" -C backend/api "_build/${APP_ENV}" deps
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backend-compiled-${{ inputs.environment }}
+          overwrite: true
+          path: ${{ runner.temp }}/backend-${{ inputs.environment }}.tgz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: backend-compilation-phases-${{ inputs.environment }}-${{ github.run_attempt }}
+          path: backend-phases.jsonl
+          if-no-files-found: error
+
+  template:
+    name: Prepare isolated backend database (${{ inputs.environment }})
+    needs: compile
+    if: ${{ !cancelled() && (inputs.stage == 'all' || inputs.stage == 'template') && (needs.compile.result == 'success' || (inputs.stage == 'template' && needs.compile.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: ${{ inputs.environment }}
+      MIX_ENV: ${{ inputs.environment }}
+      GROUPHER_E2E_SEED: '1'
+      DB_HOST: 127.0.0.1
+      DB_POOL_SIZE: 5
+      E2E_COMMUNITY_URL: http://community.groupher.localhost:3107
+      E2E_WORKSPACE_URL: http://ws.groupher.localhost:3103
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '29.1.3'
+          elixir-version: '1.20.5'
+      - uses: actions/download-artifact@v8
+        with:
+          name: backend-compiled-${{ inputs.environment }}
+          path: ${{ runner.temp }}/backend-compilation
+      - name: Extract same-run compilation
+        run: tar -xzf "$RUNNER_TEMP/backend-compilation/backend-${APP_ENV}.tgz" -C backend/api
+      - name: Audit same-run compilation before database preparation
+        env:
+          CI_SHARED_COMPILED: 'true'
+        run: node scripts/ci/elixir-app-cache.mjs restore
+      - uses: ./.github/actions/postgres-cache
+      - name: Prepare clean migration template in a disposable database
+        env:
+          MIX_ENV: ${{ inputs.environment }}
+          DB_NAME: groupher_compilation_dev
+          TEST_DB_NAME: groupher_compilation_test
+        run: |
+          bash scripts/ci/postgres-image.sh groupher-postgres:15-roaringbitmap
+          docker run -d --name backend-template --publish 5432:5432 -e POSTGRES_PASSWORD=postgres groupher-postgres:15-roaringbitmap
+          timeout 60 bash -c 'until docker exec backend-template pg_isready -U postgres; do sleep 1; done'
+          (cd backend/api && mix ecto.create --quiet && mix ecto.migrate --quiet)
+          node scripts/ci/backend-db-template.mjs produce "$APP_ENV" backend-template "groupher_compilation_$APP_ENV"
+          if [ "$APP_ENV" = dev ]; then
+            node --input-type=module -e '
+            import { writeFileSync } from "node:fs"
+            writeFileSync("home-producer-observation.json", JSON.stringify({
+              root: process.cwd(), ledger: process.cwd() + "/backend/api/_build/dev/.ci-db/home-producer.jsonl",
+              run: process.env.GITHUB_RUN_ID, attempt: Number(process.env.GITHUB_RUN_ATTEMPT),
+              shard: "producer", database: "groupher_compilation_dev",
+              expected: { prepareCalls: 1, initializationCalls: 1, initializationSuccesses: 1, failures: 0, restores: 0 },
+            }))
+            '
+            node scripts/ci/home-observation.mjs run home-producer-observation.json -- bash -euo pipefail -c '
+              export EVENT_HUB_LIVE_SCOPES=direct_mentions,post_subscriptions,search,interaction EVENT_HUB_LIVE_TOPICS=true
+              export SEARCH_ARTIMENTS_ENABLED=false SEARCH_WRITER_ENVIRONMENT=isolated ALGOLIA_APPLICATION_ID=isolated ALGOLIA_INDEX_NAME=artiments SEARCH_WRITER_GENERATION=1
+              (cd backend/api && CI_BROWSER_OWNERSHIP_CHECK=empty mix run --no-start ../../scripts/ci/backend-browser-ownership.exs)
+              for action in bind freeze take-over; do
+                operation=$(node -e "console.log(require(\"node:crypto\").randomUUID())")
+                (cd backend/api && mix search.ownership "$action" --offline "$operation")
+              done
+              export SEARCH_WRITER_GENERATION=2
+              (cd backend/api && mix run --no-start ../../scripts/ci/backend-browser-ownership.exs)
+              (cd backend/api && node ../../scripts/ci/backend-phase.mjs home-fixture mix run ../../scripts/ci/backend-home-fixture.exs)
+              (cd backend/api && mix run --no-start ../../scripts/ci/backend-browser-ownership.exs)
+              node scripts/ci/backend-db-template.mjs produce dev backend-template groupher_compilation_dev browser
+            '
+          fi
+      - name: Audit canonical compilation after migration
+        env:
+          CI_SHARED_COMPILED: 'true'
+        run: node scripts/ci/elixir-app-cache.mjs restore
+      - name: Package isolated database template
+        run: tar -czf "$RUNNER_TEMP/backend-database-${APP_ENV}.tgz" -C backend/api "_build/${APP_ENV}/.ci-db"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backend-database-${{ inputs.environment }}
+          overwrite: true
+          path: ${{ runner.temp }}/backend-database-${{ inputs.environment }}.tgz
+          if-no-files-found: error

@@ -40,75 +40,48 @@ on:
       ci-plan-id:
         type: string
         default: ''
+      ci-scope:
+        type: string
+        default: all
+      shared-compiled:
+        type: boolean
+        default: false
 
 concurrency:
-  group: backend-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  group: backend-${{ inputs.ci-scope || 'all' }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # 依赖预热、校验与独立能力立即启动；仅原生测试等待轻量文件计划。
-  setup:
-    name: Setup environment
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend/api
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup Elixir
-        uses: erlef/setup-beam@v1
-        with:
-          otp-version: '29.1.3'
-          elixir-version: '1.20.5'
-
-      - name: Cache deps
-        id: deps_cache
-        uses: actions/cache@v6
-        with:
-          path: backend/api/deps
-          key: ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-${{ hashFiles('backend/api/mix.lock', 'backend/api/mix.exs') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-
-
-      - name: Cache compiled dependencies
-        id: beam_cache
-        uses: actions/cache@v6
-        with:
-          path: |
-            backend/api/_build/test/lib/*
-            !backend/api/_build/*/lib/groupher_server
-          key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-deps-v2-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
-
-      - name: Install dependencies
-        run: mix deps.get
-
-      - name: Compile shared test dependencies
-        if: steps.beam_cache.outputs.cache-hit != 'true'
-        run: MIX_ENV=test mix deps.compile
-
-      - name: Record setup cache evidence
-        env:
-          DEPS_HIT: ${{ steps.deps_cache.outputs.cache-hit }}
-          BEAM_HIT: ${{ steps.beam_cache.outputs.cache-hit }}
-          BEAM_KEY: ${{ runner.os }}-${{ runner.arch }}-backend-beam-deps-v2-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
-        run: |
-          {
-            echo '### Backend dependency cache'
-            echo "- Dependency exact hit: ${DEPS_HIT:-false}"
-            echo "- Compiled dependency exact hit: ${BEAM_HIT:-false}"
-            echo "- Compiled dependency key: $BEAM_KEY"
-            echo '- Consumers validate application inputs and run Mix compile.'
-            du -sh deps _build/test
-          } >> "$GITHUB_STEP_SUMMARY"
+  setup_dev:
+    if: ${{ (inputs.ci-scope == 'all' || inputs.ci-scope == 'dev') && (!inputs.shared-compiled && (inputs.ci-plan == '' || contains(fromJSON(inputs.ci-plan).targets.backendCapabilities, 'validate'))) }}
+    uses: ./.github/workflows/backend-prepare.yml
+    with:
+      stage: compile
+      environment: dev
+      ci-plan: ${{ inputs.ci-plan || '{}' }}
+      ci-plan-id: ${{ inputs.ci-plan-id }}
+  setup_test:
+    if: ${{ (inputs.ci-scope == 'all' || inputs.ci-scope == 'test') && (!inputs.shared-compiled) }}
+    uses: ./.github/workflows/backend-prepare.yml
+    with:
+      stage: compile
+      environment: test
+      ci-plan: ${{ inputs.ci-plan || '{}' }}
+      ci-plan-id: ${{ inputs.ci-plan-id }}
 
   validate:
-    if: ${{ !cancelled() }}
+    needs: setup_dev
+    if: ${{ (inputs.ci-scope == 'all' || inputs.ci-scope == 'dev') && (!cancelled() && (inputs.ci-plan == '' || contains(fromJSON(inputs.ci-plan).targets.backendCapabilities, 'validate')) && (needs.setup_dev.result == 'success' || (inputs.shared-compiled && needs.setup_dev.result == 'skipped'))) }}
     name: Validate backend
     runs-on: ubuntu-latest
     env:
+      CI_SHARED_COMPILED: 'true'
       APP_ENV: dev
+      GROUPHER_E2E_SEED: '1'
+      DB_HOST: 127.0.0.1
+      DB_POOL_SIZE: 5
+      E2E_COMMUNITY_URL: http://community.groupher.localhost:3107
+      E2E_WORKSPACE_URL: http://ws.groupher.localhost:3103
     defaults:
       run:
         working-directory: backend/api
@@ -158,29 +131,6 @@ jobs:
           otp-version: '29.1.3'
           elixir-version: '1.20.5'
 
-      - &restore_deps
-        name: Restore cached deps
-        uses: actions/cache/restore@v6
-        with:
-          path: backend/api/deps
-          key: ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-${{ hashFiles('backend/api/mix.lock', 'backend/api/mix.exs') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-
-
-      - name: Restore compiled dev dependencies
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            backend/api/_build/dev/lib/*
-            !backend/api/_build/dev/lib/groupher_server
-          key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-dev-deps-v1-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
-
-      - &sync_deps
-        name: Ensure dependencies are synced
-        run: |
-          mix deps.get
-          git diff --exit-code -- mix.lock
-
       - &app_key
         name: Identify exact application inputs
         id: app_inputs
@@ -190,12 +140,16 @@ jobs:
           echo "key=$key" >> "$GITHUB_OUTPUT"
 
       - &app_cache
-        name: Restore compiled application
-        id: app_cache
-        uses: actions/cache/restore@v6
+        name: Download same-run verified compilation
+        uses: actions/download-artifact@v8
         with:
-          path: backend/api/_build/${{ env.APP_ENV }}/lib/groupher_server
-          key: backend-app-v1-${{ env.APP_ENV }}-${{ steps.app_inputs.outputs.key }}
+          name: backend-compiled-${{ env.APP_ENV }}
+          path: ${{ runner.temp }}/backend-compilation
+      - &extract_app
+        name: Restore immutable compilation
+        run: |
+          tar -xzf "$RUNNER_TEMP/backend-compilation/backend-${APP_ENV}.tgz" -C .
+          git diff --exit-code -- mix.lock
 
       - &postgres_cache
         uses: ./.github/actions/postgres-cache
@@ -245,20 +199,20 @@ jobs:
       - name: Verify migrations from a fresh database
         run: bash scripts/fresh_db_migrations.sh
 
-      - &save_app
-        name: Save validated application
-        if: steps.prepare.outputs.recorded == 'true' && steps.app_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: backend/api/_build/${{ env.APP_ENV }}/lib/groupher_server
-          key: ${{ steps.app_cache.outputs.cache-primary-key }}
 
   integration:
-    if: ${{ !cancelled() }}
+    needs: setup_test
+    if: ${{ (inputs.ci-scope == 'all' || inputs.ci-scope == 'test') && (!cancelled() && (inputs.ci-plan == '' || contains(fromJSON(inputs.ci-plan).targets.backendCapabilities, 'integration')) && (needs.setup_test.result == 'success' || (inputs.shared-compiled && needs.setup_test.result == 'skipped'))) }}
     name: Verify Seed and Workspace access
     runs-on: ubuntu-latest
     env:
+      CI_SHARED_COMPILED: 'true'
       APP_ENV: test
+      GROUPHER_E2E_SEED: '1'
+      DB_HOST: 127.0.0.1
+      DB_POOL_SIZE: 5
+      E2E_COMMUNITY_URL: http://community.groupher.localhost:3107
+      E2E_WORKSPACE_URL: http://ws.groupher.localhost:3103
     defaults:
       run:
         working-directory: backend/api
@@ -267,19 +221,9 @@ jobs:
       - *pnpm
       - *bun
       - *setup_beam
-      - *restore_deps
-      - &restore_test_deps
-        name: Restore compiled dependencies
-        id: beam_cache
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            backend/api/_build/test/lib/*
-            !backend/api/_build/*/lib/groupher_server
-          key: ${{ runner.os }}-${{ runner.arch }}-backend-beam-deps-v2-${{ hashFiles('backend/api/.tool-versions', 'backend/api/mix.lock', 'backend/api/mix.exs', 'backend/api/config/**') }}
-      - *sync_deps
       - *app_key
       - *app_cache
+      - *extract_app
       - *postgres_cache
       - name: Prepare JavaScript, compile application and start PostgreSQL in parallel
         id: prepare
@@ -311,9 +255,9 @@ jobs:
           (cd backend/api && mix ecto.create --quiet && mix ecto.migrate --quiet)
           pnpm exec playwright test -c frontend/e2e/playwright.config.ts --reporter=list
 
-      - *save_app
 
   plan:
+    if: inputs.ci-scope == 'all' || inputs.ci-scope == 'test'
     name: Plan native backend capabilities
     runs-on: ubuntu-latest
     outputs:
@@ -328,6 +272,8 @@ jobs:
           restore-keys: backend-costs-v1-
       - name: Build complete native manifest and cost-balanced capability shards
         id: plan
+        env:
+          CI_PLAN_JSON: ${{ inputs.ci-plan }}
         run: node scripts/ci/backend-plan.mjs
       - uses: actions/upload-artifact@v7
         with:
@@ -335,15 +281,32 @@ jobs:
           path: backend-plan.json
           if-no-files-found: error
 
+  template_test:
+    needs: setup_test
+    if: ${{ !cancelled() && (inputs.ci-scope == 'all' || inputs.ci-scope == 'test') && (needs.setup_test.result == 'success' || (inputs.shared-compiled && needs.setup_test.result == 'skipped')) }}
+    uses: ./.github/workflows/backend-prepare.yml
+    with:
+      stage: template
+      environment: test
+      ci-plan: ${{ inputs.ci-plan || '{}' }}
+      ci-plan-id: ${{ inputs.ci-plan-id }}
+
   test:
+    needs: [plan, setup_test, template_test]
     name: Native backend (${{ matrix.partition }})
-    needs: plan
+    if: ${{ (inputs.ci-scope == 'all' || inputs.ci-scope == 'test') && (!cancelled() && (inputs.ci-plan == '' || contains(fromJSON(inputs.ci-plan).targets.backendCapabilities, 'native')) && needs.template_test.result == 'success' && (needs.setup_test.result == 'success' || (inputs.shared-compiled && needs.setup_test.result == 'skipped'))) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
+      CI_SHARED_COMPILED: 'true'
       APP_ENV: test
+      GROUPHER_E2E_SEED: '1'
+      DB_HOST: 127.0.0.1
+      DB_POOL_SIZE: 5
+      E2E_COMMUNITY_URL: http://community.groupher.localhost:3107
+      E2E_WORKSPACE_URL: http://ws.groupher.localhost:3103
     defaults:
       run:
         working-directory: backend/api
@@ -353,9 +316,6 @@ jobs:
         with:
           name: backend-plan-${{ needs.plan.outputs.attempt }}
       - *setup_beam
-      - *restore_deps
-      - *restore_test_deps
-      - *sync_deps
       - uses: pnpm/setup@v3
         if: matrix.javascript
         with:
@@ -368,8 +328,15 @@ jobs:
         run: node scripts/ci/backend-phase.mjs javascript-install pnpm install --frozen-lockfile --filter @groupher/backend-auth... --filter @groupher/publisher... --filter @groupher/mcp-server... --filter @groupher/edge-router...
       - *app_key
       - *app_cache
+      - *extract_app
       - *postgres_cache
       - *prepare
+      - uses: actions/download-artifact@v8
+        with:
+          name: backend-database-test
+          path: ${{ runner.temp }}/backend-database
+      - name: Extract isolated migration template
+        run: tar -xzf "$RUNNER_TEMP/backend-database/backend-database-test.tgz" -C .
       - name: Execute the exact planned native file inventory
         id: native_tests
         working-directory: ${{ github.workspace }}
@@ -390,9 +357,9 @@ jobs:
             backend-phases.jsonl
             backend-business.jsonl
           if-no-files-found: error
-      - *save_app
 
   contracts:
+    if: ${{ (inputs.ci-scope == 'all' || inputs.ci-scope == 'contracts') && (inputs.ci-plan == '' || contains(fromJSON(inputs.ci-plan).targets.backendCapabilities, 'contracts')) }}
     name: Verify MCP and Phoenix public contracts
     runs-on: ubuntu-latest
     steps:
@@ -407,21 +374,27 @@ jobs:
         run: pnpm --filter @groupher/mcp-server build
 
   search:
+    needs: setup_test
+    if: ${{ (inputs.ci-scope == 'all' || inputs.ci-scope == 'test') && (!cancelled() && (inputs.ci-plan == '' || contains(fromJSON(inputs.ci-plan).targets.backendCapabilities, 'search')) && (needs.setup_test.result == 'success' || (inputs.shared-compiled && needs.setup_test.result == 'skipped'))) }}
     name: Verify Search cutover
     runs-on: ubuntu-latest
     env:
+      CI_SHARED_COMPILED: 'true'
       APP_ENV: test
+      GROUPHER_E2E_SEED: '1'
+      DB_HOST: 127.0.0.1
+      DB_POOL_SIZE: 5
+      E2E_COMMUNITY_URL: http://community.groupher.localhost:3107
+      E2E_WORKSPACE_URL: http://ws.groupher.localhost:3103
     defaults:
       run:
         working-directory: backend/api
     steps:
       - uses: actions/checkout@v7
       - *setup_beam
-      - *restore_deps
-      - *restore_test_deps
-      - *sync_deps
       - *app_key
       - *app_cache
+      - *extract_app
       - *postgres_cache
       - *prepare
       - name: Verify Search cutover on a disposable database
@@ -435,19 +408,29 @@ jobs:
           trap 'rm -f "$result_log"' EXIT
           mix test test/groupher_server/search/switch_proof_test.exs test/groupher_server/search/comment_index_test.exs --only search_cutover --exclude skip_ci --max-cases 1 --max-failures 1 --no-color | tee "$result_log"
           grep -Eq '^Result: 2 passed(, [0-9]+ excluded)?$' "$result_log"
-      - *save_app
 
   reconcile:
     name: Reconcile backend native coverage
-    if: always()
+    if: always() && (inputs.ci-scope == 'all' || inputs.ci-scope == 'test')
     needs: [plan, test, validate, integration, contracts, search]
     runs-on: ubuntu-latest
     steps:
       - name: Require every backend capability
         env:
-          RESULTS: ${{ join(needs.*.result, ',') }}
+          RESULTS: ${{ toJSON(needs) }}
+          CI_PLAN_JSON: ${{ inputs.ci-plan }}
+          CI_SCOPE: ${{ inputs.ci-scope }}
         run: |
-          test "$RESULTS" = 'success,success,success,success,success,success'
+          node --input-type=module <<'JS'
+          const results=JSON.parse(process.env.RESULTS)
+          const caps=process.env.CI_PLAN_JSON ? JSON.parse(process.env.CI_PLAN_JSON).targets.backendCapabilities : ['native','validate','integration','contracts','search']
+          if(results.plan.result!=='success') throw Error('backend plan failed')
+          for(const [cap,job] of Object.entries({native:'test',validate:'validate',integration:'integration',contracts:'contracts',search:'search'})) {
+            const active=process.env.CI_SCOPE==='all'||['native','integration','search'].includes(cap)
+            const expected=active&&caps.includes(cap)?'success':'skipped'
+            if(results[job].result!==expected) throw Error(`backend capability ${cap}: expected ${expected}, got ${results[job].result}`)
+          }
+          JS
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
@@ -459,6 +442,8 @@ jobs:
       - name: Reconcile planned files with actual ExUnit identities
         env:
           CI_PLAN_ID: ${{ inputs.ci-plan-id }}
+          CI_SCOPE: ${{ inputs.ci-scope }}
+          CI_PLAN_JSON: ${{ inputs.ci-plan }}
           PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/ci/backend-reconcile.mjs
       - uses: actions/upload-artifact@v7

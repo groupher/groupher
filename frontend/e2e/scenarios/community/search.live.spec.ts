@@ -9,10 +9,7 @@ import {
 import { preparePostList, publishPost } from '../../fixtures/publisher'
 import { expect, test } from '../../fixtures/users'
 
-test.skip(
-  process.env.CI !== 'true' || process.env.SCENARIO_INBOX !== '1',
-  'Requires isolated search ownership',
-)
+test.skip(process.env.SCENARIO_INBOX !== '1', 'Requires isolated search ownership')
 
 async function search(page: Page, title: string) {
   await page.getByTestId('search-box').click()
@@ -28,6 +25,8 @@ async function search(page: Page, title: string) {
   expect(payload.errors).toBeUndefined()
   return payload.data.searchOwnedArticles.entries
 }
+
+test.use({ siteApps: ['community'] })
 
 test(
   'public article search uses the current binding and excludes withdrawn articles',

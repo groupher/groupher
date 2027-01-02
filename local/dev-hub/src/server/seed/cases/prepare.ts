@@ -1,5 +1,6 @@
 import { SeedCaseError } from '../../local-test-error.ts'
 import { runBusinessOperation } from '../graphql.ts'
+import { measureSeed } from '../observation.ts'
 import { themeSeedRoles } from './roles.ts'
 
 export type ThemeSession = { login: string; accessToken: string; accessExpiresAt: string }
@@ -23,10 +24,12 @@ export async function prepareCase(
   roles?: string,
   onLogin?: ThemeLogin,
 ) {
+  const measure = <T>(phase: SeedCaseError['phase'], operation: () => Promise<T>) =>
+    atPhase(phase, () => measureSeed(run, `phase.${phase}`, operation))
   const selectedRoles = themeSeedRoles(roles)
   const user = async (alias: string) => {
-    const profile = await atPhase('create-user', () => local({ command: 'user.create', alias }))
-    const session = await atPhase('login-user', async () => {
+    const profile = await measure('create-user', () => local({ command: 'user.create', alias }))
+    const session = await measure('login-user', async () => {
       const session = await local({ command: 'user.login', alias })
       if (type === 'case.theme-edit-permission' && onLogin) {
         if (
@@ -43,7 +46,7 @@ export async function prepareCase(
     return { profile, token: session.accessToken }
   }
   const owner = await user('owner')
-  await atPhase('grant-owner', () =>
+  await measure('grant-owner', () =>
     local({
       command: 'user.grant',
       alias: 'owner',
@@ -51,7 +54,7 @@ export async function prepareCase(
       permissions: { 'community.create': true },
     }),
   )
-  const community = await atPhase('create-community', () =>
+  const community = await measure('create-community', () =>
     runBusinessOperation(
       'community.create',
       { run, owner: 'owner', slug },
@@ -67,7 +70,7 @@ export async function prepareCase(
     accept: boolean,
   ) => {
     const subject = await user(name)
-    const request = await atPhase('invite-admin', () =>
+    const request = await measure('invite-admin', () =>
       runBusinessOperation(
         'admin.invite',
         { run, community: slug, by: 'owner', to: name, key, permissions },
@@ -78,7 +81,7 @@ export async function prepareCase(
     )
     if (!accept && request.status !== 'pending') throw new Error('local_test_case_state_conflict')
     const result = accept
-      ? await atPhase('accept-admin', () =>
+      ? await measure('accept-admin', () =>
           runBusinessOperation(
             'admin.accept',
             { run, as: name, invite: key },

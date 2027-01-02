@@ -1,5 +1,7 @@
 import { expect, test } from '../../../fixtures/users'
 
+test.use({ siteApps: ['community'] })
+
 test(
   'a guest can open a release from the Changelog list',
   { annotation: { type: 'e2e-key', description: 'community.changelog.read' } },

@@ -1,5 +1,7 @@
 import { expect, test } from '../../fixtures/users'
 
+test.use({ siteApps: ['community'] })
+
 test(
   'a guest sees the community introduction and statistics',
   { annotation: { type: 'e2e-key', description: 'community.about.read' } },

@@ -42,13 +42,11 @@ jobs:
       shared: ${{ steps.filter.outputs.shared }}
     steps:
       - uses: actions/checkout@v7
-      - name: Preserve complete native critical coverage
+      - name: Consume trusted critical entry targets
         id: filter
-        run: |
-          echo 'workspace=true' >> "$GITHUB_OUTPUT"
-          echo 'landing=true' >> "$GITHUB_OUTPUT"
-          echo 'auth=true' >> "$GITHUB_OUTPUT"
-          echo 'shared=true' >> "$GITHUB_OUTPUT"
+        env:
+          CI_PLAN: ${{ inputs.ci-plan }}
+        run: node scripts/ci/frontend-targets.mjs e2e
 
   e2e-workspace:
     name: playwright (workspace)
@@ -136,7 +134,7 @@ jobs:
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.65.1-noble
     timeout-minutes: 30
-    if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.auth == 'true' || needs.changes.outputs.workspace == 'true'
+    if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.auth == 'true'
 
     steps:
       - uses: actions/checkout@v7
@@ -190,10 +188,10 @@ jobs:
           const changed = needs.changes.outputs
           const commands = {}
           for (const target of ['workspace','landing','auth']) {
-            const required = changed.shared === 'true' || changed[target] === 'true' || (target === 'auth' && changed.workspace === 'true')
+            const required = changed.shared === 'true' || changed[target] === 'true'
             const result = needs[`e2e-${target}`].result
             if (required ? result !== 'success' : result !== 'skipped') throw Error(`浏览器目标 ${target}: ${result}`)
-            commands[target] = result
+            if (required) commands[target] = result
           }
           execFileSync(process.execPath, ['scripts/ci/frontend-receipt.mjs'], { stdio: 'inherit', env: { ...process.env, CI_COMMAND_RESULTS: JSON.stringify(commands), CI_SELECTION: JSON.stringify(changed) } })
           JS

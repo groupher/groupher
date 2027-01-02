@@ -250,6 +250,21 @@ function baseline(base, directory) {
 function ciPlan(base, directory, historyFile) {
   const started = performance.now()
   const plan = selectionPlan(base, directory)
+  const trusted = process.env.CI_RUNTIME_PLAN ? JSON.parse(process.env.CI_RUNTIME_PLAN) : null
+  const targets = trusted?.targets?.vitest ?? ['full-suite']
+  if (!Array.isArray(targets) || !targets.length) throw Error('缺少 Vitest 计划目标')
+  const nativeInventoryDigest = createHash('sha256').update(JSON.stringify(plan.files)).digest('hex')
+  if (trusted?.frontendEvidence?.nativeFiles && JSON.stringify(plan.files) !== JSON.stringify(trusted.frontendEvidence.nativeFiles)) throw Error('受信依赖图与原生Vitest完整根清单不一致')
+  plan.selection = { scope: 'full-suite', files: [...plan.files], planTargets: targets, nativeInventoryDigest }
+  if (!targets.includes('full-suite')) {
+    if (targets.some((file) => !plan.files.includes(file) || !/\.test\.[cm]?[tj]sx?$/.test(file)))
+      throw Error('Vitest 计划包含未知或非测试文件')
+    if (plan.nativeFiles.some((file) => !targets.includes(file))) throw Error('原生Vitest发现受信计划外的消费者')
+    plan.inventory = [...plan.files]
+    plan.files = sorted(targets)
+    plan.affected = { files: [...plan.files], reason: trusted?.frontendEvidence ? 'trusted-production-impact-files' : 'trusted-direct-test-changes' }
+    plan.selection = { scope: 'files', files: [...plan.files], planTargets: targets, nativeInventoryDigest }
+  }
   plan.prBase = process.env.PR_BASE || null
   plan.run = { id: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT }
   plan.discoveryMs = Math.round(performance.now() - started)

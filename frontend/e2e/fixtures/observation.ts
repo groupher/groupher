@@ -56,3 +56,90 @@ export async function observePoll<T>(
     })
   }
 }
+
+/** 仅汇总origin/状态和首末时点；诊断不采集正文、查询、Cookie或headers。 */
+export function observeRequestOrigins(context: import('@playwright/test').BrowserContext) {
+  const observedFrom = new Date().toISOString()
+  const origins: Record<
+    string,
+    {
+      requests: number
+      responses: Record<string, number>
+      firstRequestAt?: string
+      lastRequestAt?: string
+    }
+  > = {}
+  const events: object[] = []
+  const safe = (value: string) =>
+    value
+      .replace(/Bearer\s+[A-Za-z0-9._-]+/g, 'Bearer [redacted]')
+      .replace(/\b[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '[redacted JWT]')
+      .replace(/grp_[A-Za-z0-9_-]+/g, '[redacted API token]')
+  const record = (event: object) => events.push({ at: new Date().toISOString(), ...event })
+  if (process.env.SCENARIO_BROWSER_DIAGNOSTICS === '1')
+    context.on('page', (page) => {
+      page.on('console', (message) => {
+        if (['error', 'warning'].includes(message.type()))
+          record({
+            event: 'console',
+            type: message.type(),
+            message: safe(message.text()).slice(0, 3000),
+          })
+      })
+      page.on('pageerror', (error) =>
+        record({
+          event: 'pageerror',
+          name: error.name,
+          message: safe(error.message),
+          stack: safe(error.stack || '').slice(0, 4000),
+        }),
+      )
+      page.on('requestfailed', (request) => {
+        const url = new URL(request.url())
+        record({
+          event: 'requestfailed',
+          origin: url.origin,
+          path: url.pathname,
+          error: request.failure()?.errorText,
+        })
+      })
+      page.on('response', (response) => {
+        if (response.status() >= 400) {
+          const url = new URL(response.url())
+          record({
+            event: 'response-error',
+            origin: url.origin,
+            path: url.pathname,
+            status: response.status(),
+          })
+        }
+      })
+      page.on('domcontentloaded', () => record({ event: 'domcontentloaded' }))
+      page.on('load', () => record({ event: 'load' }))
+    })
+  context.on('request', (request) => {
+    const origin = new URL(request.url()).origin
+    origins[origin] ??= { requests: 0, responses: {} }
+    const at = new Date().toISOString()
+    origins[origin].firstRequestAt ??= at
+    origins[origin].lastRequestAt = at
+    origins[origin].requests++
+  })
+  context.on('response', (response) => {
+    const origin = new URL(response.url()).origin
+    origins[origin] ??= { requests: 0, responses: {} }
+    const status = String(response.status())
+    origins[origin].responses[status] = (origins[origin].responses[status] || 0) + 1
+  })
+  return async () => {
+    await test.info().attach('scenario.request-origins', {
+      contentType: 'application/json',
+      body: JSON.stringify(origins),
+    })
+    if (process.env.SCENARIO_BROWSER_DIAGNOSTICS === '1')
+      await test.info().attach('scenario.browser-events', {
+        contentType: 'application/json',
+        body: JSON.stringify({ observedFrom, recordedUntil: new Date().toISOString(), events }),
+      })
+  }
+}

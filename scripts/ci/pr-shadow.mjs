@@ -30,7 +30,7 @@ const report = {
   limitations: [
     '历史真实文件分类与必跑集对照，不是未执行任务的零漏检证明',
     '本轮跨基础设施PR固定全量，预测结果不能免检',
-    'TestGraph和Vitest领域内部未获证明的文件仍全量',
+    '仅受信策略签发的独立测试文件允许局部执行，生产图证据不足仍全量',
   ],
 }
 writeFileSync(process.argv[2] || 'ci-plan-shadow.json', JSON.stringify(report, null, 2) + '\n')
