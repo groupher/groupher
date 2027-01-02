@@ -102,7 +102,6 @@ const results = (p) =>
     ['prepare-dev', { result: p.targets.backendCapabilities.includes('validate') || p.domains.browser.selected || p.graphqlSchema ? 'success' : 'skipped' }],
     ['prepare-test', { result: p.domains.backend.selected || p.graphqlRuntime ? 'success' : 'skipped' }],
     ...[
-      ['prepare-dev-db', p.domains.browser.selected],
       ['backend-dev', p.targets.backendCapabilities.includes('validate')],
       ['backend-test', p.targets.backendCapabilities.includes('native')],
       ['backend-contracts', p.targets.backendCapabilities.includes('contracts')],
@@ -383,4 +382,18 @@ test('前端业务证据必须保留未知消费者和完整原生根摘要，�
   payload.targets.vitest=files.filter(f=>f.startsWith('frontend/landing/'))
   payload.frontendEvidence.selectedFilesDigest=digest(payload.targets.vitest)
   assert.throws(()=>verifyPlan({...payload,id:digest(payload)}),/mandatory/)
+})
+
+
+test('性能原生用例及 support 单独变更也选性能，保留后端验证', () => {
+  for (const path of [
+    'backend/api/test/performance/posts/votes_test.exs',
+    'backend/api/test/performance/support/sql_case.exs',
+  ]) {
+    const p = plan(change(path))
+    assert.equal(p.domains.performance.selected, true, path)
+    assert.equal(p.domains.backend.selected, true, path)
+    verifyPlan(p)
+  }
+  assert.equal(plan(change('backend/api/test/unit/test_test.exs')).domains.performance.selected, false)
 })

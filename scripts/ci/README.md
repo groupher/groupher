@@ -14,7 +14,7 @@ PR 的唯一执行入口是 [`pr-verification.yml`](../../.github/workflows/pr-v
 
 ## 调度及产物
 
-计划之后分别启动 dev/test 编译生产者和不依赖编译的领域。相同输入的共享产物由生产者一次生成；选中 native 时，test 编译和干净模板在同一 runner 连续完成，避免中间排队、重复工具链准备与下载。仅需编译时保留 compile 入口；dev 继续拆开编译与 Browser 模板，避免静态消费者等待 Home 初始化。test 的 integration、search 和 GraphQL replay 同时依赖这个生产者，选中 native 时也会等模板完成，收益以真实 CI 关键路径核对。Browser 只等待 dev，后端与 GraphQL 各自消费所需环境，不等待整个后端测试完成。SQL 的 baseline/candidate 仍在同一 runner、不同源码与独立库实测，不消费不匹配的合成树产物。长链不等候静态检查。reusable 的并发 group 使用静态领域前缀，避免 `github.workflow` 在调用时指向同一 caller 导致跨领域取消。GitHub 不保证 matrix 声明顺序就是全局优先级，历史调度模拟不能当作线上保证。
+计划之后分别启动 dev/test 编译生产者和不依赖编译的领域。相同输入的共享产物由生产者一次生成；选中 native 时，test 编译和干净模板在同一 runner 连续完成，避免中间排队、重复工具链准备与下载。仅需编译时保留 compile 入口；dev 在选中 Browser 时同样连续生成编译与 Home 模板，省去额外 runner 排队、工具链准备和编译产物下载；未选中 Browser 时只编译。test 的 integration、search 和 GraphQL replay 同时依赖这个生产者，选中 native 时也会等模板完成，收益以真实 CI 关键路径核对。dev 的静态消费者在选中 Browser 时会等 Home 模板完成；Browser 只等待 dev，后端与 GraphQL 各自消费所需环境，不等待整个后端测试完成。SQL 的 baseline/candidate 仍在同一 runner、不同源码与独立库实测，不消费不匹配的合成树产物。SQL 应用缓存只在编译签收后、迁移和测量前显式保存，避免 `mix test` 新增 `.mix_test_failures` 使缓存内容偏离已记录清单；恢复仍核对完整清单和 BEAM。test 生产者与 SQL candidate 的执行源码及编译环境不同，不跨身份共享。长链不等候静态检查。reusable 的并发 group 使用静态领域前缀，避免 `github.workflow` 在调用时指向同一 caller 导致跨领域取消。GitHub 不保证 matrix 声明顺序就是全局优先级，历史调度模拟不能当作线上保证。
 
 数据库产物区分干净迁移模板 `dev.dump` / `test.dump` 与 Browser 专用 `browser.dump`。dev 模板生产者先封存干净库，再通过既有 `Seed.Home.Prepare.run()` 初始化一次 LiteHome 并封存业务快照；后端和 SQL 不消费带 Home 的库。Browser 各分片恢复至自己的新库，恢复后只读核对 Home、4 篇帖子、3 篇更新日志、标签/分组、发布身份及原有 Outbox/Search 状态，再写 `restored-browser.json`；消费端不再调用 Home Seed。登录态、场景写入、搜索归属和故障恢复继续独立，不能清空业务事件换取准入。
 

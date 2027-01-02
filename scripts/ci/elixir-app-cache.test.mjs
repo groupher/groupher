@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
+  cpSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -390,5 +391,40 @@ test('Home观察运行时变量不改变编译身份，实际源码与其他环�
     writeFileSync(target, actual + '\n# changed source\n')
     assert.notEqual(inputs(root, environment, 'fixture-toolchain').key, original.key)
     writeFileSync(target, actual)
+  }
+})
+
+// SQL 必须发布编译签收时的快照，不能在测量后自动归档新增的运行时清单。
+test('SQL 编译快照在 mix test 后仍可精确恢复，测量后的目录会拒绝复用', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'groupher-sql-cache-'))
+  const api = path.join(root, 'backend/api')
+  const env = { ...process.env, MIX_ENV: 'test', ERL_FLAGS: '+S 2:2' }
+  const run = (...args) => execFileSync('mix', args, { cwd: api, env, encoding: 'utf8' })
+  try {
+    mkdirSync(path.join(api, 'lib'), { recursive: true })
+    mkdirSync(path.join(api, 'test'))
+    writeFileSync(path.join(api, 'mix.exs'), `defmodule CacheProbe.MixProject do
+  use Mix.Project
+  def project, do: [app: :groupher_server, version: "0.1.0"]
+end
+`)
+    writeFileSync(path.join(api, 'lib/probe.ex'), 'defmodule CacheProbe do; def ok, do: true; end')
+    writeFileSync(path.join(api, 'test/test_helper.exs'), 'ExUnit.start()')
+    writeFileSync(path.join(api, 'test/probe_test.exs'), 'defmodule CacheProbeTest do; use ExUnit.Case; test "ok", do: assert(CacheProbe.ok()); end')
+    writeFileSync(path.join(root, '.gitignore'), '_build/\n')
+    execFileSync('git', ['init', '-q', root])
+    assert.match(run('compile'), /Compiling 1 file/)
+    const current = inputs(root, env)
+    record(root, current)
+    const { app } = cachePaths(root, 'test')
+    const snapshot = path.join(root, 'compiled-snapshot')
+    cpSync(app, snapshot, { recursive: true })
+    run('test')
+    assert.equal(restore(root, current), false, '测量新增清单使编译签收失效')
+    cpSync(snapshot, app, { recursive: true })
+    assert.equal(restore(root, current), true)
+    assert.doesNotMatch(run('compile'), /Compiling/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
   }
 })

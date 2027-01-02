@@ -339,9 +339,14 @@ test('编译和模板可在同一runner生产，独立入口仍校验canonical�
   assert.match(backend.split('  template_test:')[1].split('  test:')[0], /backendCapabilities, 'native'/)
   const entry = readFileSync('.github/workflows/pr-verification.yml', 'utf8')
   assert.match(
-    entry.split('  prepare-test:')[1].split('  prepare-dev-db:')[0],
+    entry.split('  prepare-test:')[1].split('  backend-dev:')[0],
     /'native'\) && 'all' \|\| 'compile'/,
   )
+  assert.match(
+    entry.split('  prepare-dev:')[1].split('  prepare-test:')[0],
+    /outputs.browser == 'true' && 'all' \|\| 'compile'/,
+  )
+  assert.doesNotMatch(entry, /prepare-dev-db/)
   assert.match(
     entry.split('  backend-test:')[1].split('  backend-contracts:')[0],
     /shared-database:/,
@@ -349,5 +354,19 @@ test('编译和模板可在同一runner生产，独立入口仍校验canonical�
   for (const name of ['integration', 'search']) {
     const job = backend.split('\n  ' + name + ':\n')[1].split('\n  ')[0]
     assert.ok(!job.includes('template_test'))
+  }
+})
+
+
+test('SQL 缓存只保存编译签收快照，不归档测量写入的 Mix 清单', () => {
+  const workflow = readFileSync('.github/workflows/scenario-performance.yml', 'utf8')
+  const prepare = workflow.indexOf('run: bash scripts/ci/prepare-sql.sh')
+  const measure = workflow.indexOf('name: Prepare baseline database')
+  for (const side of ['baseline', 'candidate']) {
+    const restore = workflow.indexOf(`name: Restore compiled ${side} SQL application`)
+    const save = workflow.indexOf(`name: Save verified ${side} SQL compilation before measurement`)
+    assert.ok(restore >= 0 && restore < prepare && prepare < save && save < measure)
+    assert.match(workflow.slice(restore, workflow.indexOf('      - name:', restore + 1)), /uses: actions\/cache\/restore@v6/)
+    assert.match(workflow.slice(save, workflow.indexOf('      - name:', save + 1)), /uses: actions\/cache\/save@v6/)
   }
 })

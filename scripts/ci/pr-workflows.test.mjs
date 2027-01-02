@@ -81,13 +81,13 @@ test('首次基线缺策略时固定完整目标，不能用全域标签掩盖�
     2,
   )
   const browser = entry.split('\n  browser-execution:\n')[1].split('\n  browser:')[0]
-  assert.ok(browser.includes('needs: [plan, browser-plan, prepare-dev, prepare-dev-db]'))
+  assert.ok(browser.includes('needs: [plan, browser-plan, prepare-dev]'))
   assert.ok(!browser.includes('prepare-test'))
   const backend = entry.split('\n  backend-test:\n')[1].split('\n  backend-contracts:')[0]
   assert.ok(backend.includes('needs: [plan, prepare-test]'))
   assert.ok(!backend.includes('prepare-dev'))
   assert.ok(entry.includes('ci-scope: operations'))
-  assert.ok(entry.includes('stage: compile'))
+  assert.ok(entry.includes("stage: ${{ needs.plan.outputs.browser == 'true' && 'all' || 'compile' }}"))
 })
 
 test('Browser计划先用原生安装生成GraphQL，独立汇总保留完整核销源码', () => {

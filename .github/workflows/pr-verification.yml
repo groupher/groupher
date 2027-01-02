@@ -124,7 +124,7 @@ jobs:
       ci-plan: ${{ needs.plan.outputs.plan }}
       ci-plan-id: ${{ needs.plan.outputs.id }}
       environment: dev
-      stage: compile
+      stage: ${{ needs.plan.outputs.browser == 'true' && 'all' || 'compile' }}
 
   prepare-test:
     needs: plan
@@ -135,16 +135,6 @@ jobs:
       ci-plan-id: ${{ needs.plan.outputs.id }}
       environment: test
       stage: ${{ contains(fromJSON(needs.plan.outputs.plan).targets.backendCapabilities, 'native') && 'all' || 'compile' }}
-
-  prepare-dev-db:
-    needs: [plan, prepare-dev]
-    if: ${{ !cancelled() && needs.plan.outputs.browser == 'true' && needs.prepare-dev.result == 'success' }}
-    uses: ./.github/workflows/backend-prepare.yml
-    with:
-      ci-plan: ${{ needs.plan.outputs.plan }}
-      ci-plan-id: ${{ needs.plan.outputs.id }}
-      environment: dev
-      stage: template
 
   backend-dev:
     needs: [plan, prepare-dev]
@@ -207,8 +197,8 @@ jobs:
       shared-compiled: true
 
   browser-execution:
-    needs: [plan, browser-plan, prepare-dev, prepare-dev-db]
-    if: ${{ !cancelled() && needs.plan.outputs.browser == 'true' && needs.browser-plan.result == 'success' && needs.prepare-dev.result == 'success' && needs.prepare-dev-db.result == 'success' }}
+    needs: [plan, browser-plan, prepare-dev]
+    if: ${{ !cancelled() && needs.plan.outputs.browser == 'true' && needs.browser-plan.result == 'success' && needs.prepare-dev.result == 'success' }}
     uses: ./.github/workflows/e2e-scenarios.yml
     with:
       ci-plan: ${{ needs.plan.outputs.plan }}
@@ -451,7 +441,7 @@ jobs:
   coverage:
     name: Reconcile planned verification coverage
     if: always()
-    needs: [plan, prepare-dev, prepare-test, prepare-dev-db, backend-dev, backend-test, backend-contracts, backend, browser-plan, browser-execution, browser, graphql-schema, graphql-replay, graphql-operations, performance, release, vitest, frontend, e2e, build-apply, build-community, build-landing, build-workspace, build-press, documentation, graphql, health, route, devhub, icons, edge, apiworker, assets, status, iconsrelease, typecheck]
+    needs: [plan, prepare-dev, prepare-test, backend-dev, backend-test, backend-contracts, backend, browser-plan, browser-execution, browser, graphql-schema, graphql-replay, graphql-operations, performance, release, vitest, frontend, e2e, build-apply, build-community, build-landing, build-workspace, build-press, documentation, graphql, health, route, devhub, icons, edge, apiworker, assets, status, iconsrelease, typecheck]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

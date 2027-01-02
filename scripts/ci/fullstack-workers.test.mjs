@@ -9,6 +9,13 @@ import test from 'node:test'
 import { withPrHistoryFixtures } from './helpers/pr-history-fixture.mjs'
 
 const workflow = readFileSync('.github/workflows/e2e-scenarios.yml', 'utf8')
+test('Home 观测配置保存在工作区外，固定计划检查不受影响', () => {
+  assert.ok(workflow.includes('writeFileSync(process.env.RUNNER_TEMP + "/home-consumer-observation.json"'))
+  for (const action of ['start', 'finish']) {
+    assert.ok(workflow.includes(`home-observation.mjs ${action} "$RUNNER_TEMP/home-consumer-observation.json"`))
+  }
+})
+
 const expression = workflow
   .match(/SCENARIO_E2E_WORKERS: \$\{\{ (.+) \}\}/)[1]
   .replace(/inputs\.([a-z]+(?:-[a-z]+)+)/g, (_, key) => `inputs['${key}']`)

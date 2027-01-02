@@ -194,20 +194,22 @@ jobs:
               echo '::warning::Baseline cache identity unavailable, compiling independently.'
             fi
           fi
-      - name: Cache compiled baseline SQL application
-        uses: actions/cache@v6
+      - name: Restore compiled baseline SQL application
+        id: sql-baseline-app
+        uses: actions/cache/restore@v6
         if: steps.plan.outputs.sql == 'true' && steps.sql-app.outputs.baseline != ''
         with:
           path: .scenario-baseline/backend/api/_build/test/lib/groupher_server
-          key: ${{ runner.os }}-${{ runner.arch }}-sql-baseline-app-v3-${{ steps.sql-app.outputs.baseline-compatible }}-${{ steps.sql-app.outputs.baseline }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-sql-baseline-app-v3-${{ steps.sql-app.outputs.baseline-compatible }}-
-      - name: Cache compiled candidate SQL application
-        uses: actions/cache@v6
+          key: ${{ runner.os }}-${{ runner.arch }}-sql-baseline-app-v4-${{ steps.sql-app.outputs.baseline-compatible }}-${{ steps.sql-app.outputs.baseline }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-sql-baseline-app-v4-${{ steps.sql-app.outputs.baseline-compatible }}-
+      - name: Restore compiled candidate SQL application
+        id: sql-candidate-app
+        uses: actions/cache/restore@v6
         if: steps.plan.outputs.sql == 'true' && steps.sql-app.outputs.candidate != ''
         with:
           path: backend/api/_build/test/lib/groupher_server
-          key: ${{ runner.os }}-${{ runner.arch }}-sql-candidate-app-v3-${{ steps.sql-app.outputs.candidate-compatible }}-${{ steps.sql-app.outputs.candidate }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-sql-candidate-app-v3-${{ steps.sql-app.outputs.candidate-compatible }}-
+          key: ${{ runner.os }}-${{ runner.arch }}-sql-candidate-app-v4-${{ steps.sql-app.outputs.candidate-compatible }}-${{ steps.sql-app.outputs.candidate }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-sql-candidate-app-v4-${{ steps.sql-app.outputs.candidate-compatible }}-
       - name: Restore the verified PostgreSQL image for this PR
         if: steps.plan.outputs.sql == 'true'
         uses: ./.github/actions/postgres-cache
@@ -218,6 +220,19 @@ jobs:
           BASELINE_SUPPORTED: ${{ hashFiles('.scenario-baseline/scripts/scenarios/run.mjs') != '' && hashFiles('.scenario-baseline/backend/api/test/performance/support/sql_case.exs') != '' }}
           BASELINE_CACHE: ${{ steps.sql-app.outputs.baseline != '' }}
         run: bash scripts/ci/prepare-sql.sh
+      # mix test 会新增 .mix_test_failures；只保存 compile 阶段已签收的原始清单。
+      - name: Save verified baseline SQL compilation before measurement
+        uses: actions/cache/save@v6
+        if: steps.plan.outputs.sql == 'true' && steps.prepare-sql.outputs.baseline == 'success' && steps.sql-app.outputs.baseline != '' && steps.sql-baseline-app.outputs.cache-hit != 'true'
+        with:
+          path: .scenario-baseline/backend/api/_build/test/lib/groupher_server
+          key: ${{ steps.sql-baseline-app.outputs.cache-primary-key }}
+      - name: Save verified candidate SQL compilation before measurement
+        uses: actions/cache/save@v6
+        if: steps.plan.outputs.sql == 'true' && steps.sql-app.outputs.candidate != '' && steps.sql-candidate-app.outputs.cache-hit != 'true'
+        with:
+          path: backend/api/_build/test/lib/groupher_server
+          key: ${{ steps.sql-candidate-app.outputs.cache-primary-key }}
       - name: Identify SQL shadow cache
         if: steps.plan.outputs.sql == 'true'
         id: sql-shadow-key

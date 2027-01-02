@@ -63,7 +63,6 @@ const required = (file, id, inputs = {}) => {
         plan.domains.browser.selected ||
         plan.graphqlSchema
       )
-    if (id === 'prepare-dev-db') return plan.domains.browser.selected
     if (id === 'backend-dev') return plan.targets.backendCapabilities.includes('validate')
     if (id === 'backend-test')
       return plan.targets.backendCapabilities.some((x) =>

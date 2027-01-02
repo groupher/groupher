@@ -223,6 +223,7 @@ export function classify(changes, { trusted = true, forceFull = false, testEvide
     if (documentation(p)) continue
     if (p.startsWith('backend/api/test/') && /\.(?:ex|exs)$/.test(p)) {
       select('backend')
+      if (p.startsWith('backend/api/test/performance/')) select('performance')
       continue
     }
     if (/^backend\/api\/(?:dev|scripts)\//.test(p)) {
@@ -502,11 +503,14 @@ function main() {
     const [rootArg, base, head, execution, out, policy, mode] = args
     const root = resolve(rootArg)
     const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trimEnd()
-    let releaseBoundary = false
-    try {
-      releaseBoundary = releaseBoundaryKnown(git('show', `${base}:backend/api/Dockerfile`))
-    } catch {
-      /* 基线缺证时全量。 */
+    const trusted = mode !== 'bootstrap'
+    let forceFull = mode !== 'selected'
+    if (!forceFull) {
+      try {
+        forceFull = !releaseBoundaryKnown(git('show', `${base}:backend/api/Dockerfile`))
+      } catch {
+        forceFull = true
+      }
     }
     const mergeBase = git('merge-base', base, head)
     const tree = git('rev-parse', `${execution}^{tree}`)
@@ -521,7 +525,8 @@ function main() {
     const source = (revision, path) => {
       try { return execFileSync('git', ['show', `${revision}:${path}`], { cwd: root, encoding: 'utf8' }) } catch { return null }
     }
-    for (const change of changes)
+    // 全量计划没有按文件免检，稀疏检出时无需逐个拉取两侧测试源码。
+    for (const change of forceFull ? [] : changes)
       if (/^[AM]$/.test(change.status) && change.paths.length === 1 &&
           /^backend\/api\/test\/.*_test\.exs$/.test(change.paths[0])) {
         const path = change.paths[0]
@@ -529,7 +534,7 @@ function main() {
         if (change.status === 'M' && !testEvidence[path].before) testEvidence[path].independent = false
       }
     let frontendScope = null
-    const preliminary = classify(changes, {trusted:mode!=='bootstrap',forceFull:mode==='full'||!releaseBoundary,testEvidence})
+    const preliminary = classify(changes, { trusted, forceFull, testEvidence })
     if (preliminary.mode === 'selected' && preliminary.domains.vitest.selected &&
         preliminary.targets.vitest.includes('full-suite') &&
         changes.some((c) => c.paths.some((p) => /^frontend\/(?:apply|community|landing|workspace|inspire-me)\/src\/.*\.[tj]sx?$/.test(p) && !/\.test\.[tj]sx?$/.test(p)))) {
@@ -549,8 +554,8 @@ function main() {
       changes,
       testEvidence,
       frontendScope,
-      trusted: mode !== 'bootstrap',
-      forceFull: mode === 'full' || !releaseBoundary,
+      trusted,
+      forceFull,
       policy,
     })
     writeFileSync(out, JSON.stringify(plan, null, 2) + '\n')

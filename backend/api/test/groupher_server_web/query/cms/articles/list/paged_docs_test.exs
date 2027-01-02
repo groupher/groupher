@@ -16,39 +16,50 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
   @total_count @today_count + @last_week_count + @last_month_count + @last_year_count
 
   setup context do
-    {community, doc, _, user} = mock_article(:doc)
-    {:ok, doc_last_week} = backdate(doc, @last_week)
+    if context[:no_articles] do
+      {:ok, guest_conn: simu_conn(:guest)}
+    else
+      {community, doc, _, user} = mock_article(:doc)
+      {:ok, doc_last_week} = backdate(doc, @last_week)
 
-    {_, doc, _, _} = mock_article(:doc)
-    {:ok, doc_last_month} = backdate(doc, @last_month)
+      {outside_community, doc, _, outside_user} = mock_article(:doc)
+      {:ok, doc_last_month} = backdate(doc, @last_month)
 
-    {community, doc, _, user} = mock_article(:doc, community, user)
-    {:ok, doc_last_year} = backdate(doc, @last_year)
+      {community, doc, _, user} = mock_article(:doc, community, user)
+      {:ok, doc_last_year} = backdate(doc, @last_year)
 
-    # 历史夹具保留本社区两篇和外部一篇，日期、排序和分页边界仍使用完整六篇。
-    unless context[:historical_only] do
-      Enum.each(1..@today_count, fn _index -> mock_article(:doc) end)
-    end
+      # 保留两个社区的历史文章；时间筛选和数量用例另外创建当天三篇。
+      if context[:full_timeline] do
+        Enum.each(1..@today_count, fn _index ->
+          if context[:distinct_today_communities] do
+            mock_article(:doc)
+          else
+            mock_article(:doc, outside_community, outside_user)
+          end
+        end)
+      end
 
-    guest_conn = simu_conn(:guest)
-    fixtures = ~m(guest_conn user doc_last_week doc_last_month doc_last_year community)a
+      guest_conn = simu_conn(:guest)
+      fixtures = ~m(guest_conn user doc_last_week doc_last_month doc_last_year community)a
 
-    case context[:extra_users] do
-      2 ->
-        {:ok, user2} = db_insert(:user)
-        {:ok, user3} = db_insert(:user)
-        {:ok, Map.merge(fixtures, ~m(user2 user3)a)}
+      case context[:extra_users] do
+        2 ->
+          {:ok, user2} = db_insert(:user)
+          {:ok, user3} = db_insert(:user)
+          {:ok, Map.merge(fixtures, ~m(user2 user3)a)}
 
-      1 ->
-        {:ok, user2} = db_insert(:user)
-        {:ok, Map.put(fixtures, :user2, user2)}
+        1 ->
+          {:ok, user2} = db_insert(:user)
+          {:ok, Map.put(fixtures, :user2, user2)}
 
-      nil ->
-        {:ok, fixtures}
+        nil ->
+          {:ok, fixtures}
+      end
     end
   end
 
   describe "[query paged_docs filter pagination]" do
+    @tag :full_timeline
     test "should get pagination info", ~m(guest_conn)a do
       variables = %{pagi: %{offset: %{page: 1, size: 10}}, filter: %{}}
       results = guest_conn |> gq_query(S.Article.q(:paged_articles, :doc), variables)
@@ -59,6 +70,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
       assert results["entries"] |> List.first() |> Map.get("communityTags") |> is_list
     end
 
+    @tag :full_timeline
     test "publish order should work", ~m(guest_conn community user)a do
       variables = %{pagi: %{offset: %{page: 1, size: 20}}, filter: %{order: "PUBLISH"}}
 
@@ -75,6 +87,8 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
     end
 
     @tag extra_users: 2
+    @tag :full_timeline
+    @tag :distinct_today_communities
     test "upvotes_count order should work",
          ~m(guest_conn community doc_last_week user user2 user3)a do
       variables = %{pagi: %{offset: %{page: 1, size: 20}}, filter: %{order: "UPVOTES"}}
@@ -150,7 +164,6 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
       assert first_doc["innerId"] == to_string(article_inner_id(doc, community))
     end
 
-    @tag :historical_only
     test "should get valid article document", ~m(guest_conn community user)a do
       doc_attrs = mock_attrs(:doc, %{community_id: community.id})
 
@@ -208,7 +221,6 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
       assert exist_in?(community_tag, doc["communityTags"])
     end
 
-    @tag :historical_only
     test "support community filter", ~m(guest_conn community user)a do
       doc_attrs = mock_attrs(:doc, %{community_id: community.id})
 
@@ -236,7 +248,6 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
       assert doc["community"]["slug"] == community.slug
     end
 
-    @tag :historical_only
     test "returns cancan error when community doc thread is disabled",
          ~m(guest_conn community user)a do
       {:ok, _} =
@@ -263,6 +274,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
              )
     end
 
+    @tag :no_articles
     test "request large size fails", ~m(guest_conn)a do
       variables = %{pagi: %{offset: %{page: 1, size: 200}}, filter: %{}}
 
@@ -274,6 +286,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
              )
     end
 
+    @tag :no_articles
     test "request 0 or neg-size fails", ~m(guest_conn)a do
       variables_0 = %{pagi: %{offset: %{page: 1, size: 0}}, filter: %{}}
       variables_neg_1 = %{pagi: %{offset: %{page: 1, size: -1}}, filter: %{}}
@@ -293,6 +306,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
              )
     end
 
+    @tag :full_timeline
     test "pagination should have default page and size arg", ~m(guest_conn)a do
       variables = %{filter: %{}}
       results = guest_conn |> gq_query(S.Article.q(:paged_articles, :doc), variables)
@@ -303,7 +317,6 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
   end
 
   describe "[query paged_docs filter sort]" do
-    @tag :historical_only
     test "filter community should get docs which belongs to that community",
          ~m(guest_conn community user)a do
       {:ok, doc} =
@@ -324,7 +337,6 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
              |> Enum.any?(&(&1["innerId"] == to_string(article_inner_id(doc, community))))
     end
 
-    @tag :historical_only
     test "should have a active_at same with inserted_at", ~m(guest_conn community user)a do
       {:ok, _} =
         GroupherServer.Support.Factory.create_published_article(
@@ -342,7 +354,6 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
       assert doc["inserted_at"] == doc["active_at"]
     end
 
-    @tag :historical_only
     test "Doc activeAt falls back to public time when Article active_at is nil",
          ~m(guest_conn community user)a do
       {:ok, doc} =
@@ -406,7 +417,6 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
   end
 
   describe "[query paged_docs private state boundary]" do
-    @tag :historical_only
     test "public content never exposes viewer-private fields", ~m(user community)a do
       user_conn = simu_conn(:user, user)
 
@@ -476,6 +486,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
   test: FILTER when [TODAY] [THIS_WEEK] [THIS_MONTH] [THIS_YEAR]
   """
   describe "[query paged_docs filter when]" do
+    @tag :full_timeline
     test "THIS_YEAR option should work", ~m(guest_conn community doc_last_year)a do
       variables = %{filter: %{when: "THIS_YEAR"}}
       results = guest_conn |> gq_query(S.Article.q(:paged_articles, :doc), variables)
@@ -486,6 +497,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
              )
     end
 
+    @tag :full_timeline
     test "TODAY option should work", ~m(guest_conn)a do
       variables = %{filter: %{when: "TODAY"}}
       results = guest_conn |> gq_query(S.Article.q(:paged_articles, :doc), variables)
@@ -495,6 +507,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
       assert results["pageInfo"]["totalCount"] >= expect_count
     end
 
+    @tag :full_timeline
     test "THIS_WEEK option should work", ~m(guest_conn)a do
       variables = %{filter: %{when: "THIS_WEEK"}}
       results = guest_conn |> gq_query(S.Article.q(:paged_articles, :doc), variables)
@@ -502,6 +515,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
       assert results["pageInfo"]["totalCount"] >= @today_count
     end
 
+    @tag :full_timeline
     test "THIS_MONTH option should work", ~m(guest_conn community doc_last_month)a do
       variables = %{filter: %{when: "THIS_MONTH"}}
       results = guest_conn |> gq_query(S.Article.q(:paged_articles, :doc), variables)
@@ -513,6 +527,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
 
   describe "[paged docs active_at]" do
     @tag extra_users: 1
+    @tag :full_timeline
     test "latest commented doc should appear on top",
          ~m(guest_conn community doc_last_week user2)a do
       {:ok, fresh_doc} =
@@ -556,6 +571,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
     end
 
     @tag extra_users: 1
+    @tag :full_timeline
     test "comment on very old doc have no effect",
          ~m(guest_conn community doc_last_year user2)a do
       variables = %{
@@ -580,6 +596,7 @@ defmodule GroupherServer.Test.Query.PagedArticles.PagedDocs do
       assert first_doc["innerId"] !== to_string(article_inner_id(doc_last_year, community))
     end
 
+    @tag :full_timeline
     test "latest doc author commented doc have no effect",
          ~m(guest_conn community doc_last_week)a do
       {:ok, user} = db_insert(:user)

@@ -30,13 +30,14 @@ defmodule GroupherServer.CMS.OutboxEventOwnersTest do
                })
     end
 
-    actual =
+    effects =
       (Path.wildcard("lib/groupher_server/cms/**/*effects*.ex") ++
          Path.wildcard("lib/groupher_server/cms/**/effects/*.ex"))
       |> Enum.uniq()
-      |> Enum.flat_map(fn file ->
-        source = File.read!(file)
-        ast = Code.string_to_quoted!(source)
+      |> Enum.map(fn file -> file |> File.read!() |> Code.string_to_quoted!() end)
+
+    actual =
+      Enum.flat_map(effects, fn ast ->
         {:defmodule, _, [module, _]} = ast
         owner = module |> Macro.to_string() |> String.replace_prefix("GroupherServer.", "")
 
@@ -66,14 +67,10 @@ defmodule GroupherServer.CMS.OutboxEventOwnersTest do
       end)
 
     produced =
-      (Path.wildcard("lib/groupher_server/cms/**/*effects*.ex") ++
-         Path.wildcard("lib/groupher_server/cms/**/effects/*.ex"))
-      |> Enum.uniq()
-      |> Enum.flat_map(fn file ->
+      effects
+      |> Enum.flat_map(fn ast ->
         {_ast, names} =
-          file
-          |> File.read!()
-          |> Code.string_to_quoted!()
+          ast
           |> Macro.prewalk([], fn
             {:event, event} = node, names when is_binary(event) -> {node, [event | names]}
             node, names -> {node, names}

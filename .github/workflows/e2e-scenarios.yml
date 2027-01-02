@@ -227,7 +227,7 @@ jobs:
         run: |
           node --input-type=module -e '
             import { writeFileSync } from "node:fs"
-            writeFileSync("home-consumer-observation.json", JSON.stringify({
+            writeFileSync(process.env.RUNNER_TEMP + "/home-consumer-observation.json", JSON.stringify({
               root: process.cwd(), ledger: process.cwd() + "/.playwright/scenarios/home-observation.jsonl",
               run: process.env.GITHUB_RUN_ID, attempt: Number(process.env.GITHUB_RUN_ATTEMPT),
               shard: process.env.HOME_OBSERVATION_SHARD, database: process.env.DB_NAME,
@@ -235,7 +235,7 @@ jobs:
               expected: { prepareCalls: 0, initializationCalls: 0, initializationSuccesses: 0, failures: 0, restores: 1 },
             }))
           '
-          node scripts/ci/home-observation.mjs start home-consumer-observation.json
+          node scripts/ci/home-observation.mjs start "$RUNNER_TEMP/home-consumer-observation.json"
       - name: Locate Node before the Bun alias
         if: steps.docs.outputs.docs-only != 'true' && (matrix.shard == '3' || matrix.shard == 'single')
         id: contract-node
@@ -408,7 +408,7 @@ jobs:
           fi
       - name: Verify full Home interval after browser cleanup and service exit
         if: always() && steps.docs.outputs.docs-only != 'true' && !inputs.load_only && !inputs.ssr_only
-        run: node scripts/ci/home-observation.mjs finish home-consumer-observation.json
+        run: node scripts/ci/home-observation.mjs finish "$RUNNER_TEMP/home-consumer-observation.json"
       - uses: actions/upload-artifact@v7
         if: steps.docs.outputs.docs-only != 'true' && (always() && !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '2'))
         with:

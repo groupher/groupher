@@ -150,7 +150,7 @@ test('无触发字段也选择所属领域的原生用例', () => {
   const plan = choose(['frontend/community/src/routes/$community/post/$id.tsx'])
   assert.deepEqual(Object.keys(plan.selected.e2e), ['votes', 'about'])
   assert.deepEqual(plan.selected.bundle['post-detail'].owners, ['post.upvote', 'post.detail'])
-  assert.ok(plan.selected.sql['comment.page/author-scaling'])
+  assert.equal(plan.selected.sql, undefined)
 })
 
 test('仅改原生测试、目标文件或预算也能选择所有受影响引用', () => {
@@ -352,4 +352,29 @@ test('Monitor 领域与无关文件均能生成计划，并覆盖 MCP Worker 变
     assert.deepEqual(choose(file).scenarios['monitor.overview'].e2e, ['monitor'])
   }
   assert.deepEqual(choose('README.md').selected, {})
+})
+
+test('SQL 不因公共 UI 或独立前端 CI 工具全选，显式触发和未知脚本保留', () => {
+  for (const file of [
+    'frontend/core/constant/thread.ts',
+    'frontend/core/tailwind/common/utils.css',
+    'frontend/icons/src/index.ts',
+    'frontend/community/src/query/articleSurface.ts',
+    'scripts/ci/frontend-impact.mjs',
+    'scripts/ci/frontend-vitest-history.json',
+  ]) assert.equal(choose([file]).selected.sql, undefined, file)
+  for (const file of [
+    'scripts/ci/unknown.mjs',
+    'scripts/scenarios/sql.mjs',
+    'backend/api/priv/repo/migrations/20270101_change.exs',
+    'backend/api/test/performance/support/sql_case.exs',
+    'frontend/core/lib/graphql/generated/graphql.ts',
+  ]) assert.ok(choose([file]).selected.sql, file)
+  const file = 'scripts/ci/frontend-impact.mjs'
+  assert.ok(
+    choose([file], {
+      budgets: [{ check: 'sql', key: 'comment.page/author-scaling', triggers: [file] }],
+    }).selected.sql,
+  )
+  assert.ok(choose([file], { full: true }).selected.sql)
 })

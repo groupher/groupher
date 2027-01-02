@@ -62,7 +62,6 @@ export function auditCoverage(plan, needs, receipts, identity) {
   ]) if (needs[job]?.result !== (selected ? 'success' : 'skipped'))
     errors.push(`${job}: ${needs[job]?.result ?? 'missing'}`)
   for (const [job, selected] of [
-    ['prepare-dev-db', plan.domains.browser.selected],
     ['backend-dev', plan.targets.backendCapabilities.includes('validate')],
     ['backend-test', plan.targets.backendCapabilities.includes('native')],
     ['backend-contracts', plan.targets.backendCapabilities.includes('contracts')],
