@@ -43,6 +43,9 @@ on:
       ci-scope:
         type: string
         default: all
+      shared-database:
+        type: boolean
+        default: false
       shared-compiled:
         type: boolean
         default: false
@@ -64,7 +67,7 @@ jobs:
     if: ${{ (inputs.ci-scope == 'all' || inputs.ci-scope == 'test') && (!inputs.shared-compiled) }}
     uses: ./.github/workflows/backend-prepare.yml
     with:
-      stage: compile
+      stage: all
       environment: test
       ci-plan: ${{ inputs.ci-plan || '{}' }}
       ci-plan-id: ${{ inputs.ci-plan-id }}
@@ -199,7 +202,6 @@ jobs:
       - name: Verify migrations from a fresh database
         run: bash scripts/fresh_db_migrations.sh
 
-
   integration:
     needs: setup_test
     if: ${{ (inputs.ci-scope == 'all' || inputs.ci-scope == 'test') && (!cancelled() && (inputs.ci-plan == '' || contains(fromJSON(inputs.ci-plan).targets.backendCapabilities, 'integration')) && (needs.setup_test.result == 'success' || (inputs.shared-compiled && needs.setup_test.result == 'skipped'))) }}
@@ -255,7 +257,6 @@ jobs:
           (cd backend/api && mix ecto.create --quiet && mix ecto.migrate --quiet)
           pnpm exec playwright test -c frontend/e2e/playwright.config.ts --reporter=list
 
-
   plan:
     if: inputs.ci-scope == 'all' || inputs.ci-scope == 'test'
     name: Plan native backend capabilities
@@ -283,7 +284,7 @@ jobs:
 
   template_test:
     needs: setup_test
-    if: ${{ !cancelled() && (inputs.ci-scope == 'all' || inputs.ci-scope == 'test') && (needs.setup_test.result == 'success' || (inputs.shared-compiled && needs.setup_test.result == 'skipped')) }}
+    if: ${{ !cancelled() && (inputs.ci-plan == '' || contains(fromJSON(inputs.ci-plan).targets.backendCapabilities, 'native')) && inputs.shared-compiled && !inputs.shared-database && (inputs.ci-scope == 'all' || inputs.ci-scope == 'test') && (needs.setup_test.result == 'success' || (inputs.shared-compiled && needs.setup_test.result == 'skipped')) }}
     uses: ./.github/workflows/backend-prepare.yml
     with:
       stage: template
@@ -294,7 +295,7 @@ jobs:
   test:
     needs: [plan, setup_test, template_test]
     name: Native backend (${{ matrix.partition }})
-    if: ${{ (inputs.ci-scope == 'all' || inputs.ci-scope == 'test') && (!cancelled() && (inputs.ci-plan == '' || contains(fromJSON(inputs.ci-plan).targets.backendCapabilities, 'native')) && needs.template_test.result == 'success' && (needs.setup_test.result == 'success' || (inputs.shared-compiled && needs.setup_test.result == 'skipped'))) }}
+    if: ${{ (inputs.ci-scope == 'all' || inputs.ci-scope == 'test') && (!cancelled() && (inputs.ci-plan == '' || contains(fromJSON(inputs.ci-plan).targets.backendCapabilities, 'native')) && (needs.template_test.result == 'success' || (needs.template_test.result == 'skipped' && (inputs.shared-database || !inputs.shared-compiled))) && (needs.setup_test.result == 'success' || (inputs.shared-compiled && needs.setup_test.result == 'skipped'))) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

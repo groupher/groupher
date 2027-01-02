@@ -367,3 +367,28 @@ test('同轮共享编译拒绝错run/SHA、未来attempt、缺失身份与损坏
     rmSync(root,{recursive:true,force:true})
   }
 })
+
+
+test('Home观察运行时变量不改变编译身份，实际源码与其他环境仍参与核验', (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'groupher-home-runtime-cache-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const source = 'backend/api/lib/groupher_server/cms/seeds/home_observation.ex'
+  const actual = readFileSync(source, 'utf8')
+  const target = path.join(root, source)
+  mkdirSync(path.dirname(target), { recursive: true })
+  writeFileSync(target, actual)
+  writeFileSync(path.join(root, 'backend/api/lib/probe.ex'), 'System.get_env("COMPILE_PROBE")')
+  execFileSync('git', ['init', '-q', root])
+  for (const MIX_ENV of ['dev', 'test']) {
+    const environment = { MIX_ENV, COMPILE_PROBE: 'one' }
+    const original = inputs(root, environment, 'fixture-toolchain')
+    for (const name of ['GROUPHER_HOME_OBSERVATION', 'GROUPHER_HOME_OBSERVATION_REQUIRED']) {
+      assert.ok(actual.includes(`System.get_env("${name}")`), '夹具必须保留实际运行时读取')
+      assert.equal(inputs(root, { ...environment, [name]: 'consumer-runtime-value' }, 'fixture-toolchain').key, original.key)
+    }
+    assert.notEqual(inputs(root, { ...environment, COMPILE_PROBE: 'two' }, 'fixture-toolchain').key, original.key)
+    writeFileSync(target, actual + '\n# changed source\n')
+    assert.notEqual(inputs(root, environment, 'fixture-toolchain').key, original.key)
+    writeFileSync(target, actual)
+  }
+})

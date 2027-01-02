@@ -28,7 +28,7 @@ const driver={
 const directory=resolve(artifact),execution=cmd('git',['rev-parse','HEAD']).toString().trim()
 const previous=mode==='restore'?JSON.parse(readFileSync(resolve(directory,'browser.json'))):null
 if (previous && (previous.run!==context.run || previous.attempt>context.attempt)) throw Error('producer/consumer observation run mismatch')
-const identity={environment:'dev',execution,run:previous?.run||context.run,attempt:previous?.attempt||context.attempt,postgres:sql('postgres',"SELECT current_setting('server_version_num')"),inputs:databaseInputs('.')}
+const identity={environment:'dev',execution,run:previous?.run||context.run,attempt:previous?.attempt||context.attempt,postgres:sql('postgres',"SELECT current_setting('server_version_num')"),inputs:databaseInputs('.', 'browser')}
 owned()
 if(mode==='restore'){
  const hub=action=>execFileSync('pnpm',['devhub',...action],{stdio:'inherit',env:{...process.env,PATH:'/Users/xieyiming/.bun/bin:'+process.env.PATH}})

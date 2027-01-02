@@ -134,7 +134,7 @@ jobs:
       ci-plan: ${{ needs.plan.outputs.plan }}
       ci-plan-id: ${{ needs.plan.outputs.id }}
       environment: test
-      stage: compile
+      stage: ${{ contains(fromJSON(needs.plan.outputs.plan).targets.backendCapabilities, 'native') && 'all' || 'compile' }}
 
   prepare-dev-db:
     needs: [plan, prepare-dev]
@@ -165,6 +165,7 @@ jobs:
       ci-plan-id: ${{ needs.plan.outputs.id }}
       ci-scope: test
       shared-compiled: true
+      shared-database: ${{ contains(fromJSON(needs.plan.outputs.plan).targets.backendCapabilities, 'native') }}
 
   backend-contracts:
     needs: plan

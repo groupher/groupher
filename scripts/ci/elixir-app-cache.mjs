@@ -110,6 +110,9 @@ export function inputs(root, env = process.env, toolchain) {
   for (const { file } of entries) for (const name of fileVariables.get(file)) variables.add(name)
   variables.delete('DB_NAME')
   variables.delete('GITHUB_RUN_ID')
+  // Home观察会话只由运行时读取，不改变BEAM编译结果。
+  variables.delete('GROUPHER_HOME_OBSERVATION')
+  variables.delete('GROUPHER_HOME_OBSERVATION_REQUIRED')
   const environment = Object.fromEntries(
     [...variables].sort().map((key) => [key, env[key] ?? null]),
   )

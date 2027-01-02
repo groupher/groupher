@@ -208,6 +208,14 @@ test('SQL模板仅复用匹配的迁移输入，普通测试变化不失效，�
       assert.equal(original, databaseInputs(baseline))
       write('backend/api/test/db_0_test.exs', 'test "changed", do: true')
       assert.equal(databaseInputs(root), original)
+      write('scripts/ci/backend-browser-snapshot-local.mjs', '// local Browser only')
+      assert.equal(databaseInputs(root), original)
+      const browser = databaseInputs(root, 'browser')
+      assert.notEqual(browser, original)
+      write('scripts/ci/backend-browser-snapshot-local.mjs', '// changed local Browser')
+      assert.equal(databaseInputs(root), original)
+      assert.notEqual(databaseInputs(root, 'browser'), browser)
+      assert.throws(() => databaseInputs(root, 'unknown'))
       write('backend/api/lib/migration_helper.ex', 'defmodule MigrationHelper do end')
       execFileSync('git', ['-C', root, 'add', 'backend/api/lib/migration_helper.ex'])
       assert.notEqual(databaseInputs(root), original)
@@ -300,10 +308,20 @@ test('可靠独立测试计划只执行目标，未知范围保留完整原生�
     assert.throws(() => run(['test/cross_test.exs'], '0'.repeat(40)))
   }))
 
-test('编译与数据库模板阶段独立，发布前分别核对canonical产物且不冒领作用域', () => {
+test('编译和模板可在同一runner生产，独立入口仍校验canonical产物', () => {
   const source = readFileSync('.github/workflows/backend-prepare.yml', 'utf8')
-  const [compile, template] = source.split('\n  template:\n')
-  assert.ok(!compile.includes('postgres-cache'))
+  const compile = source
+  const template = source
+  assert.equal((source.match(/runs-on: ubuntu-latest/g) || []).length, 1)
+  assert.match(
+    source,
+    /name: Produce verified compilation once\n        if: inputs.stage != 'template'/,
+  )
+  assert.match(source, /name: Extract same-run compilation\n        if: inputs.stage == 'template'/)
+  assert.match(
+    source,
+    /uses: \.\/\.github\/actions\/postgres-cache\n        if: inputs.stage != 'compile'/,
+  )
   const audit = compile.indexOf('Audit final canonical compilation')
   const archive = compile.indexOf('Package immutable compilation')
   assert.ok(audit >= 0 && audit < archive)
@@ -316,6 +334,18 @@ test('编译与数据库模板阶段独立，发布前分别核对canonical产�
   assert.match(template, /backend-database-\$\{\{ inputs.environment \}\}/)
   const backend = readFileSync('.github/workflows/backend-tests.yml', 'utf8')
   assert.match(backend, /needs: \[plan, setup_test, template_test\]/)
+  assert.match(backend.split('  setup_test:')[1].split('  validate:')[0], /stage: all/)
+  assert.match(backend, /inputs.shared-compiled && !inputs.shared-database/)
+  assert.match(backend.split('  template_test:')[1].split('  test:')[0], /backendCapabilities, 'native'/)
+  const entry = readFileSync('.github/workflows/pr-verification.yml', 'utf8')
+  assert.match(
+    entry.split('  prepare-test:')[1].split('  prepare-dev-db:')[0],
+    /'native'\) && 'all' \|\| 'compile'/,
+  )
+  assert.match(
+    entry.split('  backend-test:')[1].split('  backend-contracts:')[0],
+    /shared-database:/,
+  )
   for (const name of ['integration', 'search']) {
     const job = backend.split('\n  ' + name + ':\n')[1].split('\n  ')[0]
     assert.ok(!job.includes('template_test'))

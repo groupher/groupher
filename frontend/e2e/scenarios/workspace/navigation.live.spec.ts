@@ -1,6 +1,9 @@
 import { expect, test } from '../../fixtures/users'
 import { visit, visitSignedIn } from '../browser-phase'
 
+// 仅导航和拒绝读取共享身份；每项仍使用独立浏览器上下文。
+test.use({ sharedSeedRoles: ['editor'] })
+
 test(
   'four Workspace tabs preserve their last page and the CMS channel return source',
   { annotation: { type: 'e2e-key', description: 'workspace.cms.settings-return' } },

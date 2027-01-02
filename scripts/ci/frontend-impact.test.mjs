@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync, rmSync, renameSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync, renameSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -102,4 +102,60 @@ advanced('嵌套模板中的真实动态入口仍强制必跑，字符串生成�
   assert(result.files.includes('frontend/community/src/template.test.ts'))
   assert(result.evidence.unknowns.some((r)=>r.file==='frontend/community/src/template.test.ts'&&r.reason==='dynamic-module'))
   assert(!result.evidence.unknowns.some((r)=>r.reason==='nested-template-expression'))
+})
+
+// 使用真实受信配置作为夹具；只填充它声明的输入，不生成或读取工作区生成物。
+const codegenFixture = (f) => {
+  const config = readFileSync(new URL('../../codegen.ts', import.meta.url), 'utf8')
+  f.put('codegen.ts', config)
+  f.put('package.json', readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
+  f.put('pnpm-lock.yaml', 'fixture-frozen-lock')
+  f.put('backend/api/schema.graphql', 'type Query { value: String }')
+  f.put('frontend/core/config/oxfmt.json', '{}')
+  f.put('frontend/core/package.json', '{"name":"@groupher/frontend-core","exports":{"./graphql/generated":"./lib/graphql/generated/graphql.ts"}}')
+  const arrays = [...config.matchAll(/export const (?:sharedDocuments|monitorDocuments) = \[([\s\S]*?)\n\]/g)]
+  for (const [, body] of arrays) for (const [, input] of body.matchAll(/'([^']+)'/g)) {
+    const brace = input.match(/\{([^}]+)\}/)
+    const inputs = brace ? brace[1].split(',').map((name) => input.replace(brace[0], name)) : [input]
+    for (const file of inputs) f.put(file.replace('*', 'fixture'), file.endsWith('.gql') ? 'query Value { value }' : 'export {}')
+  }
+  f.put('frontend/community/src/known.ts', 'export {graphql} from "../../core/lib/graphql/generated"; export {value} from "@groupher/frontend-core/graphql/generated"')
+  f.put('frontend/community/src/known.test.ts', 'import "./known"')
+  f.put('frontend/community/src/unknown.ts', 'export {value} from "../../core/lib/graphql/generated/not-an-output"')
+  f.put('frontend/community/src/unknown.test.ts', 'import "./unknown"')
+}
+advanced('受信codegen双侧固定输入连接有限生成输出，未知输出仍强制必跑', (t) => {
+  const f = fixture(t); codegenFixture(f)
+  const base = f.commit()
+  // 磁盘上的不受信配置/生成物不会参与固定树证明。
+  f.put('frontend/landing/src/business.ts', 'export const amount = 9')
+  const execution = f.commit()
+  f.put('codegen.ts', 'throw Error("must never execute")')
+  f.put('frontend/core/lib/graphql/generated/index.ts', 'throw Error("must never read")')
+  const r = frontendImpact({...f, base, head: execution, execution, changes: [{status: 'M', paths: ['frontend/landing/src/business.ts']}]})
+  assert(!r.files.includes('frontend/community/src/known.test.ts'))
+  assert(r.files.includes('frontend/community/src/unknown.test.ts'))
+  assert.equal(r.evidence.generatedModules.outputs.length, 7)
+  assert(!r.evidence.unknowns.some(({file}) => file === 'frontend/community/src/known.ts'))
+  assert(r.evidence.unknowns.some(({file}) => file === 'frontend/community/src/unknown.ts'))
+})
+advanced('生成输入、清单、工具链或配置发生变化/缺失均撤销缩减', async (t) => {
+  const cases = [
+    ['SDL变更', 'backend/api/schema.graphql', 'type Query { other: String }'],
+    ['操作变更', 'frontend/workspace/src/features/monitor/queries.ts', 'export const changed = true'],
+    ['SDK清单新增', 'backend/api/sdk/gql/user/new.gql', 'query New { value }'],
+    ['锁文件变更', 'pnpm-lock.yaml', 'different-lock'],
+    ['配置未知', 'codegen.ts', 'export default {}'],
+    ['生成命令未知', 'package.json', '{}'],
+    ['生成输出入Git', 'frontend/core/lib/graphql/generated/graphql.ts', 'export {}'],
+    ['操作缺失', 'frontend/core/query/viewer.ts', null],
+  ]
+  for (const [name, file, source] of cases) await t.test(name, (t) => {
+    const f = fixture(t); codegenFixture(f); const base = f.commit()
+    if (source === null) rmSync(path.join(f.root, file)); else f.put(file, source)
+    const execution = f.commit()
+    const r = frontendImpact({...f, base, head: execution, execution, changes: [{status: 'M', paths: ['frontend/landing/src/business.ts']}]})
+    assert.deepEqual(r.files, ['full-suite'])
+    assert(['codegen-input-drift', 'static-module-evidence-unavailable'].includes(r.evidence.reason))
+  })
 })

@@ -4,11 +4,11 @@ import path from 'node:path'
 const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const sourceFile = /\.(?:[cm]?[jt]sx?)$/
 const nativeTest = (file) => /^(?:frontend\/|backend\/auth\/|infra\/dev-gateway\/)/.test(file) && /\.test\.tsx?$/.test(file)
-const roots = ['frontend', 'packages', 'backend/auth', 'infra/dev-gateway', 'scenarios/.bun-version']
+const roots = ['frontend', 'packages', 'backend/auth', 'infra/dev-gateway', 'scenarios/.bun-version', 'codegen.ts', 'package.json', 'pnpm-lock.yaml', 'backend/api/schema.graphql', 'backend/api/sdk/gql']
 const graphInput = (file) => roots.some((root) => file.startsWith(root + '/'))
 
 function snapshot(root, revision) {
-  const names = execFileSync('git', ['ls-tree', '-rz', '--name-only', revision, '--', ...roots], { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).split('\0').filter((file) => sourceFile.test(file) || file.endsWith('/package.json') || file === 'scenarios/.bun-version' || /tsconfig.*\.json$/.test(file))
+  const names = execFileSync('git', ['ls-tree', '-rz', '--name-only', revision, '--', ...roots], { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).split('\0').filter((file) => sourceFile.test(file) || /\.(?:gql|graphql)$/.test(file) || ['package.json', 'pnpm-lock.yaml'].includes(file) || file.endsWith('/package.json') || file === 'frontend/core/config/oxfmt.json' || file === 'scenarios/.bun-version' || /tsconfig.*\.json$/.test(file))
   const batch = spawnSync('git', ['cat-file', '--batch'], { cwd: root, input: names.map((file) => `${revision}:${file}\n`).join(''), maxBuffer: 128 * 1024 * 1024 })
   if (batch.status !== 0) throw Error('无法读取固定树的前端输入')
   const files = new Map(); let offset = 0
@@ -106,7 +106,44 @@ const globExpression = (value) => {
   return new RegExp(expression + '$')
 }
 
-function graph(files) {
+// 只建模已审阅的 client preset：输出不执行文档模块，而由 SDL/选集生成静态值。
+// 配置摘要变化必须重新审阅，不能执行 PR 的 codegen.ts 来取得生成合同。
+const codegenContractHash = 'a04486ef00100fbb135a05df15bbf5df9ad68721162a749c9d9e66af6ed0da60'
+function generatedContract(files) {
+  const config = files.get('codegen.ts')?.source
+  if (!config) return null
+  if (createHash('sha256').update(config).digest('hex') !== codegenContractHash) throw Error('unsupported-codegen-contract')
+  const manifest = JSON.parse(files.get('package.json')?.source || '{}')
+  if (!files.has('pnpm-lock.yaml') || !files.has('backend/api/schema.graphql') ||
+    manifest.devDependencies?.['@graphql-codegen/cli'] !== '8.0.0' ||
+    manifest.devDependencies?.['@graphql-codegen/client-preset'] !== '7.0.1' ||
+    manifest.devDependencies?.['@graphql-codegen/typescript'] !== '7.0.1' ||
+    manifest.scripts?.['graphql:codegen:generate'] !== 'bun x --bun --no-install graphql-codegen --config codegen.ts && bun x --bun --no-install oxfmt -c frontend/core/config/oxfmt.json --ignore-path=/dev/null frontend/core/lib/graphql/generated/*.ts') throw Error('unproven-codegen-toolchain')
+  const common = ['codegen.ts', 'package.json', 'frontend/core/package.json', 'pnpm-lock.yaml', 'backend/api/schema.graphql', 'frontend/core/config/oxfmt.json']
+  // 摘要限定的配置只含静态单引号数组；SDK 的单层 brace glob 按正式配置展开。
+  const documents = (name) => {
+    const body = config.match(new RegExp(`export const ${name} = \\[([\\s\\S]*?)\\n\\]`))?.[1]
+    if (!body) throw Error('unproven-codegen-documents')
+    return [...new Set([...body.matchAll(/'([^']+)'/g)].flatMap(([, pattern]) => {
+      const brace = pattern.match(/\{([^}]+)\}/)
+      const patterns = brace ? brace[1].split(',').map((value) => pattern.replace(brace[0], value)) : [pattern]
+      const matched = patterns.flatMap((value) => value.includes('*') ? [...files.keys()].filter((file) => globExpression(value).test(file)) : files.has(value) ? [value] : [])
+      if (!matched.length) throw Error('missing-codegen-document')
+      return matched
+    }))].sort()
+  }
+  const shared = documents('sharedDocuments'), monitor = documents('monitorDocuments')
+  const outputs = new Map()
+  for (const [directory, inputs] of [['', shared], ['monitor/', monitor]])
+    for (const name of ['index.ts', 'gql.ts', 'graphql.ts']) outputs.set(`frontend/core/lib/graphql/generated/${directory}${name}`, [...common, ...inputs])
+  outputs.set('frontend/core/lib/graphql/generated/enums.ts', common)
+  const inputs = [...new Set([...outputs.values()].flat())].sort()
+  // 输出应由 CI 正式 codegen 产生；已入 Git 的实现不套用缺失生成物证明。
+  if ([...outputs.keys()].some((file) => files.has(file)) || inputs.some((file) => !files.has(file))) throw Error('unproven-codegen-input-or-output')
+  return { outputs, inputs, digest: digest(inputs.map((file) => [file, files.get(file).object])) }
+}
+
+function graph(files, generated) {
   const reverse = new Map(); const unknowns = []; const edges = []
   const config = JSON.parse(files.get('frontend/tsconfig.paths.json')?.source || '{}')
   const aliases = Object.entries(config.compilerOptions?.paths || {}).sort((a, b) => b[0].length - a[0].length)
@@ -114,7 +151,7 @@ function graph(files) {
   const resolveFile = (base) => {
     const normalized = path.posix.normalize(base)
     const baseWithoutJs = normalized.replace(/\.[cm]?jsx?$/, '')
-    return [normalized, ...[normalized, baseWithoutJs].flatMap((value) => ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.d.ts', '/index.ts', '/index.tsx', '/index.js'].map((suffix) => value + suffix))].find((file) => files.has(file))
+    return [normalized, ...[normalized, baseWithoutJs].flatMap((value) => ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.d.ts', '/index.ts', '/index.tsx', '/index.js'].map((suffix) => value + suffix))].find((file) => files.has(file) || generated?.outputs.has(file))
   }
   const resolve = (file, specifier) => {
     if (specifier.startsWith('.')) return resolveFile(path.posix.join(path.posix.dirname(file), specifier)) || null
@@ -172,6 +209,10 @@ function graph(files) {
       reverse.get(dependency).add(file); edges.push([file, dependency])
     }
   }
+  for (const [output, inputs] of generated?.outputs || []) for (const input of inputs) {
+    if (!reverse.has(input)) reverse.set(input, new Set())
+    reverse.get(input).add(output); edges.push([output, input])
+  }
   // 原生共享配置和setup均可能影响每个测试，配置加载的项目插件也参与闭包。
   for (const setup of ['frontend/core/vitest.setup.ts', 'frontend/core/vitest.config.mts'])
     if (files.has(setup)) for (const file of files.keys()) if (nativeTest(file)) { if (!reverse.has(setup)) reverse.set(setup, new Set()); reverse.get(setup).add(file); edges.push([file, setup]) }
@@ -189,7 +230,10 @@ export function frontendImpact({ root, base, head, execution, changes }) {
     const beforeFiles = snapshot(root, base), afterFiles = snapshot(root, execution)
     metrics.snapshotMs = performance.now() - started
     const graphStarted = performance.now()
-    const before = graph(beforeFiles), after = graph(afterFiles)
+    const beforeGenerated = generatedContract(beforeFiles), afterGenerated = generatedContract(afterFiles)
+    if (beforeGenerated?.digest !== afterGenerated?.digest) return full('codegen-input-drift')
+    if (afterGenerated) evidence.generatedModules = { contractHash: codegenContractHash, inputsDigest: afterGenerated.digest, inputs: afterGenerated.inputs, outputs: [...afterGenerated.outputs.keys()] }
+    const before = graph(beforeFiles, beforeGenerated), after = graph(afterFiles, afterGenerated)
     metrics.graphMs = performance.now() - graphStarted
     const closureStarted = performance.now()
     evidence.parser = { name: 'Bun.Transpiler', version: globalThis.Bun?.version || null }

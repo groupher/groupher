@@ -21,6 +21,11 @@ type SiteApp = 'community' | 'workspace'
 type Sites = { community: string; workspace: string }
 type Role = 'owner' | 'editor' | 'limited' | 'member'
 type MemberIdentity = { alias: string; login: string; id?: string }
+type PreparedUsers = {
+  run: string
+  sessions: Map<string, ThemeSession>
+  failed: boolean
+}
 type Users = {
   memberIdentity: () => MemberIdentity
   community: string
@@ -31,7 +36,12 @@ type Users = {
 
 export const test = base.extend<
   { users: Users; seedRoles: ThemeSeedRole[] },
-  { sites: Sites; siteApps: SiteApp[] }
+  {
+    sites: Sites
+    siteApps: SiteApp[]
+    sharedSeedRoles: ThemeSeedRole[] | undefined
+    sharedUsers: PreparedUsers | undefined
+  }
 >({
   context: async ({ context }, use) => {
     const flush = observeRequestOrigins(context)
@@ -42,6 +52,26 @@ export const test = base.extend<
     }
   },
   seedRoles: [[], { option: true }],
+  sharedSeedRoles: [undefined, { option: true, scope: 'worker' }],
+  sharedUsers: [
+    async ({ sharedSeedRoles }, use) => {
+      if (!sharedSeedRoles) return use(undefined)
+      const run = `e2e-${randomUUID().slice(0, 12)}`
+      const prepared: PreparedUsers = {
+        run,
+        sessions: await themeCase(run, sharedSeedRoles),
+        failed: false,
+      }
+      let finished = false
+      try {
+        await use(prepared)
+        finished = true
+      } finally {
+        if (finished && !prepared.failed) await cleanupUsers(run, false)
+      }
+    },
+    { scope: 'worker', timeout: 240_000 },
+  ],
   siteApps: [['community', 'workspace'], { option: true, scope: 'worker' }],
   sites: [
     async ({ siteApps }, use) => {
@@ -59,14 +89,17 @@ export const test = base.extend<
     { scope: 'worker', timeout: 240_000 },
   ],
 
-  users: async ({ browser, sites, seedRoles }, use, testInfo) => {
-    const run = `e2e-${randomUUID().slice(0, 12)}`
+  users: async ({ browser, sites, seedRoles, sharedUsers, sharedSeedRoles }, use, testInfo) => {
+    const run = sharedUsers?.run ?? `e2e-${randomUUID().slice(0, 12)}`
     testInfo.annotations.push({ type: 'seed run', description: run })
     const contexts: BrowserContext[] = []
     const requestEvidence: (() => Promise<void>)[] = []
     let member: MemberIdentity | undefined
     try {
-      const sessions = await observe('fixture.seed', () => themeCase(run, seedRoles))
+      if (sharedUsers && seedRoles.some((role) => !sharedSeedRoles!.includes(role)))
+        throw new Error('Shared Seed roles must include every declared test role')
+      const sessions =
+        sharedUsers?.sessions ?? (await observe('fixture.seed', () => themeCase(run, seedRoles)))
       const signIn = async (page: Page, role: Role, sharedAuth = false) => {
         assertPreparedRole(role, seedRoles)
         const context = page.context()
@@ -107,6 +140,7 @@ export const test = base.extend<
         },
         signIn,
         grantGlobal: async (role, permission) => {
+          if (sharedUsers) throw new Error('Shared read fixtures cannot change permissions')
           assertPreparedRole(role, seedRoles)
           sessions.delete(role)
           await seed(
@@ -123,6 +157,8 @@ export const test = base.extend<
         },
         open: async (role, sharedAuth) => {
           assertPreparedRole(role, seedRoles)
+          if (sharedUsers && role === 'member')
+            throw new Error('Shared read fixtures cannot create members')
           if (role === 'member' && !member) {
             const created = await observe('fixture.member', () =>
               seed<MemberIdentity[]>(run, 'user', 'create', '--alias', role),
@@ -144,19 +180,29 @@ export const test = base.extend<
         },
       })
     } finally {
-      await Promise.all(requestEvidence.map((flush) => flush()))
-      await flushNotifications()
-      await observe('fixture.context-close', () =>
-        Promise.all(contexts.map((context) => context.close())),
-      )
-      if (testInfo.status === 'passed') {
-        await observe('fixture.cleanup-preview', () => seed(run, 'cleanup', 'run'))
-        const cleanup = await observe('fixture.cleanup-apply', () =>
-          seed<{ status: string }>(run, 'cleanup', 'run', '--apply'),
+      if (sharedUsers && testInfo.status !== 'passed') sharedUsers.failed = true
+      try {
+        await Promise.all(requestEvidence.map((flush) => flush()))
+        await flushNotifications()
+        await observe('fixture.context-close', () =>
+          Promise.all(contexts.map((context) => context.close())),
         )
-        if (cleanup.status !== 'cleaned') throw new Error('Seed fixture cleanup incomplete')
+      } catch (error) {
+        if (sharedUsers) sharedUsers.failed = true
+        throw error
       }
+      if (!sharedUsers && testInfo.status === 'passed') await cleanupUsers(run)
     }
   },
 })
+async function cleanupUsers(run: string, testScope = true) {
+  const measured = testScope
+    ? observe
+    : async <T>(_stage: string, action: () => Promise<T>) => action()
+  await measured('fixture.cleanup-preview', () => seed(run, 'cleanup', 'run'))
+  const cleanup = await measured('fixture.cleanup-apply', () =>
+    seed<{ status: string }>(run, 'cleanup', 'run', '--apply'),
+  )
+  if (cleanup.status !== 'cleaned') throw new Error('Seed fixture cleanup incomplete')
+}
 export { expect } from '@playwright/test'

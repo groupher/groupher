@@ -1,12 +1,13 @@
-import { createHash } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 // 同一 runner、同一 PostgreSQL 容器内，只复制刚迁移完成、尚未执行测量的空业务库。
 // 包含应用源码，避免迁移通过 helper 间接引用实现时错误复用。
 /** 为同机空库克隆计算迁移、编译 helper、配置与工具链的完整输入身份。 */
-export function databaseInputs(root) {
+export function databaseInputs(root, profile = 'migration') {
+  if (!['migration', 'browser'].includes(profile)) throw Error('invalid database input profile')
   const paths = execFileSync(
     'git',
     [
@@ -42,8 +43,22 @@ export function databaseInputs(root) {
       .update('\0')
       .update(readFileSync(join(root, path)))
       .update('\0')
-  for (const path of ['scripts/ci/backend-home-fixture.exs', 'scripts/ci/backend-db-snapshot.mjs', 'scripts/ci/home-observation.mjs', 'scripts/ci/backend-browser-snapshot-local.mjs', 'scripts/ci/backend-browser-ownership.exs'])
-    if (existsSync(join(root, path))) hash.update(path).update('\0').update(readFileSync(join(root, path))).update('\0')
+  // Browser工具不会被干净迁移或SQL克隆执行；业务快照保留完整工具身份。
+  for (const path of profile === 'browser'
+    ? [
+        'scripts/ci/backend-home-fixture.exs',
+        'scripts/ci/backend-db-snapshot.mjs',
+        'scripts/ci/home-observation.mjs',
+        'scripts/ci/backend-browser-snapshot-local.mjs',
+        'scripts/ci/backend-browser-ownership.exs',
+      ]
+    : [])
+    if (existsSync(join(root, path)))
+      hash
+        .update(path)
+        .update('\0')
+        .update(readFileSync(join(root, path)))
+        .update('\0')
   return hash.digest('hex')
 }
 if (process.argv[1]?.endsWith('backend-sql-template.mjs')) {

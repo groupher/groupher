@@ -48,7 +48,7 @@ const postgresIdentity = () =>
 const identity = {
   environment, execution, run: process.env.GITHUB_RUN_ID,
   attempt: Number(process.env.GITHUB_RUN_ATTEMPT || 1),
-  postgres: postgresIdentity(), inputs: databaseInputs('.'),
+  postgres: postgresIdentity(), inputs: databaseInputs('.', profile === 'browser' ? 'browser' : 'migration'),
 }
 const query = (sql, target = database) => docker('psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', target, '-c', sql).toString().trim()
 const driver = {
