@@ -49,6 +49,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/
+            /package.json
             /scripts/ci/
             /scripts/verification/
             /backend/api/Dockerfile
