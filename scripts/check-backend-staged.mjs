@@ -4,21 +4,22 @@ import { lstatSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-const api = path.resolve('backend/api')
+const root = path.resolve('.')
+const api = path.join(root, 'backend/api')
 const git = (...args) =>
-  execFileSync('git', args, { cwd: api, encoding: 'utf8' }).split('\0').filter(Boolean)
+  execFileSync('git', args, { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)
 const files = git(
   'diff',
   '--cached',
-  '--relative',
+  '--relative=backend/api',
   '--no-renames',
   '--diff-filter=AMT',
   '--name-only',
   '-z',
   '--',
-  'lib',
-  'test',
-  'scripts',
+  'backend/api/lib',
+  'backend/api/test',
+  'backend/api/scripts',
 ).filter((file) => /\.exs?$/.test(file))
 if (!files.length) process.exit(0)
 
@@ -32,7 +33,9 @@ const check = (command, args, cwd) => {
 
 try {
   // 模块命名检查还依赖根模块清单。只把这些声明作为上下文，不检查其他文件。
-  const roots = git('ls-files', '-z', '--', ':(glob)lib/groupher_server/*.ex')
+  const roots = git('ls-files', '-z', '--', ':(glob)backend/api/lib/groupher_server/*.ex').map(
+    (file) => file.replace(/^backend\/api\//, ''),
+  )
   const inputs = [...new Set([...files, ...roots])]
   execFileSync('git', ['checkout-index', '--prefix=' + snapshot + '/', '-z', '--stdin'], {
     input: inputs.map((file) => 'backend/api/' + file).join('\0') + '\0',

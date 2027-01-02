@@ -1,6 +1,5 @@
 name: Full-stack scenarios
 on:
-  pull_request:
   workflow_dispatch:
     inputs:
       e2e_workers:
@@ -14,6 +13,12 @@ on:
         default: ''
   workflow_call:
     inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
       load_only:
         type: boolean
         default: false
@@ -29,16 +34,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  layout:
+    name: Restore browser cost history
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Restore scheduling observations from the previous successful browser run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p browser-history
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pr-verification.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+          if [ -n "$run" ]; then
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name browser-timing-history --dir browser-history || true
+          fi
+          if [ ! -s browser-history/browser-timing-history.json ]; then echo '{"timings":{}}' > browser-history/browser-timing-history.json; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          overwrite: true
+          name: browser-cost-input-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}
+          path: browser-history/browser-timing-history.json
+
   scenarios:
+    needs: layout
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(github.event_name == 'pull_request' && !inputs.load_only && !inputs.ssr_only && '["1","2","3","4"]' || '["single"]') }}
+        shard: ${{ fromJSON((github.event_name == 'pull_request' || inputs.ci-plan-id != '') && !inputs.load_only && !inputs.ssr_only && '["1","2","3","4"]' || '["single"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       GROUPHER_E2E_SEED: '1'
-      SCENARIO_E2E_WORKERS: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e_workers || (github.event_name == 'pull_request' && !inputs.load_only && !inputs.ssr_only && '2') || '1' }}
+      SCENARIO_E2E_WORKERS: ${{ (inputs.ci-plan-id != '' && !inputs.load_only && !inputs.ssr_only && '2') || github.event_name == 'workflow_dispatch' && inputs.e2e_workers || ((github.event_name == 'pull_request' || inputs.ci-plan-id != '') && !inputs.load_only && !inputs.ssr_only && '2') || '1' }}
       MIX_ENV: dev
       DB_HOST: 127.0.0.1
       DB_NAME: groupher_e2e_${{ github.run_id }}
@@ -80,7 +109,7 @@ jobs:
           fi
           git merge-base "$BASE" HEAD >/dev/null
       - name: Validate optional browser comparison inputs
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.ci-plan-id == ''
         env:
           COMPARISON_BASE: ${{ inputs.comparison_base }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -94,7 +123,7 @@ jobs:
           fi
       - name: Classify with the approved target-branch script
         id: docs
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && inputs.ci-plan == ''
         env:
           APPROVED_BASE: ${{ github.event.pull_request.base.sha }}
           CLASSIFY_ENABLED: ${{ !inputs.load_only && !inputs.ssr_only }}
@@ -212,7 +241,7 @@ jobs:
         if: steps.docs.outputs.docs-only != 'true'
         id: plan
         env:
-          SCENARIO_BASE: ${{ github.event.pull_request.base.sha || (github.event_name == 'workflow_dispatch' && inputs.comparison_base) || format('{0}^', github.sha) }}
+          SCENARIO_BASE: ${{ (inputs.ci-plan != '' && fromJSON(inputs.ci-plan).base) || github.event.pull_request.base.sha || (github.event_name == 'workflow_dispatch' && inputs.comparison_base) || format('{0}^', github.sha) }}
           SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           LOAD_ONLY: ${{ inputs.load_only }}
           SSR_ONLY: ${{ inputs.ssr_only }}
@@ -222,14 +251,26 @@ jobs:
           if [ "$SSR_ONLY" = true ]; then extra=(--full --check ssr); fi
           bun scripts/scenarios/select.mjs --base "$SCENARIO_BASE" --head "$SCENARIO_HEAD" "${extra[@]}" > scenario-plan.json
           echo "baseline=$(bun -p 'require("./scenario-plan.json").baseline')" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v8
+        if: steps.docs.outputs.docs-only != 'true' && !inputs.load_only && !inputs.ssr_only
+        with:
+          name: browser-cost-input-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}
+          path: .playwright/browser-history
+      - name: Allocate complete browser inventory by observed cost
+        id: runtime
+        env:
+          CI_RUNTIME_PLAN: ${{ inputs.ci-plan }}
+          CI_BROWSER_SHARD: ${{ matrix.shard }}
+        if: steps.docs.outputs.docs-only != 'true' && !inputs.load_only && !inputs.ssr_only
+        run: node frontend/e2e/ci/browser-shards-cli.mjs plan .playwright/browser-history/browser-timing-history.json
       - name: Run browser scenarios
         if: steps.docs.outputs.docs-only != 'true' && (!inputs.load_only)
         env:
           SSR_ONLY: ${{ inputs.ssr_only }}
           SCENARIO_E2E_SHARD: ${{ matrix.shard != 'single' && matrix.shard || '' }}
-          BROWSER_COMPARISON: ${{ github.event_name == 'workflow_dispatch' && !inputs.ssr_only && !inputs.load_only }}
+          BROWSER_COMPARISON: ${{ inputs.ci-plan-id == '' && github.event_name == 'workflow_dispatch' && !inputs.ssr_only && !inputs.load_only }}
           SCENARIO_BS2: ${{ !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '2') && '1' || '0' }}
-          SCENARIO_INBOX: ${{ !inputs.ssr_only && '1' || '0' }}
+          SCENARIO_INBOX: ${{ !inputs.ssr_only && steps.runtime.outputs.inbox != 'false' && '1' || '0' }}
           SCENARIO_BS3: ${{ !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '3') && '1' || '0' }}
           SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           # Bun test otherwise defaults NODE_ENV to test. The live services and
@@ -284,12 +325,14 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: steps.docs.outputs.docs-only != 'true' && (always() && !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '2'))
         with:
+          overwrite: true
           name: bs2-isolated-evidence-${{ github.run_attempt }}
           path: .playwright/scenarios/bs2-ci
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         if: steps.docs.outputs.docs-only != 'true' && (always() && !inputs.load_only && !inputs.ssr_only && (matrix.shard == 'single' || matrix.shard == '3'))
         with:
+          overwrite: true
           name: bs3-post-evidence-${{ github.run_attempt }}
           path: .playwright/scenarios/bs3-ci
           if-no-files-found: error
@@ -297,12 +340,16 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: steps.docs.outputs.docs-only != 'true' && (always() && !inputs.load_only)
         with:
-          name: e2e-evidence-${{ github.run_attempt }}${{ matrix.shard != 'single' && format('-{0}', matrix.shard) || '' }}
+          overwrite: true
+          name: ${{ matrix.shard != 'single' && format('e2e-evidence-shard-{0}', matrix.shard) || format('e2e-evidence-{0}', github.run_attempt) }}
+          include-hidden-files: true
           path: |
             scenario-plan.json
             full-e2e/e2e/report.json
             full-e2e/browser-resources.json
             inventory.json
+            .playwright/scenarios/browser-shard-plan.json
+            .playwright/scenarios/browser-runtime.json
       - uses: actions/checkout@v4
         if: steps.docs.outputs.docs-only != 'true' && (inputs.load_only)
         with:
@@ -359,6 +406,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: steps.docs.outputs.docs-only != 'true' && (always() && inputs.load_only)
         with:
+          overwrite: true
           name: scenario-load-${{ github.run_attempt }}
           path: |
             scenario-plan.json
@@ -367,6 +415,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: steps.docs.outputs.docs-only != 'true' && (failure())
         with:
+          overwrite: true
           name: scenarios-report-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}-${{ github.run_attempt }}${{ matrix.shard != 'single' && format('-{0}', matrix.shard) || '' }}
           path: .playwright/scenarios
           include-hidden-files: true
@@ -378,7 +427,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      SCENARIO_BASE: ${{ github.event.pull_request.base.sha || (github.event_name == 'workflow_dispatch' && inputs.comparison_base) || format('{0}^', github.sha) }}
+      SCENARIO_BASE: ${{ (inputs.ci-plan != '' && fromJSON(inputs.ci-plan).base) || github.event.pull_request.base.sha || (github.event_name == 'workflow_dispatch' && inputs.comparison_base) || format('{0}^', github.sha) }}
       SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
       LOAD_ONLY: ${{ inputs.load_only }}
     steps:
@@ -391,17 +440,18 @@ jobs:
             frontend/e2e/ci
             scenarios
             scripts/scenarios
+            scripts/ci/frontend-receipt.mjs
           fetch-depth: ${{ github.event_name == 'pull_request' && '128' || '0' }}
           persist-credentials: false
       - uses: ./.github/actions/setup-bun-runtime
         if: ${{ !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true' && needs.scenarios.outputs.docs-4 == 'true') }}
       - uses: actions/download-artifact@v8
-        if: ${{ !inputs.load_only && !inputs.ssr_only && github.event_name == 'pull_request' && !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true' && needs.scenarios.outputs.docs-4 == 'true') }}
+        if: ${{ !inputs.load_only && !inputs.ssr_only && (github.event_name == 'pull_request' || inputs.ci-plan-id != '') && !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true' && needs.scenarios.outputs.docs-4 == 'true') }}
         with:
-          pattern: e2e-evidence-${{ github.run_attempt }}-*
+          pattern: e2e-evidence-shard-*
           path: browser-shards
       - uses: actions/download-artifact@v8
-        if: github.event_name != 'pull_request' || inputs.load_only || inputs.ssr_only
+        if: (github.event_name != 'pull_request' && inputs.ci-plan-id == '') || inputs.load_only || inputs.ssr_only
         with:
           name: ${{ inputs.load_only && 'scenario-load' || 'e2e-evidence' }}-${{ github.run_attempt }}
           path: scenario-artifacts
@@ -414,7 +464,7 @@ jobs:
           fi
           export APPROVED_BASE="$(git rev-parse "$SCENARIO_BASE")"
           if [ -d browser-shards ]; then
-            node frontend/e2e/ci/browser-shards.mjs browser-shards scenario-artifacts
+            node frontend/e2e/ci/browser-shards-cli.mjs browser-shards scenario-artifacts
           fi
           bun -e '
             const plan = require("./scenario-artifacts/scenario-plan.json")
@@ -437,11 +487,13 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true' && needs.scenarios.outputs.docs-4 == 'true') && always() }}
         with:
-          name: scenario-summary-${{ github.run_attempt }}
+          overwrite: true
+          name: scenario-summary-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}-${{ github.run_attempt }}
           path: scenario-summary.json
       - uses: actions/upload-artifact@v7
-        if: always() && hashFiles('scenario-artifacts/full-e2e/e2e/report.json') != '' && github.event_name == 'pull_request' && !inputs.ssr_only && !inputs.load_only
+        if: always() && hashFiles('scenario-artifacts/full-e2e/e2e/report.json') != '' && (github.event_name == 'pull_request' || inputs.ci-plan-id != '') && !inputs.ssr_only && !inputs.load_only
         with:
+          overwrite: true
           name: e2e-evidence-${{ github.run_attempt }}
           path: scenario-artifacts
       - name: Require successful browser or load execution
@@ -461,3 +513,31 @@ jobs:
       - name: Report Roadmap documentation fast path
         if: needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true' && needs.scenarios.outputs.docs-4 == 'true' && needs.scenarios.result == 'success'
         run: printf 'Roadmap 文档快速路径：通过。\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: success() && (github.event_name == 'pull_request' || inputs.ci-plan-id != '') && !inputs.ssr_only && !inputs.load_only && hashFiles('scenario-artifacts/browser-timing-history.json') != ''
+        with:
+          overwrite: true
+          name: browser-timing-history
+          path: scenario-artifacts/browser-timing-history.json
+      - name: Record browser receipt
+        if: success()
+        env:
+          CI_PLAN_ID: ${{ inputs.ci-plan-id }}
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_DOMAIN: browser
+          CI_TARGET: full-suite
+          CI_COMMAND_RESULTS: '{"summary":"success"}'
+        run: node scripts/ci/frontend-receipt.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          overwrite: true
+          name: ci-browser-receipt-${{ inputs.load_only && 'load' || inputs.ssr_only && 'ssr' || 'e2e' }}
+          path: |
+            .playwright/ci-receipts/browser-full-suite.json
+            scenario-summary.json
+            scenario-artifacts/browser-shard-plan.json
+            scenario-artifacts/browser-runtime.json
+            scenario-artifacts/full-e2e/e2e/report.json
+          if-no-files-found: error

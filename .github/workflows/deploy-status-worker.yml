@@ -1,12 +1,14 @@
 name: Deploy Status Worker
 
 on:
-  pull_request:
-    paths:
-      - 'ops/status/**'
-      - '.github/workflows/deploy-status-worker.yml'
-      - 'pnpm-workspace.yaml'
-      - 'pnpm-lock.yaml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches:
       - dev
@@ -46,7 +48,7 @@ jobs:
 
   deploy:
     needs: validate
-    if: github.ref == 'refs/heads/dev' && ((github.event_name == 'push' && vars.WORKSPACE_PRODUCTION_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.confirm_production_release))
+    if: inputs.ci-plan-id == '' && (github.ref == 'refs/heads/dev' && ((github.event_name == 'push' && vars.WORKSPACE_PRODUCTION_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.confirm_production_release)))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

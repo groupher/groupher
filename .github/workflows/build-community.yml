@@ -1,7 +1,14 @@
 name: Build frontend community
 
 on:
-  pull_request:
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches: [dev]
   workflow_dispatch:
@@ -10,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}-{1}', github.workflow, github.event.pull_request.number) || format('ci-run-{0}-{1}', github.run_id, github.run_attempt) }}
+  group: build-community-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -27,7 +34,7 @@ jobs:
 
       - name: Classify with the approved target-branch script
         id: docs
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && inputs.ci-plan == ''
         env:
           APPROVED_BASE: ${{ github.event.pull_request.base.sha }}
           CLASSIFY_ENABLED: 'true'
@@ -67,12 +74,12 @@ jobs:
           ' >> "$GITHUB_OUTPUT"
       - name: Build project
         id: build
-        if: steps.docs.outputs.docs-only != 'true' && (steps.plan.outputs.affected == 'true')
-        run: pnpm run build:prod:community
+        if: steps.docs.outputs.docs-only != 'true'
+        run: VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build:prod:community
 
       - name: Identify the runner image for the browser dependency cache
         id: browser-image
-        if: steps.docs.outputs.docs-only != 'true' && (steps.plan.outputs.affected == 'true')
+        if: steps.docs.outputs.docs-only != 'true'
         run: |
           if [ -n "${ImageOS:-}" ] && [ -n "${ImageVersion:-}" ]; then
             index=$(bash scripts/ci/apt-index-key.sh)
@@ -80,7 +87,7 @@ jobs:
             echo "image=$ImageOS-$ImageVersion-$index" >> "$GITHUB_OUTPUT"
           fi
       - name: Restore browser system package downloads
-        if: steps.docs.outputs.docs-only != 'true' && (steps.plan.outputs.affected == 'true') && steps.browser-image.outputs.image != ''
+        if: steps.docs.outputs.docs-only != 'true' && steps.browser-image.outputs.image != ''
         id: browser-apt
         uses: actions/cache/restore@v6
         continue-on-error: true
@@ -91,13 +98,13 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-playwright-apt-v1-${{ steps.browser-image.outputs.image }}-
       - name: Install Chromium for hydration checks
         id: prepare
-        if: steps.docs.outputs.docs-only != 'true' && (steps.plan.outputs.affected == 'true')
+        if: steps.docs.outputs.docs-only != 'true'
         env:
           PLAYWRIGHT_APT_PUBLISH: ${{ steps.browser-apt.outputs.cache-hit != 'true' }}
           PLAYWRIGHT_APT_CACHE: ${{ steps.browser-image.outputs.image != '' && format('{0}/groupher-playwright-apt', runner.temp) || '' }}
         run: bash scripts/ci/prepare-playwright.sh
       - name: Save verified browser system package downloads
-        if: steps.docs.outputs.docs-only != 'true' && (steps.plan.outputs.affected == 'true') && steps.browser-image.outputs.image != '' && steps.prepare.outputs.apt-cache-ready == 'true' && steps.browser-apt.outputs.cache-hit != 'true'
+        if: steps.docs.outputs.docs-only != 'true' && steps.browser-image.outputs.image != '' && steps.prepare.outputs.apt-cache-ready == 'true' && steps.browser-apt.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         continue-on-error: true
         with:
@@ -106,7 +113,7 @@ jobs:
 
       - name: Verify Community development SSR against GraphQL fixtures
         id: ssr
-        if: steps.docs.outputs.docs-only != 'true' && (steps.plan.outputs.affected == 'true')
+        if: steps.docs.outputs.docs-only != 'true'
         run: pnpm test:ssr:community
       - name: Summarize Community build scope
         if: steps.docs.outputs.docs-only != 'true' && (always())
@@ -123,8 +130,7 @@ jobs:
             const p = require("./scenario-plan.json")
             const { GITHUB_WORKFLOW, GITHUB_JOB, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT,
               AFFECTED, BUILD_RESULT, SSR_RESULT } = process.env
-            const status = AFFECTED !== "true" ? "not-affected" :
-              [BUILD_RESULT, SSR_RESULT].every(value => value === "success") ? "passed" : "incomplete"
+            const status = [BUILD_RESULT, SSR_RESULT].every(value => value === "success") ? "passed" : "incomplete"
             const report = { plan: p.id, baseline: p.baseline, candidate: p.candidate,
               workflow: GITHUB_WORKFLOW, job: GITHUB_JOB, run: GITHUB_RUN_ID, attempt: GITHUB_RUN_ATTEMPT,
               status, steps: { build: BUILD_RESULT, fixtureSsr: SSR_RESULT } }
@@ -135,7 +141,35 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: steps.docs.outputs.docs-only != 'true' && (always())
         with:
+          overwrite: true
           name: community-build-plan-${{ github.run_attempt }}
           path: |
             scenario-plan.json
             community-build-report.json
+
+      - name: Validate the exact production output without rebuilding
+        id: worker
+        if: steps.build.outcome == 'success'
+        working-directory: frontend/community
+        run: bun x --bun --no-install cf deploy --prebuilt --dry-run --mode production
+
+      - name: Run Community contract checks
+        if: steps.build.outcome == 'success'
+        run: pnpm --filter @groupher/frontend-community run check:contract
+
+      - name: Record build and Worker identities
+        if: always()
+        env:
+          CI_PLAN_ID: ${{ inputs.ci-plan-id }}
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_DOMAIN: builds
+          CI_TARGET: community
+          CI_COMMAND_RESULTS: '{"build":"${{ steps.build.outcome }}","worker-dry-run":"${{ steps.worker.outcome }}"}'
+        run: node scripts/ci/frontend-receipt.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          overwrite: true
+          name: ci-builds-receipt-community
+          path: .playwright/ci-receipts/builds-community.json
+          if-no-files-found: error

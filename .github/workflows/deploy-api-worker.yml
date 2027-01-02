@@ -1,12 +1,14 @@
 name: Deploy GraphQL API Worker
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/deploy-api-worker.yml'
-      - 'infra/edge-router/**'
-      - 'packages/contracts/**'
-      - 'pnpm-lock.yaml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       source_sha:
@@ -39,7 +41,7 @@ jobs:
           fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
       - name: Select the reviewed release commit
         id: release
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.ci-plan-id == ''
         env:
           RELEASE_SHA: ${{ inputs.source_sha }}
         run: |
@@ -64,7 +66,7 @@ jobs:
 
   deploy:
     needs: validate
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev'
+    if: inputs.ci-plan-id == '' && (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev')
     environment: press-production
     runs-on: ubuntu-latest
     steps:

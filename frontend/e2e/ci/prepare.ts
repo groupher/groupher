@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { repoRoot } from '../fixtures/seed'
+import { runtimeForShard } from './runtime-plan.mjs'
 
 export default function prepare() {
   if (process.env.CI === 'true') {
@@ -65,9 +66,24 @@ export default function prepare() {
         `${output}/summary.json`,
       ])
     }
+    const runtime = runtimeForShard()
+    if (!runtime.data.includes('home')) throw new Error('Missing home data prerequisite')
     execFileSync('pnpm', ['--silent', 'seed', 'home', 'prepare', '--json'], {
       cwd: repoRoot,
       stdio: 'inherit',
     })
+    mkdirSync(join(repoRoot, '.playwright/scenarios'), { recursive: true })
+    writeFileSync(
+      join(repoRoot, '.playwright/scenarios/browser-runtime.json'),
+      JSON.stringify({
+        version: 1,
+        run: process.env.GITHUB_RUN_ID,
+        attempt: process.env.GITHUB_RUN_ATTEMPT,
+        head: process.env.SCENARIO_HEAD,
+        shard: process.env.SCENARIO_E2E_SHARD || 'single',
+        runtime,
+        homePrepared: true,
+      }),
+    )
   }
 }

@@ -54,13 +54,15 @@ Hooks do not cover all tests or all workspaces. Formatter and lint jobs use `sta
 
 验证类 Workflow 使用 PR 与 dev/main push 避免同一 feature 分支提交重复执行；普通 PR 仍使用原有的路径过滤和检查名称。
 
-## 前端 Vitest CI
+## 前端质量与 Vitest CI
 
-[Frontend Vitest](../../../.github/workflows/frontend-vitest.yml) 对 PR、dev/main push、merge queue 与夜间运行执行共享 Vitest 配置下的全量测试。四片共享最近一次成功的 dev 运行的文件历史耗时，首次或产物过期时使用仓库保存的实测基线；各分片并行枚举当前提交的完整测试文件，不等待独立的依赖安装和计划作业。按耗时从大到小分配到预计耗时最短的 4 片，新文件采用历史中位耗时。每个 job 两个 worker。汇总核对四份计划一致且所有计划文件恰好执行一次，任何原生测试失败或漏采、重复均令正式 CI 失败。
+[前端 CI 模块指南](../../../scripts/ci/FRONTEND.md)记录统一质量命令、构建与 Worker dry-run 复用、收据、分片和独立重跑方式。[Frontend quality](../../../.github/workflows/frontend-linter.yml)按六个应用各安装一次依赖，依次执行 `lint`、`format:check` 和 `type-check`。其中一项失败仍执行其余项，并保留每项退出码、耗时和原检查映射。React Doctor 保留独立诊断与产物。原 `frontend-typecheck.yml` 的全部检查与 dev/main push 范围合入质量入口，质量入口也支持手动全量运行。
 
-PR 同时采集 Vitest 原生 changed 结果，由宿主 workspace 扩张。共享 Core、锁文件、配置、生成文件、非脚本资源（含 CSS、环境文件）、不明路径和动态引用保守选择全量。报告将候选集合与四片全量失败核对，记录候选文件、漏选的失败及估计耗时。筛选结果目前仅用于报告；真实业务 PR 的窄范围选择仍需核对，验收通过后另行启用。每次成功且采集完整的 dev 运行发布供下一次使用的历史耗时。
+[Frontend Vitest](../../../.github/workflows/frontend-vitest.yml)由统一 PR 计划调用，保留 dev/main push、merge queue、夜间与手动入口。容量规划读取最近成功 dev 运行的文件历史耗时，缺失时使用仓库基线；总历史执行成本按每片 45 秒目标分配为 1–8 片。历史不可读取时保守使用四片。这个目标只决定调度容量，不是性能预算，也不保证 GitHub 启动优先级。
 
-[Frontend Vitest CI experiment](../../../.github/workflows/frontend-vitest-report.yml) 保留手动触发的 1/4/8 片对照。两轮 Linux x64、4 CPU、Bun 1.5.0 / Vitest 5.1.2 观测（[第一轮](https://github.com/groupher/groupher/actions/runs/50583554116)、[第二轮](https://github.com/groupher/groupher/actions/runs/50584370566)）的全量为 385 文件、1,807 项。4 片最长 job 平均 74.5s、总 4.35 runner minutes，8 片平均 59s、总 6.80 runner minutes；单 job 平均 193.5s、总 3.23 runner minutes。两组均无漏采、重复或全量失败差异，正式 CI 采用 4 片。
+每片各自安装依赖并枚举当前提交的原生完整测试文件，按历史耗时由大到小分配，新文件取历史中位值。每片两个 worker。汇总按实际片数核对计划、提交和完整文件身份，要求所有文件恰好执行一次；失败、漏采、重复、缺片与不一致计划均失败。PR 的 Vitest 原生 changed 结果与独立 TestGraph 探针继续报告候选集合和漏选失败，正式执行仍覆盖全量。成功且采集完整时发布下一轮历史。
+
+[Frontend Vitest CI experiment](../../../.github/workflows/frontend-vitest-report.yml)保留独立手动 1/4/8 片对照。历史观测只能支持调度取舍，当前动态矩阵、准备复用及最终 PR 墙钟必须以同一集成版本的运行证据验收；工作树实现不代表已通过 CI。
 
 ## Reporting
 

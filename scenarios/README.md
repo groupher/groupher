@@ -24,6 +24,12 @@
 { "id": "community.about", "checks": { "e2e": { "tests": ["community.about.read"] } } }
 ```
 
+### 浏览器服务和数据前置
+
+已证明依赖闭包的原生文件可在现有 `checks.e2e` 中声明 `runtime`，包含 `closed: true`、相对于 E2E scenarios 的 `source`、直接 `services`、`data` 和源码 SHA256 `proof`。现有五条游客读取声明示例见 [Community About](registry/community.json)。声明随原场景计划冻结，CI 成本分片按文件复核证据并展开服务传递依赖；Community 和 home 数据依赖 Auth/Phoenix。来源变化、生产依赖变化、缺证、同来源歧义或未知数据前置均回退原全栈，不能通过声明减少原生测试覆盖。
+
+`proof`记录已人工审阅的测试、共享 fixture 与数据准备源文件。新增动作或更换 fixture 后须重新审阅闭包；摘要更新本身不构成证明。当前仅 `home` 数据闭包允许减少服务启动，写入/角色/Monitor/Inbox 等未证明范围保留原独立库、完整应用与场景 fixture。详见[前端 CI 模块](../scripts/ci/FRONTEND.md)。
+
 ## System 登记和核销
 
 [BS0 盘点](bs0.md)列出首批入口、保留行为和待补断言。[实施计划](../docs/migrations/business-scenarios.md)规定接入批次。BS1 只验证执行合同，当前 `post.edit` 的三项 System 要求均待接入，原有 SQL 引用继续独立执行。

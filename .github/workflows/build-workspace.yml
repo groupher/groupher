@@ -1,21 +1,14 @@
 name: Build frontend workspace
 
 on:
-  pull_request:
-    paths:
-      - 'frontend/workspace/**'
-      - 'frontend/core/**'
-      - 'frontend/icons/**'
-      - '!frontend/icons/app/**'
-      - '!frontend/icons/providers/**'
-      - '!frontend/icons/generated/svg/**'
-      - '!frontend/icons/logos/**'
-      - '!frontend/icons/artwork/**'
-      - '!frontend/icons/distribution/**'
-      - 'frontend/icons/distribution/paths.ts'
-      - 'frontend/icons/distribution/proxy.ts'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches:
       - dev
@@ -36,9 +29,6 @@ on:
 
 jobs:
   build:
-    concurrency:
-      group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 789 && format('ci-short-app-workspace-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || format('ci-short-app-run-{0}-{1}', github.run_id, github.run_attempt) }}
-      queue: max
     name: Build workspace
     runs-on: ubuntu-latest
 
@@ -58,4 +48,28 @@ jobs:
         run: pnpm exec vitest --config frontend/core/vitest.config.mts run frontend/workspace/build-auth-endpoint.test.ts
 
       - name: Build project
-        run: pnpm run build:prod:workspace
+        id: build
+        run: VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build:prod:workspace
+
+      - name: Validate the exact production output without rebuilding
+        id: worker
+        if: steps.build.outcome == 'success'
+        working-directory: frontend/workspace
+        run: bun x --bun --no-install cf deploy --prebuilt --dry-run --mode production
+
+      - name: Record build and Worker identities
+        if: always()
+        env:
+          CI_PLAN_ID: ${{ inputs.ci-plan-id }}
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_DOMAIN: builds
+          CI_TARGET: workspace
+          CI_COMMAND_RESULTS: '{"build":"${{ steps.build.outcome }}","worker-dry-run":"${{ steps.worker.outcome }}"}'
+        run: node scripts/ci/frontend-receipt.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          overwrite: true
+          name: ci-builds-receipt-workspace
+          path: .playwright/ci-receipts/builds-workspace.json
+          if-no-files-found: error

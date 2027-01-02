@@ -1,11 +1,14 @@
 name: Publish Icons resources and Gallery
 
 on:
-  pull_request:
-    paths:
-      - 'frontend/icons/**'
-      - '.github/workflows/deploy-icons.yml'
-      - 'pnpm-lock.yaml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches: [dev]
     paths:
@@ -58,7 +61,7 @@ jobs:
 
   deploy:
     needs: validate
-    if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_production_release))
+    if: inputs.ci-plan-id == '' && (github.ref == 'refs/heads/dev' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_production_release)))
     runs-on: ubuntu-latest
     environment: icons-production
     steps:

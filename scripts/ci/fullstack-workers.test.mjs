@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { merge, shardFiles } from '../../frontend/e2e/ci/browser-shards.mjs'
+import { merge, shardFiles, layout } from '../../frontend/e2e/ci/browser-shards.mjs'
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,9 +9,12 @@ import test from 'node:test'
 import { withPrHistoryFixtures } from './helpers/pr-history-fixture.mjs'
 
 const workflow = readFileSync('.github/workflows/e2e-scenarios.yml', 'utf8')
-const expression = workflow.match(/SCENARIO_E2E_WORKERS: \$\{\{ (.+) \}\}/)[1]
+const expression = workflow
+  .match(/SCENARIO_E2E_WORKERS: \$\{\{ (.+) \}\}/)[1]
+  .replaceAll('inputs.ci-plan-id', "inputs['ci-plan-id']")
 // 此表达式只使用 GitHub 与 JavaScript 相同的布尔/属性运算。
-const workers = new Function('github', 'inputs', `return (${expression})`)
+const evaluateWorkers = new Function('github', 'inputs', `return (${expression})`)
+const workers = (github, inputs) => evaluateWorkers(github, { 'ci-plan-id': '', ...inputs })
 for (const [event, inputs, expected] of [
   ['pull_request', {}, '2'],
   ['pull_request', { ssr_only: true }, '1'],
@@ -20,6 +23,8 @@ for (const [event, inputs, expected] of [
   ['workflow_dispatch', { e2e_workers: '2' }, '2'],
   ['workflow_call', {}, '1'],
   ['push', {}, '1'],
+  ['workflow_dispatch', { 'ci-plan-id': 'plan' }, '2'],
+  ['merge_group', { 'ci-plan-id': 'plan' }, '2'],
 ]) {
   test(`${event} ${JSON.stringify(inputs)} 使用 ${expected} worker`, () => {
     assert.equal(workers({ event_name: event }, inputs), expected)
@@ -53,9 +58,14 @@ test('PR 与手动 full-e2e 都校验原生报告 worker 和版本身份', () =>
 })
 
 test('仅普通 PR 按文件分片，其他入口保持单次执行', () => {
-  const expression = workflow.match(/shard: \$\{\{ fromJSON\((.+)\) \}\}/)[1]
-  const shards = new Function('github', 'inputs', `return JSON.parse(${expression})`)
+  const expression = workflow
+    .match(/shard: \$\{\{ fromJSON\((.+)\) \}\}/)[1]
+    .replaceAll('inputs.ci-plan-id', "inputs['ci-plan-id']")
+  const evaluateShards = new Function('github', 'inputs', `return JSON.parse(${expression})`)
+  const shards = (github, inputs) => evaluateShards(github, { 'ci-plan-id': '', ...inputs })
   assert.deepEqual(shards({ event_name: 'pull_request' }, {}), ['1', '2', '3', '4'])
+  for (const event_name of ['workflow_dispatch', 'merge_group'])
+    assert.deepEqual(shards({ event_name }, { 'ci-plan-id': 'plan' }), ['1', '2', '3', '4'])
   for (const event_name of ['pull_request', 'workflow_dispatch', 'workflow_call']) {
     for (const inputs of [{ ssr_only: true }, { load_only: true }]) {
       assert.deepEqual(shards({ event_name }, inputs), ['single'])
@@ -66,27 +76,34 @@ test('仅普通 PR 按文件分片，其他入口保持单次执行', () => {
   }
 })
 
-test('Docs marker 由第 2 片执行，默认第 3 片排除该文件', () => {
-  const file = '**/workspace/docs-marker.live.spec.ts'
-  assert.ok(!shardFiles('1').testMatch.includes(file))
-  assert.ok(shardFiles('2').testMatch.includes(file))
-  assert.ok(shardFiles('3').testIgnore.includes(file))
-})
-
-test('第 4 片独占四个完整文件，其他片不能重复执行', () => {
-  const expected = [
-    'community/post/regressions',
-    'community/private-ticket',
-    'community/post/detail-ssr',
-    'community/post/comment-page',
-  ].map((name) => '**/' + name + '.live.spec.ts')
-  assert.deepEqual(shardFiles('4').testMatch, expected)
-  for (const file of expected) {
-    assert.ok(!shardFiles('1').testMatch.includes(file))
-    assert.ok(!shardFiles('2').testMatch.includes(file))
-    assert.ok(shardFiles('3').testIgnore.includes(file))
+test('文件按历史成本动态分配且保持 Monitor/Inbox 与完整覆盖', () => {
+  const files = [
+    'workspace/monitor.live.spec.ts',
+    'community/inbox.live.spec.ts',
+    ...Array.from({ length: 10 }, (_, i) => `community/${i}.live.spec.ts`),
+  ]
+  const plan = layout(files, { 'community/0.live.spec.ts': 100000 })
+  assert(plan.shards[0].files.includes(files[0]))
+  assert(plan.shards[0].files.includes(files[1]))
+  assert.deepEqual(plan.shards.flatMap((shard) => shard.files).sort(), files.sort())
+  assert.deepEqual(plan, layout([...files].reverse(), { 'community/0.live.spec.ts': 100000 }))
+  const folder = mkdtempSync(join(tmpdir(), 'browser-layout-'))
+  const file = join(folder, 'plan.json')
+  writeFileSync(file, JSON.stringify(plan))
+  const prior = process.env.SCENARIO_SHARD_PLAN
+  process.env.SCENARIO_SHARD_PLAN = file
+  try {
+    for (const shard of plan.shards)
+      assert.deepEqual(
+        shardFiles(shard.id).testMatch,
+        shard.files.map((file) => '**/' + file),
+      )
+    assert.throws(() => shardFiles('5'))
+  } finally {
+    if (prior === undefined) delete process.env.SCENARIO_SHARD_PLAN
+    else process.env.SCENARIO_SHARD_PLAN = prior
+    rmSync(folder, { recursive: true, force: true })
   }
-  assert.throws(() => shardFiles('5'))
 })
 
 test('四片合并核对原生全量清单、身份和尝试，拒绝漏跑、重复与错片', () => {
@@ -101,7 +118,12 @@ test('四片合并核对原生全量清单、身份和尝试，拒绝漏跑、�
     key: name,
     file: name + '.live.spec.ts',
   }))
+  const allocation = {
+    files: inventory.map((row) => row.file).sort(),
+    shards: inventory.map((row, i) => ({ id: String(i + 1), files: [row.file] })),
+  }
   const shards = inventory.map((sample) => ({
+    layout: allocation,
     plan,
     inventory,
     report: {
@@ -164,6 +186,7 @@ test('四片合并核对原生全量清单、身份和尝试，拒绝漏跑、�
     corrupt(copy)
     assert.throws(() => merge(seal(copy), identity))
   }
+  assert.equal(merge(seal(structuredClone(shards)), { ...identity, attempt: '2' }).attempt, '2')
   shards[0].report.artifact = 'bad'
   assert.throws(() => merge(shards, identity))
 })
@@ -328,4 +351,15 @@ test('文档快速路径要求四个分片都独立确认，任何缺失都进�
     workflow,
     /RESULT: \$\{\{ needs.scenarios.result \}\}\n\s+run: test "\$RESULT" = success/,
   )
+})
+
+test('定时双调用的Load/SSR与统一E2E产物名称隔离', () => {
+  for (const prefix of ['browser-cost-input', 'ci-browser-receipt', 'scenario-summary']) {
+    const expression = workflow.match(new RegExp(`name: ${prefix}-\\$\\{\\{ (.+?) \\}\\}`))[1]
+    const suffix = new Function('inputs', `return (${expression})`)
+    assert.deepEqual(
+      [suffix({}), suffix({ load_only: true }), suffix({ ssr_only: true })],
+      ['e2e', 'load', 'ssr'],
+    )
+  }
 })

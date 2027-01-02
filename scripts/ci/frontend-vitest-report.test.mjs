@@ -13,6 +13,7 @@ import {
   compare,
   fileResults,
   verifyFullPlan,
+  compatibleRun,
 } from './frontend-vitest-report.mjs'
 
 const files = [
@@ -97,28 +98,32 @@ test('requires each of the four assigned shards to succeed and only reports sele
 
 test('Vitest 首片按需加深累计差异，历史不可用明确回退原生全量', () => {
   const workflow = readFileSync('.github/workflows/frontend-vitest.yml', 'utf8')
-  const body = 'base=--inventory-only\n' +
+  const body =
+    'base=--inventory-only\n' +
     workflow.split('          base=--inventory-only\n')[1].split('          directory=')[0] +
     '\nprintf "%s\\n" "$base"'
-  withPrHistoryFixtures(({ checkout, base, head, git }) => {
-    const run = (overrides = {}) =>
-      spawnSync('bash', ['-c', body], {
-        cwd: checkout,
-        env: { ...process.env, BASE: base, INDEX: '1', ...overrides },
-        encoding: 'utf8',
-      })
-    const result = run()
-    assert.equal(result.status, 0, result.stderr)
-    assert.equal(result.stdout.trim(), git(checkout, ['merge-base', base, head]))
-    return () => {
-      for (const unavailable of ['invalid', 'f'.repeat(40)]) {
-        const fallback = run({ BASE: unavailable })
-        assert.equal(fallback.status, 0, fallback.stderr)
-        assert.equal(fallback.stdout.trim(), '--inventory-only')
-        assert.equal(git(checkout, ['rev-parse', 'HEAD']), head)
+  withPrHistoryFixtures(
+    ({ checkout, base, head, git }) => {
+      const run = (overrides = {}) =>
+        spawnSync('bash', ['-c', body], {
+          cwd: checkout,
+          env: { ...process.env, BASE: base, INDEX: '1', ...overrides },
+          encoding: 'utf8',
+        })
+      const result = run()
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(result.stdout.trim(), git(checkout, ['merge-base', base, head]))
+      return () => {
+        for (const unavailable of ['invalid', 'f'.repeat(40)]) {
+          const fallback = run({ BASE: unavailable })
+          assert.equal(fallback.status, 0, fallback.stderr)
+          assert.equal(fallback.stdout.trim(), '--inventory-only')
+          assert.equal(git(checkout, ['rev-parse', 'HEAD']), head)
+        }
       }
-    }
-  }, { divergedShallow: true })
+    },
+    { divergedShallow: true },
+  )
 })
 
 test('PR 首片和分类保留足够历史及缺失回退，汇总仅检出核对脚本与 Bun 入口', () => {
@@ -133,7 +138,7 @@ test('PR 首片和分类保留足够历史及缺失回退，汇总仅检出核�
   assert.ok(shards.includes(`matrix.index == 1 && (${prDepth}) || '1'`))
   assert.ok(shards.includes('git fetch --no-tags --unshallow origin'))
   assert.ok(shards.includes('git merge-base "$BASE" HEAD'))
-  assert.ok(shards.includes('index: [1, 2, 3, 4]'))
+  assert.ok(shards.includes('index: ${{ fromJSON(needs.history.outputs.matrix) }}'))
   assert.ok(shards.includes('bun scripts/ci/frontend-vitest-report.mjs ci-shard'))
   assert.ok(
     shards.includes("!cancelled() && github.event_name == 'pull_request' && matrix.index == 1"),
@@ -252,4 +257,31 @@ test('近全量选择不重复执行，窄范围执行失败保留原始状态',
   assert.equal(evidence.selection, null)
   assert.equal(evidence.reason, 'wide-selection-no-verified-narrow-sample')
   assert.equal(run([files[0]]), 1)
+})
+
+test('动态分片仍逐文件核销全部测试，拒绝遗漏、重复与失败片', () => {
+  for (const shardCount of [1, 2, 3, 5]) {
+    const selected = Array.from({ length: 10 }, (_, i) => `test/${i}.test.ts`)
+    const plan = {
+      files: selected,
+      shardCount,
+      affected: { files: selected, reason: 'full' },
+      timings: {},
+      partitions: { [shardCount]: balance(selected, {}, shardCount) },
+    }
+    const records = plan.partitions[shardCount].shards.map((shard) => ({
+      status: 0,
+      results: shard.files.map((file) => ({ file, status: 'passed' })),
+    }))
+    assert.deepEqual(verifyFullPlan(plan, records).errors, [])
+    assert.ok(verifyFullPlan(plan, records.slice(1)).errors.length)
+  }
+})
+
+test('失败job重跑接受同run旧成功片，拒绝其他run与未来attempt', () => {
+  assert(compatibleRun({ id: 'run', attempt: '1' }, { id: 'run', attempt: '2' }))
+  assert(compatibleRun({ id: 'run', attempt: '2' }, { id: 'run', attempt: '2' }))
+  assert(!compatibleRun({ id: 'other', attempt: '1' }, { id: 'run', attempt: '2' }))
+  assert(!compatibleRun({ id: 'run', attempt: '3' }, { id: 'run', attempt: '2' }))
+  assert(!compatibleRun({ id: 'run', attempt: '0' }, { id: 'run', attempt: '2' }))
 })

@@ -55,35 +55,15 @@ test('核销八个分片、同次执行范围和失败漏选，缺失证据拒�
   assert.throws(compare)
 })
 
-test('仅指定 PR 在原生和 Search 后独立执行，按 attempt 隔离上传与下载', () => {
+test('PR专项探针不再改变正式全量矩阵，所有执行采用独立核销', () => {
   const yaml = readFileSync('.github/workflows/backend-tests.yml', 'utf8')
-  assert.ok(
-    yaml.indexOf('Verify Search cutover') < yaml.indexOf('Record native comparison evidence'),
+  assert.doesNotMatch(
+    yaml,
+    /github.event.pull_request.number == 789|testgraph-probe-|testgraph-eventhub/,
   )
-  assert.ok(
-    yaml.indexOf('Upload file timings') <
-      yaml.indexOf('Execute independent business TestGraph probe'),
-  )
-  assert.ok(
-    yaml.includes(
-      "if: github.event_name == 'pull_request' && github.event.pull_request.number == 789",
-    ),
-  )
-  assert.ok(yaml.includes("'[testgraph-credentials-v1]'"))
-  assert.ok(yaml.includes('test "$(git rev-parse HEAD^2)" = "$PR_HEAD"'))
-  assert.ok(yaml.includes('elif [[ "$EVENTHUB_LABEL" == true ]]'))
-  assert.ok(yaml.includes("needs.test.outputs.probe != ''"))
-  assert.ok(yaml.indexOf('Upload file timings') < yaml.indexOf('Fetch historical business sample'))
-  assert.ok(
-    yaml.indexOf('Fetch historical business sample') <
-      yaml.indexOf('Execute independent business TestGraph probe'),
-  )
-  assert.ok(yaml.includes("steps.probe.outputs.mode != '' && matrix.partition == 7"))
-  assert.ok(yaml.includes("if: ${{ !cancelled() && steps.native_tests.outcome == 'success' }}"))
-  assert.ok(yaml.includes("if: ${{ !cancelled() && steps.timing.outcome == 'success' }}"))
-  assert.match(yaml, /TEST_DB_NAME: groupher_server_testgraph_probe/)
-  assert.match(yaml, /pattern: testgraph-native-\$\{\{ github.run_attempt \}\}-\*/)
-  assert.match(yaml, /name: testgraph-probe-\$\{\{ github.run_attempt \}\}/)
+  assert.match(yaml, /name: Reconcile backend native coverage/)
+  assert.match(yaml, /run: node scripts\/ci\/backend-reconcile.mjs/)
+  assert.match(yaml, /pattern: backend-shard-\*\n/)
 })
 
 test('业务样本显式使用独立目标签名，保留捕获引用的间接调用路径', () => {

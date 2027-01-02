@@ -1,23 +1,14 @@
 name: GraphQL schema contract
 
 on:
-  pull_request:
-    paths:
-      - 'backend/**'
-      - 'frontend/**'
-      - 'contracts/graphql/**'
-      - 'packages/**'
-      - 'infra/dev-gateway/**'
-      - 'infra/edge-router/**'
-      - 'local/dev-hub/**'
-      - 'scripts/**'
-      - 'docs/**'
-      - 'pnpm-workspace.yaml'
-      - 'codegen.ts'
-      - 'Makefile'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/**'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches: [dev, main]
     paths:
@@ -41,17 +32,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}-{1}', github.workflow, github.event.pull_request.number) || format('ci-run-{0}-{1}', github.run_id, github.run_attempt) }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-graphql-contract-{0}', github.event.pull_request.number) || format('ci-run-{0}-{1}', github.run_id, github.run_attempt) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  contract:
-    concurrency:
-      group: ${{ github.event_name == 'pull_request' && format('ci-short-schema-docs-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || format('ci-short-run-{0}-{1}', github.run_id, github.run_attempt) }}
-      queue: max
-    name: SDL freshness and frontend operations
+  schema:
+    if: inputs.ci-plan == '' || fromJSON(inputs.ci-plan).mode == 'full' || fromJSON(inputs.ci-plan).graphqlRuntime
+    name: SDL freshness and pagination complexity
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v7
 
@@ -117,6 +105,25 @@ jobs:
       - name: Fail when the checked-in SDL is stale
         run: git diff --exit-code -- backend/api/schema.graphql
 
+      - name: Check pagination complexity on the compiled schema
+        working-directory: backend/api
+        run: mix graphql.check_pagi_complexity
+
+
+  operations:
+    name: GraphQL document scan and codegen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: ./.github/actions/setup-bun-runtime
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
       - name: Validate GraphQL execution endpoints
         run: |
           bun test --timeout 120000 scripts/check-graphql-endpoints.test.mjs
@@ -142,9 +149,41 @@ jobs:
       - name: Validate SSR pagination callers against the replay inputs
         run: pnpm exec vitest --config frontend/core/vitest.config.mts run frontend/community/src/query/queries.test.ts frontend/workspace/src/query/queries.test.ts
 
-      - name: Check pagination complexity on the compiled schema
+
+  replay:
+    if: inputs.ci-plan == '' || fromJSON(inputs.ci-plan).mode == 'full' || fromJSON(inputs.ci-plan).graphqlRuntime
+    name: GraphQL execution budget replay
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/setup@v3
+        with:
+          install: false
+      - uses: ./.github/actions/setup-bun-runtime
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup Elixir
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: '29.1.3'
+          elixir-version: '1.20.5'
+
+      - name: Cache backend dependencies
+        uses: actions/cache@v6
+        with:
+          path: backend/api/deps
+          key: ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-${{ hashFiles('backend/api/mix.lock', 'backend/api/mix.exs') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-backend-deps-v2-${{ hashFiles('backend/api/.tool-versions') }}-
+
+      - name: Install backend dependencies
         working-directory: backend/api
-        run: mix graphql.check_pagi_complexity
+        run: |
+          mix deps.get
+          git diff --exit-code -- mix.lock
 
       - name: Restore compiled test dependencies for replay
         uses: actions/cache/restore@v6

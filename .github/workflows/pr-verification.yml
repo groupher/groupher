@@ -1,0 +1,396 @@
+name: PR verification
+
+on:
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pr-verification-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Plan trusted PR verification
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.plan.outputs.id }}
+      plan: ${{ steps.plan.outputs.plan }}
+      documentation: ${{ steps.plan.outputs.documentation }}
+      backend: ${{ steps.plan.outputs.backend }}
+      performance: ${{ steps.plan.outputs.performance }}
+      release: ${{ steps.plan.outputs.release }}
+      frontend: ${{ steps.plan.outputs.frontend }}
+      vitest: ${{ steps.plan.outputs.vitest }}
+      browser: ${{ steps.plan.outputs.browser }}
+      e2e: ${{ steps.plan.outputs.e2e }}
+      builds: ${{ steps.plan.outputs.builds }}
+      workers: ${{ steps.plan.outputs.workers }}
+      graphql: ${{ steps.plan.outputs.graphql }}
+      health: ${{ steps.plan.outputs.health }}
+      route: ${{ steps.plan.outputs.route }}
+      devhub: ${{ steps.plan.outputs.devhub }}
+      icons: ${{ steps.plan.outputs.icons }}
+      edge: ${{ steps.plan.outputs.edge }}
+      apiworker: ${{ steps.plan.outputs.apiworker }}
+      assets: ${{ steps.plan.outputs.assets }}
+      status: ${{ steps.plan.outputs.status }}
+      iconsrelease: ${{ steps.plan.outputs.iconsrelease }}
+      typecheck: ${{ steps.plan.outputs.typecheck }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Materialize the trusted baseline policy
+        id: policy
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci-policy"
+          if git cat-file -e "$BASE:scripts/ci/pr-plan.mjs" 2>/dev/null; then
+            git archive "$BASE" scripts/ci/pr-plan.mjs scripts/verification/plan.mjs | tar -x -C "$RUNNER_TEMP/ci-policy"
+            echo 'trusted=true' >> "$GITHUB_OUTPUT"
+          else
+            # 首次上线基线没有策略，固定全量；候选策略不能授权免检。
+            mkdir -p "$RUNNER_TEMP/ci-policy/scripts/ci" "$RUNNER_TEMP/ci-policy/scripts/verification"
+            cp scripts/ci/pr-plan.mjs "$RUNNER_TEMP/ci-policy/scripts/ci/"
+            cp scripts/verification/plan.mjs "$RUNNER_TEMP/ci-policy/scripts/verification/"
+            echo 'trusted=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Plan cumulative changes and bind execution identity
+        id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXECUTION: ${{ github.sha }}
+          TRUSTED: ${{ steps.policy.outputs.trusted }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          mode=full
+          if [ "$TRUSTED" != true ]; then
+            mode=bootstrap
+          elif [ "$EVENT" = pull_request ]; then
+            mode=selected
+          fi
+          node "$RUNNER_TEMP/ci-policy/scripts/ci/pr-plan.mjs" create "$GITHUB_WORKSPACE" "$BASE" "$HEAD" "$EXECUTION" "$RUNNER_TEMP/ci-plan.json" "$BASE" "$mode"
+          if [ "$TRUSTED" != true ]; then
+            node -e 'const p=require(process.env.RUNNER_TEMP+"/ci-plan.json"); if(p.mode!=="full" || Object.values(p.domains).some(d=>d.selected!==true)) process.exit(1)'
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ci-plan
+          overwrite: true
+          path: ${{ runner.temp }}/ci-plan.json
+          if-no-files-found: error
+      - name: Validate planner and independent receipt contracts
+        run: node --test scripts/ci/pr-plan.test.mjs scripts/ci/pr-workflows.test.mjs
+      - name: Compare historical PR forecasts with full native coverage
+        run: node scripts/ci/pr-shadow.mjs "$RUNNER_TEMP/ci-plan-shadow.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ci-plan-shadow
+          path: ${{ runner.temp }}/ci-plan-shadow.json
+          overwrite: true
+          if-no-files-found: error
+
+  backend:
+    needs: plan
+    if: needs.plan.outputs.backend == 'true'
+    uses: ./.github/workflows/backend-tests.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  browser:
+    needs: plan
+    if: needs.plan.outputs.browser == 'true'
+    uses: ./.github/workflows/e2e-scenarios.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  performance:
+    needs: plan
+    if: needs.plan.outputs.performance == 'true'
+    uses: ./.github/workflows/scenario-performance.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  release:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/api-release-image.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  vitest:
+    needs: plan
+    if: needs.plan.outputs.vitest == 'true'
+    uses: ./.github/workflows/frontend-vitest.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  frontend:
+    needs: plan
+    if: needs.plan.outputs.frontend == 'true'
+    uses: ./.github/workflows/frontend-linter.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  e2e:
+    needs: plan
+    if: needs.plan.outputs.e2e == 'true'
+    uses: ./.github/workflows/e2e.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  build-apply:
+    needs: plan
+    if: (needs.plan.outputs.builds == 'true' || needs.plan.outputs.workers == 'true') && contains(fromJSON(needs.plan.outputs.plan).buildTargets, 'apply')
+    uses: ./.github/workflows/build-apply.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  build-community:
+    needs: plan
+    if: (needs.plan.outputs.builds == 'true' || needs.plan.outputs.workers == 'true') && contains(fromJSON(needs.plan.outputs.plan).buildTargets, 'community')
+    uses: ./.github/workflows/build-community.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  build-landing:
+    needs: plan
+    if: (needs.plan.outputs.builds == 'true' || needs.plan.outputs.workers == 'true') && contains(fromJSON(needs.plan.outputs.plan).buildTargets, 'landing')
+    uses: ./.github/workflows/build-landing.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  build-workspace:
+    needs: plan
+    if: (needs.plan.outputs.builds == 'true' || needs.plan.outputs.workers == 'true') && contains(fromJSON(needs.plan.outputs.plan).buildTargets, 'workspace')
+    uses: ./.github/workflows/build-workspace.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  build-press:
+    needs: plan
+    if: (needs.plan.outputs.builds == 'true' || needs.plan.outputs.workers == 'true') && contains(fromJSON(needs.plan.outputs.plan).buildTargets, 'press')
+    uses: ./.github/workflows/build-press.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  documentation:
+    needs: plan
+    if: needs.plan.outputs.documentation == 'true'
+    uses: ./.github/workflows/documentation.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  graphql:
+    needs: plan
+    if: needs.plan.outputs.graphql == 'true'
+    uses: ./.github/workflows/graphql-contract.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  health:
+    needs: plan
+    if: needs.plan.outputs.health == 'true'
+    uses: ./.github/workflows/contract-health.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  route:
+    needs: plan
+    if: needs.plan.outputs.route == 'true'
+    uses: ./.github/workflows/worker-contract.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  devhub:
+    needs: plan
+    if: needs.plan.outputs.devhub == 'true'
+    uses: ./.github/workflows/dev-hub.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  icons:
+    needs: plan
+    if: needs.plan.outputs.icons == 'true'
+    uses: ./.github/workflows/icons.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  edge:
+    needs: plan
+    if: needs.plan.outputs.edge == 'true'
+    uses: ./.github/workflows/deploy-edge-router.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  apiworker:
+    needs: plan
+    if: needs.plan.outputs.apiworker == 'true'
+    uses: ./.github/workflows/deploy-api-worker.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  assets:
+    needs: plan
+    if: needs.plan.outputs.assets == 'true'
+    uses: ./.github/workflows/deploy-assets-hub.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  status:
+    needs: plan
+    if: needs.plan.outputs.status == 'true'
+    uses: ./.github/workflows/deploy-status-worker.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  iconsrelease:
+    needs: plan
+    if: needs.plan.outputs.iconsrelease == 'true'
+    uses: ./.github/workflows/deploy-icons.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  typecheck:
+    needs: plan
+    if: needs.plan.outputs.typecheck == 'true'
+    uses: ./.github/workflows/typecheck-parity.yml
+    with:
+      ci-plan: ${{ needs.plan.outputs.plan }}
+      ci-plan-id: ${{ needs.plan.outputs.id }}
+
+  coverage:
+    name: Reconcile planned verification coverage
+    if: always()
+    needs: [plan, backend, browser, performance, release, vitest, frontend, e2e, build-apply, build-community, build-landing, build-workspace, build-press, documentation, graphql, health, route, devhub, icons, edge, apiworker, assets, status, iconsrelease, typecheck]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: ci-plan
+          path: ${{ runner.temp }}/ci-receipt
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ci-*-receipt*
+          path: ${{ runner.temp }}/ci-domain-receipts
+      - name: Verify independent domain results and plan identity
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          EXECUTION: ${{ github.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          PLAN_ID: ${{ needs.plan.outputs.id }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/receipt-policy"
+          if git cat-file -e "$BASE:scripts/ci/pr-plan.mjs" 2>/dev/null; then
+            git archive "$BASE" scripts/ci/pr-plan.mjs scripts/ci/pr-coverage.mjs scripts/verification/plan.mjs | tar -x -C "$RUNNER_TEMP/receipt-policy"
+            mode=full
+            if [ "$EVENT" = pull_request ]; then mode=selected; fi
+          else
+            mkdir -p "$RUNNER_TEMP/receipt-policy/scripts/ci" "$RUNNER_TEMP/receipt-policy/scripts/verification"
+            cp scripts/ci/pr-plan.mjs scripts/ci/pr-coverage.mjs "$RUNNER_TEMP/receipt-policy/scripts/ci/"
+            cp scripts/verification/plan.mjs "$RUNNER_TEMP/receipt-policy/scripts/verification/"
+            mode=bootstrap
+            node -e 'const p=require(process.env.RUNNER_TEMP+"/ci-receipt/ci-plan.json"); if(p.mode!=="full" || Object.values(p.domains).some(d=>d.selected!==true)) process.exit(1)'
+          fi
+          GITHUB_OUTPUT= node "$RUNNER_TEMP/receipt-policy/scripts/ci/pr-plan.mjs" create "$GITHUB_WORKSPACE" "$BASE" "$HEAD" "$EXECUTION" "$RUNNER_TEMP/ci-receipt/expected-plan.json" "$BASE" "$mode"
+          cmp "$RUNNER_TEMP/ci-receipt/ci-plan.json" "$RUNNER_TEMP/ci-receipt/expected-plan.json"
+          node "$RUNNER_TEMP/receipt-policy/scripts/ci/pr-coverage.mjs" "$RUNNER_TEMP/ci-receipt/ci-plan.json" "$RUNNER_TEMP/ci-domain-receipts" "$RUNNER_TEMP/ci-receipt/coverage.json"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ci-coverage-receipt
+          overwrite: true
+          path: ${{ runner.temp }}/ci-receipt
+          if-no-files-found: error
+
+  documentation-result:
+    name: Validate source documentation
+    if: always()
+    needs: coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require complete independent coverage receipt
+        env:
+          RESULT: ${{ needs.coverage.result }}
+        run: test "$RESULT" = success
+
+  community-result:
+    name: Build community
+    if: always()
+    needs: coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require complete independent coverage receipt
+        env:
+          RESULT: ${{ needs.coverage.result }}
+        run: test "$RESULT" = success
+
+  vitest-result:
+    name: Frontend Vitest result
+    if: always()
+    needs: coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require complete independent coverage receipt
+        env:
+          RESULT: ${{ needs.coverage.result }}
+        run: test "$RESULT" = success
+
+  browser-result:
+    name: Browser or load summary
+    if: always()
+    needs: coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require complete independent coverage receipt
+        env:
+          RESULT: ${{ needs.coverage.result }}
+        run: test "$RESULT" = success
+
+  performance-result:
+    name: Performance summary
+    if: always()
+    needs: coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require complete independent coverage receipt
+        env:
+          RESULT: ${{ needs.coverage.result }}
+        run: test "$RESULT" = success

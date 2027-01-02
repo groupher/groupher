@@ -27,39 +27,22 @@ on:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - '.github/workflows/backend-tests.yml'
-  pull_request:
-    paths:
-      - 'backend/api/**'
-      - 'backend/mcp/**'
-      - 'backend/auth/**'
-      - 'backend/press/drizzle/**'
-      - 'ops/status/migrations/**'
-      - 'frontend/e2e/tests/workspace-api-tokens/**'
-      - 'frontend/e2e/playwright.config.ts'
-      - 'frontend/workspace/src/routes/$community/third-part/api-tokens.tsx'
-      - 'frontend/core/schemas/pages/credentials.ts'
-      - 'frontend/core/schemas/pages/ticket-operation.generated.ts'
-      - 'frontend/workspace/src/features/mcp-insights/**'
-      - 'frontend/core/query/credentials.ts'
-      - 'frontend/core/lib/graphql/proxy.ts'
-      - 'frontend/core/unit/DsbThread/ThirdPart/ApiTokens/**'
-      - 'frontend/core/unit/DsbThread/ThirdPart/Credentials/**'
-      - 'ops/postgres/**'
-      - '.github/actions/postgres-cache/**'
-      - 'scripts/ci/postgres-*'
-      - 'packages/**'
-      - 'scripts/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/backend-tests.yml'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  group: backend-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # 八片与独立 integration 立即启动；validate 等待预热，失败时仍自行准备。
+  # 依赖预热、校验与独立能力立即启动；仅原生测试等待轻量文件计划。
   setup:
     name: Setup environment
     runs-on: ubuntu-latest
@@ -117,7 +100,6 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   validate:
-    needs: setup
     if: ${{ !cancelled() }}
     name: Validate backend
     runs-on: ubuntu-latest
@@ -133,13 +115,13 @@ jobs:
       - name: Verify the exact review base for SQL and formatting
         id: review-base
         env:
-          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           base="$BASE_SHA"
-          if [[ "$GITHUB_EVENT_NAME" == push && ( -z "$base" || "$base" =~ ^0+$ ) ]]; then
+          if [[ "$GITHUB_EVENT_NAME" != pull_request && ( -z "$base" || "$base" =~ ^0+$ ) ]]; then
             base="$(git rev-parse "$GITHUB_SHA^")"
           fi
           [[ "$base" =~ ^[0-9a-f]{40}$ && ! "$base" =~ ^0+$ ]]
@@ -240,6 +222,15 @@ jobs:
             mix format --check-formatted "${files[@]}"
           fi
 
+      - name: Check Phoenix public operation exports
+        env:
+          MIX_ENV: dev
+        run: |
+          mix graphql.export_public_contract --check
+          mix graphql.export_ticket_operation --check
+          bun ../../packages/contracts/scripts/report-public-contract.mjs --check
+          bun test ../../packages/contracts/scripts/report-public-contract.test.mjs
+
       - name: Check CMS pipeline and Command inventories
         run: |
           mix cms.pipeline.check --check
@@ -310,15 +301,35 @@ jobs:
 
       - *save_app
 
-  test:
-    name: Run tests (partition ${{ matrix.partition }}/8)
+  plan:
+    name: Plan native backend capabilities
+    runs-on: ubuntu-latest
     outputs:
-      probe: ${{ steps.probe.outputs.mode }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      attempt: ${{ steps.plan.outputs.attempt }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: .backend-costs.json
+          key: backend-costs-v1-${{ github.sha }}
+          restore-keys: backend-costs-v1-
+      - name: Build complete native manifest and cost-balanced capability shards
+        id: plan
+        run: node scripts/ci/backend-plan.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backend-plan-${{ github.run_attempt }}
+          path: backend-plan.json
+          if-no-files-found: error
+
+  test:
+    name: Native backend (${{ matrix.partition }})
+    needs: plan
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        partition: [1, 2, 3, 4, 5, 6, 7, 8]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       APP_ENV: test
     defaults:
@@ -326,88 +337,82 @@ jobs:
         working-directory: backend/api
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 789 && contains(github.event.pull_request.labels.*.name, 'testgraph-eventhub') && matrix.partition == 7 && '0' || '2' }}
-      - name: Select explicit same-head TestGraph experiment
-        id: probe
-        if: github.event_name == 'pull_request' && github.event.pull_request.number == 789
-        env:
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          EVENTHUB_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'testgraph-eventhub') }}
-        run: |
-          test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
-          echo 'mode=' >> "$GITHUB_OUTPUT"
-          subject="$(git show -s --format=%s "$PR_HEAD")"
-          if [[ "$subject" == *'[testgraph-credentials-v1]'* ]]; then
-            echo 'mode=credentials' >> "$GITHUB_OUTPUT"
-          elif [[ "$EVENTHUB_LABEL" == true ]]; then
-            echo 'mode=eventhub' >> "$GITHUB_OUTPUT"
-          fi
-
+          name: backend-plan-${{ needs.plan.outputs.attempt }}
       - *setup_beam
       - *restore_deps
       - *restore_test_deps
       - *sync_deps
-      - *pnpm
-      - *bun
-      - name: Install JavaScript dependencies for Production Seed and MCP contract tests
+      - uses: pnpm/setup@v3
+        if: matrix.javascript
+        with:
+          install: false
+      - uses: ./.github/actions/setup-bun-runtime
+        if: matrix.javascript
+      - name: Install only cross-language test dependencies
+        if: matrix.javascript
         working-directory: ${{ github.workspace }}
-        run: pnpm install --frozen-lockfile --filter @groupher/backend-auth... --filter @groupher/publisher... --filter @groupher/mcp-server... --filter @groupher/edge-router...
-
+        run: node scripts/ci/backend-phase.mjs javascript-install pnpm install --frozen-lockfile --filter @groupher/backend-auth... --filter @groupher/publisher... --filter @groupher/mcp-server... --filter @groupher/edge-router...
       - *app_key
       - *app_cache
       - *postgres_cache
       - *prepare
-
-      - name: Set isolated partition identity after compilation
-        run: |
-          echo "MIX_TEST_PARTITION=${{ matrix.partition }}" >> "$GITHUB_ENV"
-          echo "TEST_DB_NAME=groupher_server_test_${{ matrix.partition }}" >> "$GITHUB_ENV"
-
-      - name: Verify MCP tools contracts and Worker behavior
-        if: matrix.partition == 1
+      - name: Execute the exact planned native file inventory
+        id: native_tests
         working-directory: ${{ github.workspace }}
+        env:
+          BACKEND_PARTITION: ${{ matrix.partition }}
+        run: node scripts/ci/backend-execute.mjs
+      - name: Upload native cases, timings and execution receipt
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-shard-${{ matrix.partition }}-${{ github.run_attempt }}
+          path: |
+            backend-execution.json
+            backend-events.jsonl
+            backend-native-inventory.json
+            backend-loaded.jsonl
+            backend-declared.jsonl
+            backend-phases.jsonl
+            backend-business.jsonl
+          if-no-files-found: error
+      - *save_app
+
+  contracts:
+    name: Verify MCP and Phoenix public contracts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - *pnpm
+      - *bun
+      - name: Install MCP contract dependencies once
+        run: pnpm install --frozen-lockfile --filter @groupher/mcp-server...
+      - name: Verify MCP tools and Worker behavior
         run: pnpm --filter @groupher/mcp-server test
-
       - name: Build MCP server from source
-        if: matrix.partition == 1
-        working-directory: ${{ github.workspace }}
         run: pnpm --filter @groupher/mcp-server build
 
-      - name: Check Phoenix operation exports
-        if: matrix.partition == 1
-        env:
-          MIX_ENV: test
-        run: |
-          pnpm --dir ../.. contracts:check
-          bun test ../../packages/contracts/scripts/report-public-contract.test.mjs
-
-      - name: Record partition cache evidence
-        env:
-          BEAM_HIT: ${{ steps.beam_cache.outputs.cache-hit }}
-          PARTITION: ${{ matrix.partition }}
-        run: |
-          printf '### Backend partition %s/8\n- Compiled dependency exact hit: %s\n' "$PARTITION" "${BEAM_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Record TestGraph native start
-        if: steps.probe.outputs.mode != ''
-        run: echo "TESTGRAPH_STARTED_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
-
-      - name: Run tests
-        id: native_tests
-        env: &timing_context
-          MIX_ENV: test
-          TESTGRAPH_API: ${{ github.workspace }}/backend/api
-          TESTGRAPH_EVENTS: ${{ runner.temp }}/backend-events.jsonl
-        run: elixir -r ../../scripts/testgraph/formatter.exs -S mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1 --formatter ExUnit.CLIFormatter --formatter TestGraph.Formatter
-
-      - name: Record native completion time
-        if: ${{ !cancelled() && steps.probe.outputs.mode != '' }}
-        continue-on-error: true
-        run: echo "NATIVE_MS=$(($(date +%s%3N) - TESTGRAPH_STARTED_MS))" >> "$GITHUB_ENV"
-
+  search:
+    name: Verify Search cutover
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: test
+    defaults:
+      run:
+        working-directory: backend/api
+    steps:
+      - uses: actions/checkout@v7
+      - *setup_beam
+      - *restore_deps
+      - *restore_test_deps
+      - *sync_deps
+      - *app_key
+      - *app_cache
+      - *postgres_cache
+      - *prepare
       - name: Verify Search cutover on a disposable database
-        if: matrix.partition == 7
         env:
           MIX_ENV: test
           TEST_DB_NAME: groupher_server_search_cutover_test
@@ -415,120 +420,43 @@ jobs:
           set -o pipefail
           mix run --no-start -e 'true = Mix.env() == :test; cfg = GroupherServer.Repo.config(); "localhost" = cfg[:hostname]; 5432 = cfg[:port]; "groupher_server_search_cutover_test" = cfg[:database]'
           result_log="$(mktemp)"
+          trap 'rm -f "$result_log"' EXIT
           mix test test/groupher_server/search/switch_proof_test.exs test/groupher_server/search/comment_index_test.exs --only search_cutover --exclude skip_ci --max-cases 1 --max-failures 1 --no-color | tee "$result_log"
           grep -Eq '^Result: 2 passed(, [0-9]+ excluded)?$' "$result_log"
+      - *save_app
 
-      - name: Record native comparison evidence
-        if: ${{ !cancelled() && steps.probe.outputs.mode != '' && (steps.native_tests.outcome == 'success' || steps.native_tests.outcome == 'failure') }}
-        env:
-          MIX_ENV: test
-          TESTGRAPH_API: ${{ github.workspace }}/backend/api
-          TESTGRAPH_EVENTS: ${{ runner.temp }}/backend-events.jsonl
-          NATIVE_OUTCOME: ${{ steps.native_tests.outcome }}
-        run: node ../../scripts/testgraph/backend-probe.mjs native
-
-      - name: Summarize file timings
-        id: timing
-        if: ${{ !cancelled() && steps.native_tests.outcome == 'success' }}
-        continue-on-error: true
-        env: *timing_context
-        run: node ../../scripts/ci/backend-timing.mjs
-
-      - name: Upload file timings
-        if: ${{ !cancelled() && steps.timing.outcome == 'success' }}
-        continue-on-error: true
-        timeout-minutes: 2
-        uses: actions/upload-artifact@v7
-        with:
-          name: backend-timing-${{ github.run_attempt }}-${{ matrix.partition }}
-          path: ${{ runner.temp }}/backend-timing.json
-          retention-days: 7
-
-      - name: Upload native comparison evidence
-        if: ${{ !cancelled() && steps.probe.outputs.mode != '' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: testgraph-native-${{ github.run_attempt }}-${{ matrix.partition }}
-          path: ${{ runner.temp }}/testgraph-native.json
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Fetch historical business sample for independent analysis
-        if: ${{ !cancelled() && steps.probe.outputs.mode == 'credentials' && matrix.partition == 7 && steps.native_tests.outcome == 'success' }}
-        env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          history=()
-          if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
-            history+=(--unshallow)
-          fi
-          git fetch "${history[@]}" --no-tags origin "$PR_BASE" "$PR_HEAD" e7bb79d4b9035c765e7d7bc30beafccddbff962e f2f044a6f224f624c0613ce8c7dd61bda6f2038f
-          git merge-base "$PR_BASE" "$PR_HEAD"
-
-      - name: Execute independent business TestGraph probe
-        if: ${{ !cancelled() && steps.probe.outputs.mode != '' && matrix.partition == 7 && steps.native_tests.outcome == 'success' }}
-        timeout-minutes: 5
-        env:
-          MIX_ENV: test
-          TEST_DB_NAME: groupher_server_testgraph_probe
-          TESTGRAPH_PROBE_MODE: ${{ steps.probe.outputs.mode }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: node ../../scripts/testgraph/backend-probe.mjs run
-
-      - name: Upload independent business evidence
-        if: ${{ !cancelled() && steps.probe.outputs.mode != '' && matrix.partition == 7 }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: testgraph-probe-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/testgraph-probe.json
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: TestGraph shadow discovery
-        id: testgraph
-        if: ${{ !cancelled() && vars.TESTGRAPH_SHADOW == 'true' && (steps.native_tests.outcome == 'success' || steps.native_tests.outcome == 'failure') }}
-        continue-on-error: true
-        timeout-minutes: 5
-        env:
-          NATIVE_OUTCOME: ${{ steps.native_tests.outcome }}
-        run: node ../../scripts/testgraph/ci.mjs
-
-      - name: Upload TestGraph shadow plan
-        if: ${{ !cancelled() && steps.testgraph.outcome == 'success' }}
-        continue-on-error: true
-        timeout-minutes: 2
-        uses: actions/upload-artifact@v7
-        with:
-          name: testgraph-${{ github.run_attempt }}-${{ matrix.partition }}
-          path: ${{ runner.temp }}/testgraph-shadow.json
-          retention-days: 7
-
-  compare:
-    name: Compare business TestGraph selection with native ExUnit
-    needs: test
-    if: ${{ !cancelled() && needs.test.outputs.probe != '' }}
+  reconcile:
+    name: Reconcile backend native coverage
+    if: always()
+    needs: [plan, test, validate, integration, contracts, search]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     steps:
+      - name: Require every backend capability
+        env:
+          RESULTS: ${{ join(needs.*.result, ',') }}
+        run: |
+          test "$RESULTS" = 'success,success,success,success,success,success'
       - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
-          pattern: testgraph-native-${{ github.run_attempt }}-*
-          path: ${{ runner.temp }}/testgraph
+          name: backend-plan-${{ needs.plan.outputs.attempt }}
       - uses: actions/download-artifact@v8
         with:
-          name: testgraph-probe-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/testgraph
-      - name: Reconcile same-run case identities and statuses
-        run: node scripts/testgraph/backend-probe.mjs verify "$RUNNER_TEMP/testgraph"
+          pattern: backend-shard-*
+          path: backend-artifacts
+      - name: Reconcile planned files with actual ExUnit identities
+        env:
+          CI_PLAN_ID: ${{ inputs.ci-plan-id }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/ci/backend-reconcile.mjs
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
         with:
-          name: testgraph-comparison-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/testgraph-comparison.json
+          name: ci-backend-receipt
+          overwrite: true
+          path: ci-backend-receipt.json
           if-no-files-found: error
-          retention-days: 7
+      - uses: actions/cache/save@v6
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        with:
+          path: .backend-costs.json
+          key: backend-costs-v1-${{ github.sha }}

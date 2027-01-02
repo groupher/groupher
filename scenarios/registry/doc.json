@@ -11,7 +11,21 @@
     "id": "doc.detail",
     "checks": {
       "e2e": {
-        "tests": ["community.doc.read"]
+        "tests": ["community.doc.read"],
+        "runtime": {
+          "closed": true,
+          "source": "community/doc/read.live.spec.ts",
+          "services": ["community"],
+          "data": ["home"],
+          "proof": {
+            "frontend/e2e/fixtures/users.ts": "0a29e98de084278fd5e4cb081fb3a51f14f713b988c5a661e2f52d089d0683c6",
+            "frontend/e2e/fixtures/seed.ts": "e0113fbdbd727a94c4b9bf89e2b8567e4482784387a553543f5b31f644ad3f57",
+            "frontend/e2e/ci/prepare.ts": "501d04f581f463dc4ac72d04140091228c23258f9397482c2bd18eb8ae0fa114",
+            "frontend/e2e/ci/start-service.ts": "1b31d14de9123ac1451d31b1a772d837e7dc4e61318ec876a7f8789017a96a54",
+            "local/dev-hub/src/server/seed/ci.ts": "16cc9185233902e77a320350095cdd2dd521c00a18863c31b8136174e6addf74",
+            "frontend/e2e/scenarios/community/doc/read.live.spec.ts": "1b68677b80d89cb9b12e05ad2ad9e6b6eb856f375b919ab043e20489bc502976"
+          }
+        }
       }
     }
   },

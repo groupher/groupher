@@ -1,7 +1,14 @@
 name: Documentation
 
 on:
-  pull_request:
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches: [dev, main]
 
@@ -14,9 +21,6 @@ concurrency:
 
 jobs:
   documentation:
-    concurrency:
-      group: ${{ github.event_name == 'pull_request' && format('ci-short-schema-docs-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || format('ci-short-run-{0}-{1}', github.run_id, github.run_attempt) }}
-      queue: max
     name: Validate source documentation
     runs-on: ubuntu-latest
 

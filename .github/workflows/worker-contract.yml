@@ -1,13 +1,14 @@
 name: Worker routing contract
 
 on:
-  pull_request:
-    paths:
-      - 'packages/route-contract/**'
-      - 'packages/contracts/**'
-      - 'infra/edge-router/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches: [dev, main]
     paths:
@@ -22,7 +23,7 @@ permissions:
 
 jobs:
   check:
-    name: ${{ matrix.target }} ${{ matrix.command }}
+    name: ${{ matrix.target }} quality
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -30,22 +31,8 @@ jobs:
         include:
           - target: route-contract
             workspace: '@groupher/route-contract'
-            command: lint
-          - target: route-contract
-            workspace: '@groupher/route-contract'
-            command: type-check
-          - target: route-contract
-            workspace: '@groupher/route-contract'
-            command: test
           - target: edge-router
             workspace: '@groupher/edge-router'
-            command: lint
-          - target: edge-router
-            workspace: '@groupher/edge-router'
-            command: type-check
-          - target: edge-router
-            workspace: '@groupher/edge-router'
-            command: test
 
     steps:
       - uses: actions/checkout@v7
@@ -58,5 +45,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run check
-        run: pnpm --filter ${{ matrix.workspace }} run ${{ matrix.command }}
+      - name: Run all contract commands with independent receipts
+        env:
+          CI_PLAN_ID: ${{ inputs.ci-plan-id }}
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_DOMAIN: route
+          CI_TARGET: ${{ matrix.target }}
+          CI_WORKSPACE: ${{ matrix.workspace }}
+          CI_COMMANDS: '["lint","type-check","test"]'
+        run: node scripts/ci/frontend-quality.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          overwrite: true
+          name: ci-route-receipt-${{ matrix.target }}
+          path: .playwright/ci-receipts/route-${{ matrix.target }}.json
+          if-no-files-found: error

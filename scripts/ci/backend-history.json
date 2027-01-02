@@ -1,0 +1,3261 @@
+{
+  "schema": 1,
+  "description": "仅作为调度权重的历史原生用例累计耗时；不能视为分片墙钟或覆盖证明。",
+  "statistic": "median-durationUs",
+  "sources": [
+    {
+      "label": "R25",
+      "commit": "dd4e3e3fe185f0387b98770406196251f93dcd33",
+      "run": "53169984307",
+      "attempt": 1,
+      "shards": 8,
+      "files": 807
+    },
+    {
+      "label": "R26",
+      "commit": "c0599117536305224df73d9042286c956d15541d",
+      "run": "53176053446",
+      "attempt": 1,
+      "shards": 8,
+      "files": 807
+    },
+    {
+      "label": "R27",
+      "commit": "78b10979bdfb1cbc3b579181565337efd1d0948b",
+      "run": "53179708983",
+      "attempt": 1,
+      "shards": 8,
+      "files": 807
+    }
+  ],
+  "files": {
+    "dev/seed/__test__/admin_test.exs": {
+      "durationUs": 145334,
+      "samples": 3
+    },
+    "dev/seed/__test__/article_test.exs": {
+      "durationUs": 797750,
+      "samples": 3
+    },
+    "dev/seed/__test__/cleanup_test.exs": {
+      "durationUs": 387057,
+      "samples": 3
+    },
+    "dev/seed/__test__/co_author_test.exs": {
+      "durationUs": 176067,
+      "samples": 3
+    },
+    "dev/seed/__test__/comment_test.exs": {
+      "durationUs": 65962,
+      "samples": 3
+    },
+    "dev/seed/__test__/community_test.exs": {
+      "durationUs": 104810,
+      "samples": 3
+    },
+    "dev/seed/__test__/concurrency_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "dev/seed/__test__/context_test.exs": {
+      "durationUs": 2248,
+      "samples": 3
+    },
+    "dev/seed/__test__/graphql_operations_test.exs": {
+      "durationUs": 33033,
+      "samples": 3
+    },
+    "dev/seed/__test__/home_test.exs": {
+      "durationUs": 1442,
+      "samples": 3
+    },
+    "dev/seed/__test__/local_schema_test.exs": {
+      "durationUs": 1241,
+      "samples": 3
+    },
+    "dev/seed/__test__/monitor_prepare_test.exs": {
+      "durationUs": 124718,
+      "samples": 3
+    },
+    "dev/seed/__test__/target_test.exs": {
+      "durationUs": 188,
+      "samples": 3
+    },
+    "dev/seed/cases/__test__/cases_test.exs": {
+      "durationUs": 191264,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/achievements/achievement_test.exs": {
+      "durationUs": 322888,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/collect_folders/collect_folder_test.exs": {
+      "durationUs": 3348382,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/collect_folders/concurrency_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/collect_folders/pagi_test.exs": {
+      "durationUs": 723293,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/fans/fans_test.exs": {
+      "durationUs": 91554,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/fans/follow_default_test.exs": {
+      "durationUs": 314958,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/fans/follow_delivery_test.exs": {
+      "durationUs": 380825,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/fans/follow_instance_test.exs": {
+      "durationUs": 227752,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/fans/pagi_test.exs": {
+      "durationUs": 39092,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/front_desk/front_desk_test.exs": {
+      "durationUs": 17555,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/interaction_identity_inbox_test.exs": {
+      "durationUs": 158955,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/mailbox/mailbox_test.exs": {
+      "durationUs": 455703,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/physical_delete_guard_test.exs": {
+      "durationUs": 731839,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/profile_view_tracker_test.exs": {
+      "durationUs": 74221,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/profiles/browser_sessions_pagi_test.exs": {
+      "durationUs": 184095,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/profiles/oauth_concurrency_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/profiles/oauth_flows_test.exs": {
+      "durationUs": 94890,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/profiles/oauth_links_test.exs": {
+      "durationUs": 173122,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/profiles/oauth_providers_test.exs": {
+      "durationUs": 1503,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/profiles/oauth_test.exs": {
+      "durationUs": 189772,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/profiles/user_test.exs": {
+      "durationUs": 100101,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/public_author_test.exs": {
+      "durationUs": 6545,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/publish/published_blogs_test.exs": {
+      "durationUs": 1266729,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/publish/published_changelogs_test.exs": {
+      "durationUs": 2708926,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/publish/published_docs_test.exs": {
+      "durationUs": 1380389,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/publish/published_posts_test.exs": {
+      "durationUs": 800473,
+      "samples": 3
+    },
+    "test/groupher_server/accounts/upvotes/reacted_articles_test.exs": {
+      "durationUs": 199788,
+      "samples": 3
+    },
+    "test/groupher_server/activity/artiment_event_test.exs": {
+      "durationUs": 287889,
+      "samples": 3
+    },
+    "test/groupher_server/activity/doc_publication_batch_test.exs": {
+      "durationUs": 643198,
+      "samples": 3
+    },
+    "test/groupher_server/activity/log_rejection_test.exs": {
+      "durationUs": 2158,
+      "samples": 3
+    },
+    "test/groupher_server/activity_test.exs": {
+      "durationUs": 1700729,
+      "samples": 3
+    },
+    "test/groupher_server/ai/config_test.exs": {
+      "durationUs": 235,
+      "samples": 3
+    },
+    "test/groupher_server/ai/judge_http_test.exs": {
+      "durationUs": 10299,
+      "samples": 3
+    },
+    "test/groupher_server/ai/opinion_contract_test.exs": {
+      "durationUs": 21000,
+      "samples": 3
+    },
+    "test/groupher_server/alert_wall/authorization_test.exs": {
+      "durationUs": 17787,
+      "samples": 3
+    },
+    "test/groupher_server/alert_wall/persist_test.exs": {
+      "durationUs": 515446,
+      "samples": 3
+    },
+    "test/groupher_server/alert_wall/report_sql_test.exs": {
+      "durationUs": 603853,
+      "samples": 3
+    },
+    "test/groupher_server/analysis/article_calendar_metrics_test.exs": {
+      "durationUs": 842246,
+      "samples": 3
+    },
+    "test/groupher_server/analysis/article_insights_test.exs": {
+      "durationUs": 689895,
+      "samples": 3
+    },
+    "test/groupher_server/analysis/article_participation_test.exs": {
+      "durationUs": 758313,
+      "samples": 3
+    },
+    "test/groupher_server/analysis/comment_metric_identity_test.exs": {
+      "durationUs": 603245,
+      "samples": 3
+    },
+    "test/groupher_server/analysis/contribution/contribution_test.exs": {
+      "durationUs": 313593,
+      "samples": 3
+    },
+    "test/groupher_server/analysis/hourly_snapshots_test.exs": {
+      "durationUs": 534621,
+      "samples": 3
+    },
+    "test/groupher_server/analysis/interaction_metric_facts_test.exs": {
+      "durationUs": 1029848,
+      "samples": 3
+    },
+    "test/groupher_server/analysis/maintenance_test.exs": {
+      "durationUs": 259371,
+      "samples": 3
+    },
+    "test/groupher_server/analysis/pending_snapshot_reads_test.exs": {
+      "durationUs": 117264,
+      "samples": 3
+    },
+    "test/groupher_server/analysis/upvote_events_test.exs": {
+      "durationUs": 889048,
+      "samples": 3
+    },
+    "test/groupher_server/analysis_test.exs": {
+      "durationUs": 189315,
+      "samples": 3
+    },
+    "test/groupher_server/auth/contract_test.exs": {
+      "durationUs": 6,
+      "samples": 3
+    },
+    "test/groupher_server/cms/article_path_test.exs": {
+      "durationUs": 7561,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/article_binding_trash_schema_test.exs": {
+      "durationUs": 79488,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/article_event_constraints_test.exs": {
+      "durationUs": 1305914,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/article_history_query_test.exs": {
+      "durationUs": 408600,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/binding_instances_test.exs": {
+      "durationUs": 439773,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/binding_trash_persist_test.exs": {
+      "durationUs": 96442,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/bindings_test.exs": {
+      "durationUs": 1094980,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/body_storage_test.exs": {
+      "durationUs": 444180,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/co_authors/command_identity_test.exs": {
+      "durationUs": 8382,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/co_authors/commands_test.exs": {
+      "durationUs": 151964,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/co_authors/effects_test.exs": {
+      "durationUs": 103429,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/co_authors/member_commands_test.exs": {
+      "durationUs": 525858,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/co_authors/outbox_ack_replay_test.exs": {
+      "durationUs": 136295,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/commands/delete_working_copy_pipeline_test.exs": {
+      "durationUs": 257763,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/commands/editing_policy_concurrency_test.exs": {
+      "durationUs": 590227,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/commands/history_concurrency_test.exs": {
+      "durationUs": 158858,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/commands/recovery_test.exs": {
+      "durationUs": 2518581,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/comment_notice_lifecycle_joint_test.exs": {
+      "durationUs": 2233676,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/comment_summary_initialization_test.exs": {
+      "durationUs": 422489,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/community_article_trash_contract_test.exs": {
+      "durationUs": 14210,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/community_doc_trash_query_test.exs": {
+      "durationUs": 93815,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/community_trash_command_test.exs": {
+      "durationUs": 301125,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/default_article_mention_test.exs": {
+      "durationUs": 2632479,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/default_other_article_mention_test.exs": {
+      "durationUs": 2094427,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/doc_activity_test.exs": {
+      "durationUs": 958308,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/doc_binding_lock_concurrency_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/doc_enqueue_snapshot_batch_test.exs": {
+      "durationUs": 980774,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/doc_owner_concurrency_test.exs": {
+      "durationUs": 126712,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/doc_owner_constraints_test.exs": {
+      "durationUs": 1348245,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/doc_publication_batch_test.exs": {
+      "durationUs": 4153879,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/doc_snapshot_batch_test.exs": {
+      "durationUs": 1544926,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/doc_trash_acceptance_test.exs": {
+      "durationUs": 571616,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/doc_workspace_boundary_test.exs": {
+      "durationUs": 392201,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/docs_public_read_scope_test.exs": {
+      "durationUs": 7164100,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/edit_mention_test.exs": {
+      "durationUs": 1743953,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/effect_entry_test.exs": {
+      "durationUs": 54186,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/effect_recovery_test.exs": {
+      "durationUs": 848610,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/fanout_registration_test.exs": {
+      "durationUs": 113302,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/first_publish_notification_test.exs": {
+      "durationUs": 118653,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/list/changelog_test.exs": {
+      "durationUs": 296951,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/list/doc_test.exs": {
+      "durationUs": 486344,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/list/post_test.exs": {
+      "durationUs": 378380,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/mutation_lock_order_test.exs": {
+      "durationUs": 313662,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/mutation_lock_plan_test.exs": {
+      "durationUs": 95741,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/occurrence_effects_test.exs": {
+      "durationUs": 167284,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/operation_effects_test.exs": {
+      "durationUs": 193173,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/pagination_test.exs": {
+      "durationUs": 2020008,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/permanent_history_guard_test.exs": {
+      "durationUs": 289648,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/post_publication_joint_test.exs": {
+      "durationUs": 14909000,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/post_publications_test.exs": {
+      "durationUs": 595318,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/post_selection_source_test.exs": {
+      "durationUs": 535791,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/public_body_test.exs": {
+      "durationUs": 889122,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/publication_lock_concurrency_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/query/locator_test.exs": {
+      "durationUs": 2989488,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/review_blocks_test.exs": {
+      "durationUs": 539549,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/snapshot/retention_test.exs": {
+      "durationUs": 23852,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/snapshot_activity_test.exs": {
+      "durationUs": 190891,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/states/blog_archive_test.exs": {
+      "durationUs": 1365267,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/states/blog_meta_test.exs": {
+      "durationUs": 267460,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/states/blog_pin_test.exs": {
+      "durationUs": 265626,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/states/changelog_meta_test.exs": {
+      "durationUs": 170719,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/states/changelog_pin_test.exs": {
+      "durationUs": 333287,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/states/doc_archive_test.exs": {
+      "durationUs": 228200,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/states/doc_meta_test.exs": {
+      "durationUs": 296979,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/states/post_meta_test.exs": {
+      "durationUs": 240240,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/states/post_pin_test.exs": {
+      "durationUs": 448134,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/trash_test.exs": {
+      "durationUs": 4005077,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/versioning/lock_test.exs": {
+      "durationUs": 45898,
+      "samples": 3
+    },
+    "test/groupher_server/cms/articles/working_copy_snapshot_test.exs": {
+      "durationUs": 1941991,
+      "samples": 3
+    },
+    "test/groupher_server/cms/artiment/body_bag_round_trip_test.exs": {
+      "durationUs": 1851643,
+      "samples": 3
+    },
+    "test/groupher_server/cms/artiment/body_bag_test.exs": {
+      "durationUs": 21916,
+      "samples": 3
+    },
+    "test/groupher_server/cms/artiment/interaction_matcher_test.exs": {
+      "durationUs": 2290,
+      "samples": 3
+    },
+    "test/groupher_server/cms/artiment/plate_json_test.exs": {
+      "durationUs": 2944,
+      "samples": 3
+    },
+    "test/groupher_server/cms/artiment_review_test.exs": {
+      "durationUs": 1548158,
+      "samples": 3
+    },
+    "test/groupher_server/cms/assets/delete_source_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/assets/doc_images_test.exs": {
+      "durationUs": 544052,
+      "samples": 3
+    },
+    "test/groupher_server/cms/assets/endpoints_test.exs": {
+      "durationUs": 113,
+      "samples": 3
+    },
+    "test/groupher_server/cms/assets/front_desk_review_evidence_test.exs": {
+      "durationUs": 154594,
+      "samples": 3
+    },
+    "test/groupher_server/cms/assets/provider_failure_test.exs": {
+      "durationUs": 345635,
+      "samples": 3
+    },
+    "test/groupher_server/cms/assets/provider_object_registration_test.exs": {
+      "durationUs": 2417244,
+      "samples": 3
+    },
+    "test/groupher_server/cms/assets/replace_use_history_test.exs": {
+      "durationUs": 313298,
+      "samples": 3
+    },
+    "test/groupher_server/cms/assets/replace_use_workflow_concurrency_test.exs": {
+      "durationUs": 217334,
+      "samples": 3
+    },
+    "test/groupher_server/cms/assets/restore_effect_safety_test.exs": {
+      "durationUs": 1336371,
+      "samples": 3
+    },
+    "test/groupher_server/cms/assets/usage_history_scope_test.exs": {
+      "durationUs": 406863,
+      "samples": 3
+    },
+    "test/groupher_server/cms/assets/widget_uploads_test.exs": {
+      "durationUs": 287444,
+      "samples": 3
+    },
+    "test/groupher_server/cms/assets/workflow_history_identity_test.exs": {
+      "durationUs": 2906,
+      "samples": 3
+    },
+    "test/groupher_server/cms/assets_test.exs": {
+      "durationUs": 16435198,
+      "samples": 3
+    },
+    "test/groupher_server/cms/cache_effect_identity_test.exs": {
+      "durationUs": 16378,
+      "samples": 3
+    },
+    "test/groupher_server/cms/command/operation_identity_test.exs": {
+      "durationUs": 271407,
+      "samples": 3
+    },
+    "test/groupher_server/cms/command/pipeline_compile_test.exs": {
+      "durationUs": 125516,
+      "samples": 3
+    },
+    "test/groupher_server/cms/command/pipeline_runner_test.exs": {
+      "durationUs": 139532,
+      "samples": 3
+    },
+    "test/groupher_server/cms/command_confirmation_test.exs": {
+      "durationUs": 17755,
+      "samples": 3
+    },
+    "test/groupher_server/cms/command_entry_contract_test.exs": {
+      "durationUs": 16763,
+      "samples": 3
+    },
+    "test/groupher_server/cms/command_receipt_test.exs": {
+      "durationUs": 5386927,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/actions/blog_comment_replies_test.exs": {
+      "durationUs": 4050547,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/actions/changelog_comment_replies_test.exs": {
+      "durationUs": 3471350,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/actions/doc_comment_replies_test.exs": {
+      "durationUs": 6629014,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/actions/post_comment_replies_test.exs": {
+      "durationUs": 3184894,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/article_notice_access_test.exs": {
+      "durationUs": 503546,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/author_relation_state_test.exs": {
+      "durationUs": 93805,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/collection_pagi_test.exs": {
+      "durationUs": 866590,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/commands/create_loading_contract_test.exs": {
+      "durationUs": 280933,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/commands/solution_commands_test.exs": {
+      "durationUs": 3750114,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/concurrency_test.exs": {
+      "durationUs": 1543634,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/doc_notice_access_test.exs": {
+      "durationUs": 813319,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/effect_identity_test.exs": {
+      "durationUs": 6510,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/emotion/blog_comment_emotions_test.exs": {
+      "durationUs": 2482320,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/emotion/changelog_comment_emotions_test.exs": {
+      "durationUs": 1465504,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/emotion/doc_comment_emotions_test.exs": {
+      "durationUs": 2361405,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/emotion/post_comment_emotions_test.exs": {
+      "durationUs": 1570578,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/helper_test.exs": {
+      "durationUs": 1153483,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/list_test.exs": {
+      "durationUs": 113691,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/notice_delivery_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/notice_review_batch_test.exs": {
+      "durationUs": 923800,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/notice_wakeup_test.exs": {
+      "durationUs": 809196,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/pagination_test.exs": {
+      "durationUs": 2150669,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/persist_test.exs": {
+      "durationUs": 139610,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/query_test.exs": {
+      "durationUs": 59356,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/read/fetcher_test.exs": {
+      "durationUs": 253784,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/review_blocks_test.exs": {
+      "durationUs": 1464171,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/schema_generation_test.exs": {
+      "durationUs": 204682,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/shared_doc_test.exs": {
+      "durationUs": 1137423,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/summary_test.exs": {
+      "durationUs": 3468800,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/write/blog_comment_test.exs": {
+      "durationUs": 7627325,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/write/changelog_comment_test.exs": {
+      "durationUs": 8376477,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/write/doc_comment_test.exs": {
+      "durationUs": 13434101,
+      "samples": 3
+    },
+    "test/groupher_server/cms/comments/write/post_comment_test.exs": {
+      "durationUs": 10065961,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/admin_management_commands_test.exs": {
+      "durationUs": 94492,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/admin_request_activity_test.exs": {
+      "durationUs": 119818,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/admin_request_create_test.exs": {
+      "durationUs": 98024,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/admin_request_decide_test.exs": {
+      "durationUs": 114481,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/admin_request_effects_test.exs": {
+      "durationUs": 70017,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/admin_request_expire_test.exs": {
+      "durationUs": 57430,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/admin_request_gate_test.exs": {
+      "durationUs": 39097,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/admin_request_locks_test.exs": {
+      "durationUs": 22522,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/admin_request_rules_test.exs": {
+      "durationUs": 27558,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/admin_request_schema_test.exs": {
+      "durationUs": 19215,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/categories_test.exs": {
+      "durationUs": 162931,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/commands/tag_commands_test.exs": {
+      "durationUs": 207200,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/count/community_tag_test.exs": {
+      "durationUs": 49637,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/count/update_count_field_test.exs": {
+      "durationUs": 89003,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/count/update_inner_id_test.exs": {
+      "durationUs": 41961,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/enable_test.exs": {
+      "durationUs": 161941,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/lifecycle_test.exs": {
+      "durationUs": 368878,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/membership_proof_concurrency_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/membership_proof_test.exs": {
+      "durationUs": 208671,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/meta/meta_test.exs": {
+      "durationUs": 673925,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/name_availability_test.exs": {
+      "durationUs": 20124,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/pagi_test.exs": {
+      "durationUs": 84735,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/persist/crud_test.exs": {
+      "durationUs": 483882,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/presentation_source_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/query/fetch_test.exs": {
+      "durationUs": 123632,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/query/page_categories_test.exs": {
+      "durationUs": 3940,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/mixed_edit_inbox_test.exs": {
+      "durationUs": 1370602,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/post_mixed_inbox_joint_test.exs": {
+      "durationUs": 1143266,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/post_resource_choice_test.exs": {
+      "durationUs": 412472,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/post_resource_match_test.exs": {
+      "durationUs": 6612586,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/post_resource_source_test.exs": {
+      "durationUs": 333875,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/private_members_test.exs": {
+      "durationUs": 89205,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/private_membership_test.exs": {
+      "durationUs": 82999,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/private_publication_joint_test.exs": {
+      "durationUs": 2661843,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/resource_scan_test.exs": {
+      "durationUs": 66253,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/subs_command_concurrency_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/subs_community_commands_test.exs": {
+      "durationUs": 487875,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/subs_matches_test.exs": {
+      "durationUs": 314250,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/subs_publication_boundary_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/subs_s0_test.exs": {
+      "durationUs": 265229,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/subs_s1_2_test.exs": {
+      "durationUs": 103639,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/subscribe_test.exs": {
+      "durationUs": 209521,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/topic_commands_test.exs": {
+      "durationUs": 2020335,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/topic_edit_test.exs": {
+      "durationUs": 6454565,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/topic_matching_test.exs": {
+      "durationUs": 427047,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/subscribe/topic_rules_test.exs": {
+      "durationUs": 36111,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/tags/blog_tag_test.exs": {
+      "durationUs": 994062,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/tags/changelog_tag_test.exs": {
+      "durationUs": 1053831,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/tags/doc_tag_test.exs": {
+      "durationUs": 2050703,
+      "samples": 3
+    },
+    "test/groupher_server/cms/communities/tags/post_tag_test.exs": {
+      "durationUs": 3194321,
+      "samples": 3
+    },
+    "test/groupher_server/cms/community_applications/policy_test.exs": {
+      "durationUs": 3174,
+      "samples": 3
+    },
+    "test/groupher_server/cms/community_applications_test.exs": {
+      "durationUs": 499718,
+      "samples": 3
+    },
+    "test/groupher_server/cms/community_ref_changeset_test.exs": {
+      "durationUs": 2098,
+      "samples": 3
+    },
+    "test/groupher_server/cms/dashboard/dashboard_test.exs": {
+      "durationUs": 821121,
+      "samples": 3
+    },
+    "test/groupher_server/cms/dashboard/pagi_mode_test.exs": {
+      "durationUs": 9282,
+      "samples": 3
+    },
+    "test/groupher_server/cms/dashboard/theme_preset_test.exs": {
+      "durationUs": 23653,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_cover_test.exs": {
+      "durationUs": 1561581,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/approved_default_alignment_test.exs": {
+      "durationUs": 1054322,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/archived_collection_test.exs": {
+      "durationUs": 145448,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/batch_enqueue_persist_test.exs": {
+      "durationUs": 244461,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/batch_release_cleanup_test.exs": {
+      "durationUs": 1099821,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/binding_reentry_test.exs": {
+      "durationUs": 1486545,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/coauthor_queue_access_test.exs": {
+      "durationUs": 2232041,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/collection_docs_release_matrix_test.exs": {
+      "durationUs": 3435068,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/collection_isolation_test.exs": {
+      "durationUs": 1097532,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/collections_test.exs": {
+      "durationUs": 53674,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/command_boundary_test.exs": {
+      "durationUs": 11379,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/comment_notice_recheck_test.exs": {
+      "durationUs": 1524012,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/cross_community_removal_docs_release_matrix_test.exs": {
+      "durationUs": 812951,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/enqueue_navigation_test.exs": {
+      "durationUs": 605288,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/gate_docs_access_matrix_test.exs": {
+      "durationUs": 1924478,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/gate_docs_batch_test.exs": {
+      "durationUs": 3782942,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/history_purge_test.exs": {
+      "durationUs": 690845,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/legacy_queue_delete_commands_test.exs": {
+      "durationUs": 1120473,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/mirror_concurrency_test.exs": {
+      "durationUs": 3330428,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/mirror_history_docs_release_matrix_test.exs": {
+      "durationUs": 376135,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/mirror_removal_test.exs": {
+      "durationUs": 580337,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/publication_acceptance_test.exs": {
+      "durationUs": 1545093,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/publication_activity_test.exs": {
+      "durationUs": 459113,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/publish/approval_batch_test.exs": {
+      "durationUs": 1396490,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/publish/approval_status_test.exs": {
+      "durationUs": 6178,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/publish/content_merge_test.exs": {
+      "durationUs": 85813,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/publish/content_state_test.exs": {
+      "durationUs": 158257,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/publish/discard_test.exs": {
+      "durationUs": 46214,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/publish/plan_test.exs": {
+      "durationUs": 31570,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/publish/site_lock_test.exs": {
+      "durationUs": 107900,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/publish/target_tree_test.exs": {
+      "durationUs": 13086,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/publish/tree_codec_test.exs": {
+      "durationUs": 4360,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/publish/tree_contributions_test.exs": {
+      "durationUs": 3552,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/publish/tree_operations_test.exs": {
+      "durationUs": 14276,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/publish/tree_order_test.exs": {
+      "durationUs": 22499,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/release_batch_identity_test.exs": {
+      "durationUs": 1710027,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/release_effects_test.exs": {
+      "durationUs": 22803432,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/shared_cache_invalidation_test.exs": {
+      "durationUs": 2563180,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/snapshot_scope_test.exs": {
+      "durationUs": 563832,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/stale_peer_release_test.exs": {
+      "durationUs": 2940895,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/unlisted_page_test.exs": {
+      "durationUs": 451070,
+      "samples": 3
+    },
+    "test/groupher_server/cms/doc_tree/workspace_restore_target_test.exs": {
+      "durationUs": 418894,
+      "samples": 3
+    },
+    "test/groupher_server/cms/docs/commands/collection_commands_test.exs": {
+      "durationUs": 55256,
+      "samples": 3
+    },
+    "test/groupher_server/cms/docs/commands/mirror_page_test.exs": {
+      "durationUs": 1024635,
+      "samples": 3
+    },
+    "test/groupher_server/cms/docs/impact_test.exs": {
+      "durationUs": 1902801,
+      "samples": 3
+    },
+    "test/groupher_server/cms/docs/platform_review_test.exs": {
+      "durationUs": 128915,
+      "samples": 3
+    },
+    "test/groupher_server/cms/docs/review_batch_test.exs": {
+      "durationUs": 1595349,
+      "samples": 3
+    },
+    "test/groupher_server/cms/emotion_formatter_test.exs": {
+      "durationUs": 3187,
+      "samples": 3
+    },
+    "test/groupher_server/cms/events/events_test.exs": {
+      "durationUs": 224414,
+      "samples": 3
+    },
+    "test/groupher_server/cms/events/notify/blog_test.exs": {
+      "durationUs": 1493232,
+      "samples": 3
+    },
+    "test/groupher_server/cms/events/notify/changelog_test.exs": {
+      "durationUs": 1083064,
+      "samples": 3
+    },
+    "test/groupher_server/cms/events/notify/doc_test.exs": {
+      "durationUs": 2815095,
+      "samples": 3
+    },
+    "test/groupher_server/cms/events/notify/post_test.exs": {
+      "durationUs": 871700,
+      "samples": 3
+    },
+    "test/groupher_server/cms/front_desk_project_test.exs": {
+      "durationUs": 897669,
+      "samples": 3
+    },
+    "test/groupher_server/cms/front_desk_test.exs": {
+      "durationUs": 1275762,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/access/with_check_test.exs": {
+      "durationUs": 498844,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/access_test.exs": {
+      "durationUs": 839072,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/check_in_transaction_test.exs": {
+      "durationUs": 13170,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/decision_test.exs": {
+      "durationUs": 43,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/doc_passport_scope_test.exs": {
+      "durationUs": 319155,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/g1_surface_consistency_test.exs": {
+      "durationUs": 585096,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/post_comment_test.exs": {
+      "durationUs": 245621,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/rate_limit/publish_test.exs": {
+      "durationUs": 235007,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/scope/article_test.exs": {
+      "durationUs": 13240,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/scope/binding_trash_test.exs": {
+      "durationUs": 251965,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/scope/comment_test.exs": {
+      "durationUs": 3908,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/scope/community_test.exs": {
+      "durationUs": 37410,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/scope/review_read_passport_test.exs": {
+      "durationUs": 1086441,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/scope/ticket_test.exs": {
+      "durationUs": 98532,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate/scope_test.exs": {
+      "durationUs": 484950,
+      "samples": 3
+    },
+    "test/groupher_server/cms/gate_test.exs": {
+      "durationUs": 45818,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/article_title_roundtrip_test.exs": {
+      "durationUs": 2750045,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/batch_staging_test.exs": {
+      "durationUs": 398427,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/commit_sync_test.exs": {
+      "durationUs": 524552,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/confirmation_test.exs": {
+      "durationUs": 645560,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/cross_community_roundtrip_test.exs": {
+      "durationUs": 6181737,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/difference_test.exs": {
+      "durationUs": 425666,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/export_test.exs": {
+      "durationUs": 1243154,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/job_dispatch_test.exs": {
+      "durationUs": 3359787,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/native_package_test.exs": {
+      "durationUs": 556103,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/planning/local_comparison_test.exs": {
+      "durationUs": 285511,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/planning/mapping_confirmation_test.exs": {
+      "durationUs": 16134,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/planning/planning_test.exs": {
+      "durationUs": 103969,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/process_test.exs": {
+      "durationUs": 4584,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/reconciliation_test.exs": {
+      "durationUs": 774421,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import/unit_writer_test.exs": {
+      "durationUs": 1026631,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import_entry_test.exs": {
+      "durationUs": 225270,
+      "samples": 3
+    },
+    "test/groupher_server/cms/import_flow_test.exs": {
+      "durationUs": 10475996,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/admission_concurrency_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/async_analysis_test.exs": {
+      "durationUs": 1286791,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/async_dimensions_test.exs": {
+      "durationUs": 805914,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/async_dispatch_test.exs": {
+      "durationUs": 367895,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/async_effects_test.exs": {
+      "durationUs": 2329063,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/async_model_test.exs": {
+      "durationUs": 111069,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/async_post_command_test.exs": {
+      "durationUs": 328593,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/async_publication_test.exs": {
+      "durationUs": 7016387,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/async_runtime_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/command_result_test.exs": {
+      "durationUs": 432627,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/comment_outbox_context_test.exs": {
+      "durationUs": 721987,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/dispatcher_readiness_test.exs": {
+      "durationUs": 472779,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/effect_entry_test.exs": {
+      "durationUs": 130017,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/emotion_test.exs": {
+      "durationUs": 9387,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/interaction_protocol_concurrency_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/interaction_protocol_test.exs": {
+      "durationUs": 2594756,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/interaction_work_test.exs": {
+      "durationUs": 648309,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/member_preview_concurrency_test.exs": {
+      "durationUs": 457789,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/member_previews_test.exs": {
+      "durationUs": 1591756,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/model_test.exs": {
+      "durationUs": 7997,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/notification_assembly_test.exs": {
+      "durationUs": 330496,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/post_upvote_audit_test.exs": {
+      "durationUs": 339908,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/post_upvote_clock_test.exs": {
+      "durationUs": 167593,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/post_upvote_delivery_test.exs": {
+      "durationUs": 915924,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/projection_query_test.exs": {
+      "durationUs": 1385126,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/projection_test.exs": {
+      "durationUs": 1810673,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/recovery_safety_test.exs": {
+      "durationUs": 1178005,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/roaring_bitmap_test.exs": {
+      "durationUs": 9484,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/scope_test.exs": {
+      "durationUs": 23091,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/snapshot_members_test.exs": {
+      "durationUs": 773651,
+      "samples": 3
+    },
+    "test/groupher_server/cms/interactions/view_events_test.exs": {
+      "durationUs": 1745367,
+      "samples": 3
+    },
+    "test/groupher_server/cms/logs_test.exs": {
+      "durationUs": 933808,
+      "samples": 3
+    },
+    "test/groupher_server/cms/marker_test.exs": {
+      "durationUs": 5070,
+      "samples": 3
+    },
+    "test/groupher_server/cms/mentions_comment_scope_test.exs": {
+      "durationUs": 1118679,
+      "samples": 3
+    },
+    "test/groupher_server/cms/mentions_comment_write_test.exs": {
+      "durationUs": 300868,
+      "samples": 3
+    },
+    "test/groupher_server/cms/mentions_current_contract_test.exs": {
+      "durationUs": 1448441,
+      "samples": 3
+    },
+    "test/groupher_server/cms/mentions_doc_comment_joint_test.exs": {
+      "durationUs": 3126675,
+      "samples": 3
+    },
+    "test/groupher_server/cms/mentions_graph_query_plan_test.exs": {
+      "durationUs": 40985,
+      "samples": 3
+    },
+    "test/groupher_server/cms/mentions_graph_query_test.exs": {
+      "durationUs": 1212274,
+      "samples": 3
+    },
+    "test/groupher_server/cms/mentions_mg0_test.exs": {
+      "durationUs": 25383,
+      "samples": 3
+    },
+    "test/groupher_server/cms/mentions_mg1_projection_test.exs": {
+      "durationUs": 54501,
+      "samples": 3
+    },
+    "test/groupher_server/cms/mentions_mg1_storage_test.exs": {
+      "durationUs": 363478,
+      "samples": 3
+    },
+    "test/groupher_server/cms/mentions_mg1_test.exs": {
+      "durationUs": 2502885,
+      "samples": 3
+    },
+    "test/groupher_server/cms/mentions_mg2_test.exs": {
+      "durationUs": 864377,
+      "samples": 3
+    },
+    "test/groupher_server/cms/mentions_notification_cutover_test.exs": {
+      "durationUs": 888643,
+      "samples": 3
+    },
+    "test/groupher_server/cms/mentions_real_test.exs": {
+      "durationUs": 3023106,
+      "samples": 3
+    },
+    "test/groupher_server/cms/model/bg_config_validator_test.exs": {
+      "durationUs": 3016,
+      "samples": 3
+    },
+    "test/groupher_server/cms/model/review_block_test.exs": {
+      "durationUs": 133,
+      "samples": 3
+    },
+    "test/groupher_server/cms/models/embeds/dashboard/layout_test.exs": {
+      "durationUs": 16396,
+      "samples": 3
+    },
+    "test/groupher_server/cms/models/embeds/user_test.exs": {
+      "durationUs": 5130,
+      "samples": 3
+    },
+    "test/groupher_server/cms/outbox_dedupe_test.exs": {
+      "durationUs": 2784,
+      "samples": 3
+    },
+    "test/groupher_server/cms/outbox_directed_management_test.exs": {
+      "durationUs": 152027,
+      "samples": 3
+    },
+    "test/groupher_server/cms/outbox_dispatcher_test.exs": {
+      "durationUs": 347300,
+      "samples": 3
+    },
+    "test/groupher_server/cms/outbox_event_owners_test.exs": {
+      "durationUs": 948640,
+      "samples": 3
+    },
+    "test/groupher_server/cms/outbox_owner_recovery_safety_test.exs": {
+      "durationUs": 1147678,
+      "samples": 3
+    },
+    "test/groupher_server/cms/outbox_recovery_concurrency_test.exs": {
+      "durationUs": 32435,
+      "samples": 3
+    },
+    "test/groupher_server/cms/outbox_recovery_contract_test.exs": {
+      "durationUs": 235418,
+      "samples": 3
+    },
+    "test/groupher_server/cms/outbox_recovery_test.exs": {
+      "durationUs": 83068,
+      "samples": 3
+    },
+    "test/groupher_server/cms/outbox_schedule_check_test.exs": {
+      "durationUs": 436998,
+      "samples": 3
+    },
+    "test/groupher_server/cms/outbox_test.exs": {
+      "durationUs": 154690,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/article_co_author_concurrency_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/article_co_author_test.exs": {
+      "durationUs": 105962,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/authorization_test.exs": {
+      "durationUs": 4440,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/catalog_parity_test.exs": {
+      "durationUs": 131610,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/catalog_test.exs": {
+      "durationUs": 29,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/community_admin_concurrency_test.exs": {
+      "durationUs": 166862,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/community_admin_test.exs": {
+      "durationUs": 94395,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/community_admission_review_test.exs": {
+      "durationUs": 133369,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/community_facts_graphql_test.exs": {
+      "durationUs": 26643,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/gate_action_contract_test.exs": {
+      "durationUs": 760,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/global_concurrency_test.exs": {
+      "durationUs": 211772,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/global_facts_graphql_test.exs": {
+      "durationUs": 7287,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/global_facts_test.exs": {
+      "durationUs": 26204,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/global_passport_test.exs": {
+      "durationUs": 9670,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/loaded_scope_test.exs": {
+      "durationUs": 141760,
+      "samples": 3
+    },
+    "test/groupher_server/cms/passport/trash_read_review_test.exs": {
+      "durationUs": 204253,
+      "samples": 3
+    },
+    "test/groupher_server/cms/pipeline_graph_test.exs": {
+      "durationUs": 105241,
+      "samples": 3
+    },
+    "test/groupher_server/cms/pipeline_static_check_test.exs": {
+      "durationUs": 8731214,
+      "samples": 3
+    },
+    "test/groupher_server/cms/polymorphic_article_writes_test.exs": {
+      "durationUs": 271266,
+      "samples": 3
+    },
+    "test/groupher_server/cms/press/invalidation_test.exs": {
+      "durationUs": 1058837,
+      "samples": 3
+    },
+    "test/groupher_server/cms/press/projection_test.exs": {
+      "durationUs": 963191,
+      "samples": 3
+    },
+    "test/groupher_server/cms/press_test.exs": {
+      "durationUs": 8722836,
+      "samples": 3
+    },
+    "test/groupher_server/cms/query_builder_test.exs": {
+      "durationUs": 494800,
+      "samples": 3
+    },
+    "test/groupher_server/cms/read_path_sql_test.exs": {
+      "durationUs": 296424,
+      "samples": 3
+    },
+    "test/groupher_server/cms/request_detail_test.exs": {
+      "durationUs": 81245,
+      "samples": 3
+    },
+    "test/groupher_server/cms/request_facts_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/review_decision_test.exs": {
+      "durationUs": 1823134,
+      "samples": 3
+    },
+    "test/groupher_server/cms/review_recovery_test.exs": {
+      "durationUs": 774916,
+      "samples": 3
+    },
+    "test/groupher_server/cms/review_regression_test.exs": {
+      "durationUs": 2189758,
+      "samples": 3
+    },
+    "test/groupher_server/cms/review_source_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/search/search_test.exs": {
+      "durationUs": 209892,
+      "samples": 3
+    },
+    "test/groupher_server/cms/search_artiments/artiment_test.exs": {
+      "durationUs": 14041,
+      "samples": 3
+    },
+    "test/groupher_server/cms/search_artiments/documents_test.exs": {
+      "durationUs": 2794100,
+      "samples": 3
+    },
+    "test/groupher_server/cms/search_artiments/outbox_test.exs": {
+      "durationUs": 570835,
+      "samples": 3
+    },
+    "test/groupher_server/cms/search_artiments/revisions_test.exs": {
+      "durationUs": 3693512,
+      "samples": 3
+    },
+    "test/groupher_server/cms/seeds/wallpaper_test.exs": {
+      "durationUs": 224328,
+      "samples": 3
+    },
+    "test/groupher_server/cms/shadow_sync_test.exs": {
+      "durationUs": 111170,
+      "samples": 3
+    },
+    "test/groupher_server/cms/snapshot/members_test.exs": {
+      "durationUs": 5885,
+      "samples": 3
+    },
+    "test/groupher_server/cms/snapshot_test.exs": {
+      "durationUs": 585566,
+      "samples": 3
+    },
+    "test/groupher_server/cms/tickets/activity_migration_test.exs": {
+      "durationUs": 1157576,
+      "samples": 3
+    },
+    "test/groupher_server/cms/tickets/commands/mutate_test.exs": {
+      "durationUs": 17194385,
+      "samples": 3
+    },
+    "test/groupher_server/cms/tickets/effect_entry_test.exs": {
+      "durationUs": 116861,
+      "samples": 3
+    },
+    "test/groupher_server/cms/tickets/feedback_rebuild_test.exs": {
+      "durationUs": 6267921,
+      "samples": 3
+    },
+    "test/groupher_server/cms/tickets/interaction_events_test.exs": {
+      "durationUs": 829052,
+      "samples": 3
+    },
+    "test/groupher_server/cms/tickets/migration_preflight_test.exs": {
+      "durationUs": 1117,
+      "samples": 3
+    },
+    "test/groupher_server/cms/tickets/mixed_interaction_test.exs": {
+      "durationUs": 3170019,
+      "samples": 3
+    },
+    "test/groupher_server/cms/tickets/notice_delivery_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/cms/tickets/source_feedback_test.exs": {
+      "durationUs": 24147058,
+      "samples": 3
+    },
+    "test/groupher_server/cms/view_tracker/config_test.exs": {
+      "durationUs": 95,
+      "samples": 3
+    },
+    "test/groupher_server/cms/view_tracker/postgres_lock_test.exs": {
+      "durationUs": 459715,
+      "samples": 3
+    },
+    "test/groupher_server/cms/wallpaper_test.exs": {
+      "durationUs": 150631,
+      "samples": 3
+    },
+    "test/groupher_server/cms/widget_item_edits_test.exs": {
+      "durationUs": 974565,
+      "samples": 3
+    },
+    "test/groupher_server/context_facade_naming_test.exs": {
+      "durationUs": 50,
+      "samples": 3
+    },
+    "test/groupher_server/credo/no_direct_domain_front_desk_test.exs": {
+      "durationUs": 42565,
+      "samples": 3
+    },
+    "test/groupher_server/credo/no_direct_orm_in_transport_test.exs": {
+      "durationUs": 27717,
+      "samples": 3
+    },
+    "test/groupher_server/credo/no_direct_repo_in_boundaries_test.exs": {
+      "durationUs": 29120,
+      "samples": 3
+    },
+    "test/groupher_server/credo/no_external_effects_in_commands_test.exs": {
+      "durationUs": 27532,
+      "samples": 3
+    },
+    "test/groupher_server/credo/no_wrapped_inline_do_test.exs": {
+      "durationUs": 34237,
+      "samples": 3
+    },
+    "test/groupher_server/error_cat_test.exs": {
+      "durationUs": 32843,
+      "samples": 3
+    },
+    "test/groupher_server/event_hub_batch_test.exs": {
+      "durationUs": 592988,
+      "samples": 3
+    },
+    "test/groupher_server/event_hub_import_dispatch_test.exs": {
+      "durationUs": 68525,
+      "samples": 3
+    },
+    "test/groupher_server/event_hub_persist_test.exs": {
+      "durationUs": 59698,
+      "samples": 3
+    },
+    "test/groupher_server/event_hub_protection_test.exs": {
+      "durationUs": 376722,
+      "samples": 3
+    },
+    "test/groupher_server/event_hub_queue_test.exs": {
+      "durationUs": 577784,
+      "samples": 3
+    },
+    "test/groupher_server/event_hub_recovery_test.exs": {
+      "durationUs": 12099,
+      "samples": 3
+    },
+    "test/groupher_server/event_hub_retention_test.exs": {
+      "durationUs": 16375,
+      "samples": 3
+    },
+    "test/groupher_server/event_hub_test.exs": {
+      "durationUs": 4683997,
+      "samples": 3
+    },
+    "test/groupher_server/event_hub_wakeup_test.exs": {
+      "durationUs": 1331335,
+      "samples": 3
+    },
+    "test/groupher_server/event_hub_work_test.exs": {
+      "durationUs": 12046913,
+      "samples": 3
+    },
+    "test/groupher_server/jobs/non_command_write_jobs_test.exs": {
+      "durationUs": 31484,
+      "samples": 3
+    },
+    "test/groupher_server/jobs_test.exs": {
+      "durationUs": 30131,
+      "samples": 3
+    },
+    "test/groupher_server/managed_database_target_test.exs": {
+      "durationUs": 2225,
+      "samples": 3
+    },
+    "test/groupher_server/managed_publish_config_test.exs": {
+      "durationUs": 92,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/attribution_test.exs": {
+      "durationUs": 12135,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/delivery_admission_test.exs": {
+      "durationUs": 7747,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/delivery_attempt_test.exs": {
+      "durationUs": 15593,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/delivery_disclosure_test.exs": {
+      "durationUs": 9986,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/delivery_freeze_race_test.exs": {
+      "durationUs": 22100,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/delivery_impact_test.exs": {
+      "durationUs": 24948,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/delivery_route_test.exs": {
+      "durationUs": 161115,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/delivery_schedule_test.exs": {
+      "durationUs": 3864,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/delivery_store_test.exs": {
+      "durationUs": 987046,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/delivery_window_test.exs": {
+      "durationUs": 15672,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/direct_preferences_test.exs": {
+      "durationUs": 5307,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/email_preferences_test.exs": {
+      "durationUs": 15813,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/email_private_topic_test.exs": {
+      "durationUs": 6623342,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/email_queue_test.exs": {
+      "durationUs": 90420,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/email_source_joint_test.exs": {
+      "durationUs": 4899743,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/first_publication_test.exs": {
+      "durationUs": 477113,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/inbox_event_cutover_test.exs": {
+      "durationUs": 2376564,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/interaction_inbox_test.exs": {
+      "durationUs": 1449332,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/mention_test.exs": {
+      "durationUs": 1059466,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/message_concurrency_test.exs": {
+      "durationUs": 215740,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/message_facts_test.exs": {
+      "durationUs": 242143,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/notice_contract_test.exs": {
+      "durationUs": 10298,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/notice_test.exs": {
+      "durationUs": 1344661,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/notification_access_test.exs": {
+      "durationUs": 33837,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/notification_attribution_test.exs": {
+      "durationUs": 1269577,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/notification_race_test.exs": {
+      "durationUs": 557618,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/notification_scan_test.exs": {
+      "durationUs": 2299271,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/notification_snapshot_test.exs": {
+      "durationUs": 756708,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/notification_store_test.exs": {
+      "durationUs": 1181710,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/notification_terminal_test.exs": {
+      "durationUs": 315297,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/notification_test.exs": {
+      "durationUs": 1384988,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/pagi_test.exs": {
+      "durationUs": 198289,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/post_inbox_test.exs": {
+      "durationUs": 47033,
+      "samples": 3
+    },
+    "test/groupher_server/messaging/tag_inbox_test.exs": {
+      "durationUs": 5420757,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/api/buckets_test.exs": {
+      "durationUs": 17135,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/api/measurement_test.exs": {
+      "durationUs": 347110,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/api/persist_test.exs": {
+      "durationUs": 79068,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/api/plug_stats_replay_test.exs": {
+      "durationUs": 1643406,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/api/query_performance_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/api/scale_evidence_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/api/stats_test.exs": {
+      "durationUs": 479321,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/api/workflow_test.exs": {
+      "durationUs": 338694,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/api_detector_contract_test.exs": {
+      "durationUs": 30444,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/api_detector_test.exs": {
+      "durationUs": 329685,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/api_findings_integration_test.exs": {
+      "durationUs": 379247,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/api_freshness_review_test.exs": {
+      "durationUs": 125044,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/attempt_v3_test.exs": {
+      "durationUs": 19460,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/collection_test.exs": {
+      "durationUs": 60142,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/coverage_review_test.exs": {
+      "durationUs": 84,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/detector_metadata_v3_test.exs": {
+      "durationUs": 115218,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/environment_test.exs": {
+      "durationUs": 225,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/finding_query_v3_test.exs": {
+      "durationUs": 89101,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/findings_test.exs": {
+      "durationUs": 3269695,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/lifecycle_persistence_v3_test.exs": {
+      "durationUs": 4419668,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/lifecycle_v3_test.exs": {
+      "durationUs": 8463,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/logs_lifecycle_round3_test.exs": {
+      "durationUs": 55624,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/mcp_call_contract_test.exs": {
+      "durationUs": 13734,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/mcp_collector_health_test.exs": {
+      "durationUs": 40738,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/mcp_detector_judgements_test.exs": {
+      "durationUs": 40164,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/mcp_evidence_upgrade_test.exs": {
+      "durationUs": 31648,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/mcp_findings_test.exs": {
+      "durationUs": 715384,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/mcp_frontier_round4_test.exs": {
+      "durationUs": 1390804,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/mcp_job_coverage_review_test.exs": {
+      "durationUs": 1591695,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/mcp_producer_health_test.exs": {
+      "durationUs": 11383,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/mcp_product_test.exs": {
+      "durationUs": 397612,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/mcp_retention_round3_test.exs": {
+      "durationUs": 17397,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/mcp_review_regression_test.exs": {
+      "durationUs": 96836,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/mcp_scheduler_upgrade_round3_test.exs": {
+      "durationUs": 427794,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/retention_test.exs": {
+      "durationUs": 39207,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/scopes_test.exs": {
+      "durationUs": 104650,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/source_health_test.exs": {
+      "durationUs": 848,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/summary_runtime_test.exs": {
+      "durationUs": 67389,
+      "samples": 3
+    },
+    "test/groupher_server/monitor/summary_v3_test.exs": {
+      "durationUs": 25674,
+      "samples": 3
+    },
+    "test/groupher_server/pagi/config_test.exs": {
+      "durationUs": 13337,
+      "samples": 3
+    },
+    "test/groupher_server/pagi/params_test.exs": {
+      "durationUs": 8566,
+      "samples": 3
+    },
+    "test/groupher_server/production_seed/acceptance_test.exs": {
+      "durationUs": 7188941,
+      "samples": 3
+    },
+    "test/groupher_server/production_seed/cleanup_concurrency_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/production_seed/privileges_concurrency_test.exs": {
+      "durationUs": 114793,
+      "samples": 3
+    },
+    "test/groupher_server/production_seed/privileges_test.exs": {
+      "durationUs": 37641,
+      "samples": 3
+    },
+    "test/groupher_server/production_service_auth_config_test.exs": {
+      "durationUs": 37830,
+      "samples": 3
+    },
+    "test/groupher_server/public_cache/cloudflare_rate_limit_test.exs": {
+      "durationUs": 21573,
+      "samples": 3
+    },
+    "test/groupher_server/public_cache/delivery_config_test.exs": {
+      "durationUs": 30,
+      "samples": 3
+    },
+    "test/groupher_server/public_cache/directed_test.exs": {
+      "durationUs": 186715,
+      "samples": 3
+    },
+    "test/groupher_server/public_cache_tags_test.exs": {
+      "durationUs": 16374,
+      "samples": 3
+    },
+    "test/groupher_server/public_cache_test.exs": {
+      "durationUs": 216358,
+      "samples": 3
+    },
+    "test/groupher_server/release_test.exs": {
+      "durationUs": 7378,
+      "samples": 3
+    },
+    "test/groupher_server/repo_test.exs": {
+      "durationUs": 3429,
+      "samples": 3
+    },
+    "test/groupher_server/request_actor_test.exs": {
+      "durationUs": 33114,
+      "samples": 3
+    },
+    "test/groupher_server/review_bot/authorization_test.exs": {
+      "durationUs": 10951,
+      "samples": 3
+    },
+    "test/groupher_server/review_bot/community_config_test.exs": {
+      "durationUs": 115721,
+      "samples": 3
+    },
+    "test/groupher_server/review_bot/config_model_test.exs": {
+      "durationUs": 4421,
+      "samples": 3
+    },
+    "test/groupher_server/review_bot/media_test.exs": {
+      "durationUs": 38584,
+      "samples": 3
+    },
+    "test/groupher_server/search/comment_index_test.exs": {
+      "durationUs": 813462,
+      "samples": 3
+    },
+    "test/groupher_server/search/directory_test.exs": {
+      "durationUs": 69374,
+      "samples": 3
+    },
+    "test/groupher_server/search/documents_test.exs": {
+      "durationUs": 176236,
+      "samples": 3
+    },
+    "test/groupher_server/search/event_hub_index_test.exs": {
+      "durationUs": 227848,
+      "samples": 3
+    },
+    "test/groupher_server/search/execution_test.exs": {
+      "durationUs": 95574,
+      "samples": 3
+    },
+    "test/groupher_server/search/index_ownership_test.exs": {
+      "durationUs": 191706,
+      "samples": 3
+    },
+    "test/groupher_server/search/legacy_cutover_test.exs": {
+      "durationUs": 5848465,
+      "samples": 3
+    },
+    "test/groupher_server/search/logs_test.exs": {
+      "durationUs": 220123,
+      "samples": 3
+    },
+    "test/groupher_server/search/match_direct_test.exs": {
+      "durationUs": 4283634,
+      "samples": 3
+    },
+    "test/groupher_server/search/match_topic_contract_test.exs": {
+      "durationUs": 506660,
+      "samples": 3
+    },
+    "test/groupher_server/search/pagination_test.exs": {
+      "durationUs": 20516,
+      "samples": 3
+    },
+    "test/groupher_server/search/private_topic_test.exs": {
+      "durationUs": 190599,
+      "samples": 3
+    },
+    "test/groupher_server/search/source_joint_test.exs": {
+      "durationUs": 4654753,
+      "samples": 3
+    },
+    "test/groupher_server/search/stale_index_test.exs": {
+      "durationUs": 1070410,
+      "samples": 3
+    },
+    "test/groupher_server/search/structured_test.exs": {
+      "durationUs": 2351725,
+      "samples": 3
+    },
+    "test/groupher_server/search/switch_proof_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/seeds/articles_test.exs": {
+      "durationUs": 1365393,
+      "samples": 3
+    },
+    "test/groupher_server/seeds/clean_up_test.exs": {
+      "durationUs": 1059,
+      "samples": 3
+    },
+    "test/groupher_server/seeds/comments_test.exs": {
+      "durationUs": 887555,
+      "samples": 3
+    },
+    "test/groupher_server/seeds/communities_test.exs": {
+      "durationUs": 18036,
+      "samples": 3
+    },
+    "test/groupher_server/seeds/delete_full_community_test.exs": {
+      "durationUs": 4457559,
+      "samples": 3
+    },
+    "test/groupher_server/seeds/domain_test.exs": {
+      "durationUs": 5569,
+      "samples": 3
+    },
+    "test/groupher_server/seeds/full_community_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/groupher_server/seeds/lite_home_test.exs": {
+      "durationUs": 1319549,
+      "samples": 3
+    },
+    "test/groupher_server/seeds/tags_test.exs": {
+      "durationUs": 48253,
+      "samples": 3
+    },
+    "test/groupher_server_web/api_findings_scope_matrix_test.exs": {
+      "durationUs": 446782,
+      "samples": 3
+    },
+    "test/groupher_server_web/api_observation_query_test.exs": {
+      "durationUs": 91206,
+      "samples": 3
+    },
+    "test/groupher_server_web/api_observation_test.exs": {
+      "durationUs": 1755150,
+      "samples": 3
+    },
+    "test/groupher_server_web/api_stats_query_test.exs": {
+      "durationUs": 50762,
+      "samples": 3
+    },
+    "test/groupher_server_web/context_browser_session_test.exs": {
+      "durationUs": 19965,
+      "samples": 3
+    },
+    "test/groupher_server_web/context_request_actor_test.exs": {
+      "durationUs": 72966,
+      "samples": 3
+    },
+    "test/groupher_server_web/context_service_auth_test.exs": {
+      "durationUs": 1256668,
+      "samples": 3
+    },
+    "test/groupher_server_web/controller/health_test.exs": {
+      "durationUs": 2751,
+      "samples": 3
+    },
+    "test/groupher_server_web/controller/og_test.exs": {
+      "durationUs": 28884,
+      "samples": 3
+    },
+    "test/groupher_server_web/credential_actions_test.exs": {
+      "durationUs": 157231,
+      "samples": 3
+    },
+    "test/groupher_server_web/credentials_concurrency_test.exs": {
+      "durationUs": 470441,
+      "samples": 3
+    },
+    "test/groupher_server_web/credentials_test.exs": {
+      "durationUs": 8979002,
+      "samples": 3
+    },
+    "test/groupher_server_web/doc_asset_test.exs": {
+      "durationUs": 7386,
+      "samples": 3
+    },
+    "test/groupher_server_web/doc_export_test.exs": {
+      "durationUs": 37795,
+      "samples": 3
+    },
+    "test/groupher_server_web/error_response_test.exs": {
+      "durationUs": 41949,
+      "samples": 3
+    },
+    "test/groupher_server_web/graphql/complexity_limit_test.exs": {
+      "durationUs": 1155723,
+      "samples": 3
+    },
+    "test/groupher_server_web/graphql/complexity_replay_test.exs": {
+      "durationUs": 346690,
+      "samples": 3
+    },
+    "test/groupher_server_web/graphql_playground_test.exs": {
+      "durationUs": 1245218,
+      "samples": 3
+    },
+    "test/groupher_server_web/graphql_transport_test.exs": {
+      "durationUs": 840702,
+      "samples": 3
+    },
+    "test/groupher_server_web/mcp_discovery_experiment_test.exs": {
+      "durationUs": 1071346,
+      "samples": 3
+    },
+    "test/groupher_server_web/mcp_monitor_test.exs": {
+      "durationUs": 297718,
+      "samples": 3
+    },
+    "test/groupher_server_web/mcp_oauth_e2e_test.exs": {
+      "durationUs": 5407815,
+      "samples": 3
+    },
+    "test/groupher_server_web/mcp_quota_test.exs": {
+      "durationUs": 39928,
+      "samples": 3
+    },
+    "test/groupher_server_web/middleware/browser_csrf_test.exs": {
+      "durationUs": 1699,
+      "samples": 3
+    },
+    "test/groupher_server_web/middleware/changeset_errors_test.exs": {
+      "durationUs": 19240,
+      "samples": 3
+    },
+    "test/groupher_server_web/middleware/conditional_service_scope_test.exs": {
+      "durationUs": 31425,
+      "samples": 3
+    },
+    "test/groupher_server_web/middleware/credential_field_audit_test.exs": {
+      "durationUs": 9924,
+      "samples": 3
+    },
+    "test/groupher_server_web/middleware/delegated_scope_test.exs": {
+      "durationUs": 29153,
+      "samples": 3
+    },
+    "test/groupher_server_web/middleware/errorcat_chain_test.exs": {
+      "durationUs": 73425,
+      "samples": 3
+    },
+    "test/groupher_server_web/middleware/general_error_test.exs": {
+      "durationUs": 23727,
+      "samples": 3
+    },
+    "test/groupher_server_web/middleware/passport_test.exs": {
+      "durationUs": 236798,
+      "samples": 3
+    },
+    "test/groupher_server_web/middleware/service_identity_middleware_test.exs": {
+      "durationUs": 41108,
+      "samples": 3
+    },
+    "test/groupher_server_web/middleware/service_scope_test.exs": {
+      "durationUs": 27078,
+      "samples": 3
+    },
+    "test/groupher_server_web/monitor_review_scope_test.exs": {
+      "durationUs": 90046,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/accounts/account_test.exs": {
+      "durationUs": 13127,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/accounts/collect_folder_test.exs": {
+      "durationUs": 1182680,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/accounts/fans_test.exs": {
+      "durationUs": 52847,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/accounts/oauth_test.exs": {
+      "durationUs": 90470,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/analysis/contribution_test.exs": {
+      "durationUs": 410135,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/article_community/blog_test.exs": {
+      "durationUs": 902405,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/article_community/changelog_test.exs": {
+      "durationUs": 839749,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/article_community/doc_test.exs": {
+      "durationUs": 222324,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/article_community/post_test.exs": {
+      "durationUs": 667383,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/articles/blog_emotion_test.exs": {
+      "durationUs": 160652,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/articles/changelog_emotion_test.exs": {
+      "durationUs": 209808,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/articles/community_admission_conflict_test.exs": {
+      "durationUs": 252441,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/articles/doc_boundary_test.exs": {
+      "durationUs": 429207,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/articles/doc_emotion_test.exs": {
+      "durationUs": 530250,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/articles/post_cat_status_test.exs": {
+      "durationUs": 123269,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/articles/post_emotion_test.exs": {
+      "durationUs": 944897,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/articles/working_copy_api_contract_test.exs": {
+      "durationUs": 390811,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/command_receipt_retry_test.exs": {
+      "durationUs": 509147,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/comments/article_comment_notice_test.exs": {
+      "durationUs": 1447004,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/comments/blog_comment_test.exs": {
+      "durationUs": 3033718,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/comments/changelog_comment_test.exs": {
+      "durationUs": 2893368,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/comments/contribution_replay_test.exs": {
+      "durationUs": 659029,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/comments/doc_comment_test.exs": {
+      "durationUs": 3988096,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/comments/doc_contribution_notice_joint_test.exs": {
+      "durationUs": 1267377,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/comments/post_comment_spec_test.exs": {
+      "durationUs": 678845,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/comments/post_comment_test.exs": {
+      "durationUs": 2913876,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/community_admin_requests_test.exs": {
+      "durationUs": 115527,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/community_subscription_test.exs": {
+      "durationUs": 273713,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/community_tags/blog_reindex_tag_test.exs": {
+      "durationUs": 174515,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/community_tags/blog_set_tag_test.exs": {
+      "durationUs": 230916,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/community_tags/blog_tag_crud_test.exs": {
+      "durationUs": 131865,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/community_tags/changelog_reindex_tag_test.exs": {
+      "durationUs": 139894,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/community_tags/changelog_set_tag_test.exs": {
+      "durationUs": 141364,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/community_tags/changelog_tag_crud_test.exs": {
+      "durationUs": 163209,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/community_tags/doc_reindex_tag_test.exs": {
+      "durationUs": 252229,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/community_tags/doc_set_tag_test.exs": {
+      "durationUs": 451721,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/community_tags/doc_tag_crud_test.exs": {
+      "durationUs": 202211,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/community_tags/post_reindex_tag_test.exs": {
+      "durationUs": 286956,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/community_tags/post_set_tag_test.exs": {
+      "durationUs": 175691,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/community_tags/post_tag_crud_test.exs": {
+      "durationUs": 403705,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/crud_test.exs": {
+      "durationUs": 528684,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/dashboard_test.exs": {
+      "durationUs": 462835,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/dashboard_theme_test.exs": {
+      "durationUs": 369759,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/manager_test.exs": {
+      "durationUs": 257522,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/publish_throttle_test.exs": {
+      "durationUs": 661836,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/sink/blog_sink_test.exs": {
+      "durationUs": 330771,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/sink/changelog_sink_test.exs": {
+      "durationUs": 382868,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/sink/doc_sink_test.exs": {
+      "durationUs": 908172,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/sink/post_sink_test.exs": {
+      "durationUs": 204235,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/trash_test.exs": {
+      "durationUs": 357079,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/upvotes/blog_upvote_test.exs": {
+      "durationUs": 307984,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/upvotes/changelog_upvote_test.exs": {
+      "durationUs": 403841,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/upvotes/doc_upvote_test.exs": {
+      "durationUs": 740781,
+      "samples": 3
+    },
+    "test/groupher_server_web/mutation/cms/upvotes/post_upvote_test.exs": {
+      "durationUs": 1183370,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/account_test.exs": {
+      "durationUs": 506217,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/achievement_test.exs": {
+      "durationUs": 474640,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/colleced_articles_test.exs": {
+      "durationUs": 3187955,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/fans_test.exs": {
+      "durationUs": 192772,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/inbox_cutover_test.exs": {
+      "durationUs": 5364429,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/inbox_detail_test.exs": {
+      "durationUs": 7767821,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/mailbox_test.exs": {
+      "durationUs": 30116,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/publish/published_blogs_test.exs": {
+      "durationUs": 845410,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/publish/published_changelogs_test.exs": {
+      "durationUs": 673768,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/publish/published_docs_test.exs": {
+      "durationUs": 1420214,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/publish/published_posts_test.exs": {
+      "durationUs": 473118,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/search_test.exs": {
+      "durationUs": 20912,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/topic_inbox_joint_test.exs": {
+      "durationUs": 34619145,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/upvotes_blogs_test.exs": {
+      "durationUs": 2437756,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/upvotes_changelogs_test.exs": {
+      "durationUs": 1986572,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/upvotes_docs_test.exs": {
+      "durationUs": 7014005,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/accounts/upvotes_posts_test.exs": {
+      "durationUs": 2875326,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/analysis_test.exs": {
+      "durationUs": 701490,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/article_activity_acceptance_test.exs": {
+      "durationUs": 165682,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/collects/blog_collect_test.exs": {
+      "durationUs": 464807,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/collects/changelog_collect_test.exs": {
+      "durationUs": 100383,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/collects/doc_collect_test.exs": {
+      "durationUs": 206726,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/collects/post_collect_test.exs": {
+      "durationUs": 138681,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/community_trash_test.exs": {
+      "durationUs": 270698,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/list/kanban_test.exs": {
+      "durationUs": 88921,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/list/paged_blogs_test.exs": {
+      "durationUs": 14180263,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/list/paged_changelogs_test.exs": {
+      "durationUs": 10634216,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/list/paged_docs_test.exs": {
+      "durationUs": 14922867,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/list/paged_posts_test.exs": {
+      "durationUs": 10379710,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/read/blog_test.exs": {
+      "durationUs": 332895,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/read/changelog_test.exs": {
+      "durationUs": 409854,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/read/doc_test.exs": {
+      "durationUs": 741800,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/read/post_test.exs": {
+      "durationUs": 435918,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/upvotes/blog_upvote_test.exs": {
+      "durationUs": 94948,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/upvotes/changelog_upvote_test.exs": {
+      "durationUs": 62726,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/upvotes/doc_upvote_test.exs": {
+      "durationUs": 146056,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/articles/upvotes/post_upvote_test.exs": {
+      "durationUs": 78115,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/artiment_mentions_test.exs": {
+      "durationUs": 14252296,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/assets_test.exs": {
+      "durationUs": 237582,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/cms_test.exs": {
+      "durationUs": 1066085,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/comments/blog_comment_test.exs": {
+      "durationUs": 6547473,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/comments/changelog_comment_test.exs": {
+      "durationUs": 10377987,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/comments/comment_body_sql_test.exs": {
+      "durationUs": 1395016,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/comments/doc_comment_test.exs": {
+      "durationUs": 8716139,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/comments/post_comment_test.exs": {
+      "durationUs": 7189526,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/community_activity_test.exs": {
+      "durationUs": 159577,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/community_findings_test.exs": {
+      "durationUs": 109702,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/community_logger_test.exs": {
+      "durationUs": 226251,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/community_meta_test.exs": {
+      "durationUs": 553956,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/community_tag_groups_test.exs": {
+      "durationUs": 163913,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/doc_cover_test.exs": {
+      "durationUs": 34398,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/docs_collections_test.exs": {
+      "durationUs": 2270940,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/import_test.exs": {
+      "durationUs": 955225,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/interactions/member_preview_test.exs": {
+      "durationUs": 611591,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/interactions/projection_contract_test.exs": {
+      "durationUs": 977994,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/member_preview_cache_test.exs": {
+      "durationUs": 1706524,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/review_bot_config_test.exs": {
+      "durationUs": 111663,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/search_test.exs": {
+      "durationUs": 364382,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/cms/tickets_test.exs": {
+      "durationUs": 3638484,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/one_of_validation_test.exs": {
+      "durationUs": 369025,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/pagi/contract_test.exs": {
+      "durationUs": 572406,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/pagi_cost_test.exs": {
+      "durationUs": 666995,
+      "samples": 3
+    },
+    "test/groupher_server_web/query/pagination_contract_test.exs": {
+      "durationUs": 824888,
+      "samples": 3
+    },
+    "test/groupher_server_web/request_logger_test.exs": {
+      "durationUs": 5848,
+      "samples": 3
+    },
+    "test/groupher_server_web/resolvers/cms/docs_restore_target_test.exs": {
+      "durationUs": 217949,
+      "samples": 3
+    },
+    "test/groupher_server_web/resolvers/cms/history_origin_test.exs": {
+      "durationUs": 4574,
+      "samples": 3
+    },
+    "test/groupher_server_web/schema/article_co_author_contract_test.exs": {
+      "durationUs": 1116,
+      "samples": 3
+    },
+    "test/groupher_server_web/schema/article_co_author_execution_test.exs": {
+      "durationUs": 73510,
+      "samples": 3
+    },
+    "test/groupher_server_web/schema/article_hourly_upvotes_test.exs": {
+      "durationUs": 1249283,
+      "samples": 3
+    },
+    "test/groupher_server_web/schema/article_participation_test.exs": {
+      "durationUs": 2036609,
+      "samples": 3
+    },
+    "test/groupher_server_web/schema/common_article_author_test.exs": {
+      "durationUs": 3945,
+      "samples": 3
+    },
+    "test/groupher_server_web/schema/passport_action_contract_test.exs": {
+      "durationUs": 524958,
+      "samples": 3
+    },
+    "test/groupher_server_web/schema/private_article_stats_test.exs": {
+      "durationUs": 119061,
+      "samples": 3
+    },
+    "test/groupher_server_web/schema/public_contract_test.exs": {
+      "durationUs": 205574,
+      "samples": 3
+    },
+    "test/groupher_server_web/schema/review_bot_alert_wall_mutation_test.exs": {
+      "durationUs": 695034,
+      "samples": 3
+    },
+    "test/groupher_server_web/schema/review_bot_contract_test.exs": {
+      "durationUs": 95739,
+      "samples": 3
+    },
+    "test/groupher_server_web/service_auth_verifier_test.exs": {
+      "durationUs": 535339,
+      "samples": 3
+    },
+    "test/groupher_server_web/wallpaper_graphql_test.exs": {
+      "durationUs": 156991,
+      "samples": 3
+    },
+    "test/groupher_server_web/widget_installations_test.exs": {
+      "durationUs": 352294,
+      "samples": 3
+    },
+    "test/groupher_server_web/widget_post_visibility_test.exs": {
+      "durationUs": 1089102,
+      "samples": 3
+    },
+    "test/groupher_server_web/widget_public_test.exs": {
+      "durationUs": 3137312,
+      "samples": 3
+    },
+    "test/groupher_server_web/workspace_admission_test.exs": {
+      "durationUs": 47672,
+      "samples": 3
+    },
+    "test/helper/cache_test.exs": {
+      "durationUs": 391566,
+      "samples": 3
+    },
+    "test/helper/content_thumbnail_test.exs": {
+      "durationUs": 3296,
+      "samples": 3
+    },
+    "test/helper/datetime_test.exs": {
+      "durationUs": 13,
+      "samples": 3
+    },
+    "test/helper/guardian_browser_access_test.exs": {
+      "durationUs": 141356,
+      "samples": 3
+    },
+    "test/helper/guardian_browser_environment_isolation_test.exs": {
+      "durationUs": 2536,
+      "samples": 3
+    },
+    "test/helper/og_info_test.exs": {
+      "durationUs": 290722,
+      "samples": 3
+    },
+    "test/helper/orm/connection_config_test.exs": {
+      "durationUs": 3774,
+      "samples": 3
+    },
+    "test/helper/orm/pagi_cursor_codec_test.exs": {
+      "durationUs": 6405,
+      "samples": 3
+    },
+    "test/helper/orm/pagi_integration_test.exs": {
+      "durationUs": 30593,
+      "samples": 3
+    },
+    "test/helper/orm/pagi_test.exs": {
+      "durationUs": 28643,
+      "samples": 3
+    },
+    "test/helper/orm/pagi_window_test.exs": {
+      "durationUs": 17080,
+      "samples": 3
+    },
+    "test/helper/orm_upsert_test.exs": {
+      "durationUs": 5112,
+      "samples": 3
+    },
+    "test/helper/query_builder/baseline_test.exs": {
+      "durationUs": 2389451,
+      "samples": 3
+    },
+    "test/helper/query_builder/expression_test.exs": {
+      "durationUs": 6890,
+      "samples": 3
+    },
+    "test/helper/query_builder/sql_test.exs": {
+      "durationUs": 124673,
+      "samples": 3
+    },
+    "test/helper/query_builder/stats_filter_test.exs": {
+      "durationUs": 614345,
+      "samples": 3
+    },
+    "test/helper/slug_validator_test.exs": {
+      "durationUs": 3870,
+      "samples": 3
+    },
+    "test/helper/transaction_test.exs": {
+      "durationUs": 55607,
+      "samples": 3
+    },
+    "test/helper/url_safety_test.exs": {
+      "durationUs": 21077,
+      "samples": 3
+    },
+    "test/helper/utils_test.exs": {
+      "durationUs": 48038,
+      "samples": 3
+    },
+    "test/helper/validator/schema_test.exs": {
+      "durationUs": 14345,
+      "samples": 3
+    },
+    "test/performance/assets/references_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/background/event_hub_cost_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/background/event_hub_sql_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/background/outbox_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/background/projection_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/comments/emotions_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/comments/page_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/comments/votes_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/docs/release_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/graphql/n_plus_one_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/interaction_a8/fairness_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/interaction_a8/runtime_load_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/interaction_s2/consumer_cost_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/interaction_s3/entries_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/interaction_s3/serial_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/posts/collection_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/posts/detail_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/posts/lifecycle_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/posts/s1_serial_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/posts/view_tracking_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/posts/vote_load_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/posts/votes_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/posts/working_copy_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/search_s1_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/support/sql_capture_test.exs": {
+      "durationUs": 131782,
+      "samples": 3
+    },
+    "test/performance/support/sql_trace_test.exs": {
+      "durationUs": 86260,
+      "samples": 3
+    },
+    "test/performance/tickets/move_lock_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/tickets/move_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/tickets/publication_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/tickets/read_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/tickets/transition_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    },
+    "test/performance/workspace/initialize_test.exs": {
+      "durationUs": 0,
+      "samples": 3
+    }
+  }
+}

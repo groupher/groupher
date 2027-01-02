@@ -98,6 +98,14 @@ export function registryInventory(
     if (steps.length !== expected.length || !expected.every((step) => steps.includes(step)))
       errors.push(`Playwright scenario-step 注解与必需步骤清单不符 ${key}`)
   }
+  for (const entry of entries) {
+    const config = entry.checks?.e2e
+    if (config?.runtime)
+      for (const key of config.tests) {
+        const unit = browser.get(key)
+        if (unit) unit.runtime = config.runtime
+      }
+  }
   const units = {
     system: new Map(),
     e2e: browser,

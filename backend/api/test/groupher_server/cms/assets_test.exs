@@ -3,7 +3,13 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
 
   use GroupherServer.TestMate, async: false
 
-  alias GroupherServer.{CMS, Repo}
+  alias GroupherServer.{CMS, Repo, Test}
+  alias Test.CIPhase
+
+  setup context do
+    CIPhase.track(context, "assets.test")
+  end
+
   alias CMS.Assets.ThreadIdentity
   alias CMS.Hash
 
@@ -661,7 +667,10 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
                  community: community
                )
 
-      {result, queries} = capture_queries(fn -> CMS.Assets.usages(community, asset.id, user) end)
+      {result, queries} =
+        CIPhase.measure("assets.usages", fn ->
+          capture_queries(fn -> CMS.Assets.usages(community, asset.id, user) end)
+        end)
 
       assert {:ok, usages} = result
       assert Enum.frequencies_by(usages, & &1.lifecycle) == %{draft: 1, historical: 1}
@@ -815,24 +824,29 @@ defmodule GroupherServer.Test.CMS.AssetsTest do
           Ecto.UUID.generate()
         )
 
-      for index <- 1..101 do
-        %{article: article, working_copy: work} =
-          publish_post_in_next_window(community, user, index)
+      CIPhase.measure("assets.101.fixture", fn ->
+        for index <- 1..101 do
+          %{article: article, working_copy: work} =
+            publish_post_in_next_window(community, user, index)
 
-        assert work.article_id == article.id
-        assert work.scope_type == :default
-        assert work.scope_id == article.id
-        assert work.updated_by_id == user.id
+          assert work.article_id == article.id
+          assert work.scope_type == :default
+          assert work.scope_id == article.id
+          assert work.updated_by_id == user.id
 
-        attrs = %{
-          asset_refs: [%{usage: :attachment, asset_id: asset.id, block_id: "many-#{index}"}]
-        }
+          attrs = %{
+            asset_refs: [%{usage: :attachment, asset_id: asset.id, block_id: "many-#{index}"}]
+          }
 
-        assert {:ok, %{body: [_]}} =
-                 save_test_refs(article, community, work, attrs, user, work.revision)
-      end
+          assert {:ok, %{body: [_]}} =
+                   save_test_refs(article, community, work, attrs, user, work.revision)
+        end
+      end)
 
-      {result, queries} = capture_queries(fn -> CMS.Assets.usages(community, asset.id, user) end)
+      {result, queries} =
+        CIPhase.measure("assets.usages", fn ->
+          capture_queries(fn -> CMS.Assets.usages(community, asset.id, user) end)
+        end)
 
       assert {:ok, usages} = result
       assert length(usages) == 202

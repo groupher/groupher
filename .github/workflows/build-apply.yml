@@ -1,21 +1,14 @@
 name: Build frontend apply
 
 on:
-  pull_request:
-    paths:
-      - 'frontend/apply/**'
-      - 'frontend/core/**'
-      - 'frontend/icons/**'
-      - '!frontend/icons/app/**'
-      - '!frontend/icons/providers/**'
-      - '!frontend/icons/generated/svg/**'
-      - '!frontend/icons/logos/**'
-      - '!frontend/icons/artwork/**'
-      - '!frontend/icons/distribution/**'
-      - 'frontend/icons/distribution/paths.ts'
-      - 'frontend/icons/distribution/proxy.ts'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches:
       - dev
@@ -39,9 +32,6 @@ permissions:
 
 jobs:
   build:
-    concurrency:
-      group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 789 && format('ci-short-app-apply-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || format('ci-short-app-run-{0}-{1}', github.run_id, github.run_attempt) }}
-      queue: max
     name: Build apply
     runs-on: ubuntu-latest
 
@@ -57,7 +47,31 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build project
-        run: pnpm run build:prod:apply
+        id: build
+        run: VITE_GIT_COMMIT_SHA=$(git rev-parse --short HEAD) pnpm run build:prod:apply
 
       - name: Verify Site icon license
         run: cmp frontend/icons/generated/react/site/LICENSE.txt frontend/apply/.cloudflare/output/v1/workers/default/assets/icons/licenses/Site.txt
+
+      - name: Validate the exact production output without rebuilding
+        id: worker
+        if: steps.build.outcome == 'success'
+        working-directory: frontend/apply
+        run: bun x --bun --no-install cf deploy --prebuilt --dry-run --mode production
+
+      - name: Record build and Worker identities
+        if: always()
+        env:
+          CI_PLAN_ID: ${{ inputs.ci-plan-id }}
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_DOMAIN: builds
+          CI_TARGET: apply
+          CI_COMMAND_RESULTS: '{"build":"${{ steps.build.outcome }}","worker-dry-run":"${{ steps.worker.outcome }}"}'
+        run: node scripts/ci/frontend-receipt.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          overwrite: true
+          name: ci-builds-receipt-apply
+          path: .playwright/ci-receipts/builds-apply.json
+          if-no-files-found: error

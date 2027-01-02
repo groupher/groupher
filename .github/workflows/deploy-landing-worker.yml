@@ -1,22 +1,14 @@
 name: Deploy Landing Worker
 
 on:
-  pull_request:
-    paths:
-      - 'frontend/landing/**'
-      - 'frontend/core/**'
-      - 'frontend/icons/**'
-      - '!frontend/icons/app/**'
-      - '!frontend/icons/providers/**'
-      - '!frontend/icons/generated/svg/**'
-      - '!frontend/icons/logos/**'
-      - '!frontend/icons/artwork/**'
-      - '!frontend/icons/distribution/**'
-      - 'frontend/icons/distribution/paths.ts'
-      - 'frontend/icons/distribution/proxy.ts'
-      - 'frontend/icons/distribution/verify-host-release.mjs'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches:
       - dev
@@ -53,9 +45,6 @@ concurrency:
 
 jobs:
   validate:
-    concurrency:
-      group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 789 && format('ci-short-app-landing-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || format('ci-short-app-run-{0}-{1}', github.run_id, github.run_attempt) }}
-      queue: max
     name: Validate Landing Worker
     runs-on: ubuntu-latest
 

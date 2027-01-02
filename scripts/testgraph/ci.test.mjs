@@ -31,55 +31,53 @@ const yaml = readFileSync(
   'utf8',
 )
 
-test('只有 validate 等待预热，integration 独立准备且保留正式失败与取消', () => {
+test('轻量计划只阻塞原生矩阵，独立能力和validate不再等待重型预热', () => {
   const jobs = Object.fromEntries(
     yaml
       .split(/^  (?=\w+:\n)/m)
       .slice(1)
       .map((job) => [job.split(':', 1)[0], job]),
   )
-  assert.match(jobs.validate, /^    needs: setup$/m)
+  assert.doesNotMatch(jobs.validate, /^    needs:/m)
   assert.doesNotMatch(jobs.integration, /^    needs:/m)
-  for (const job of [jobs.validate, jobs.integration]) {
-    assert.match(job, /^    if: \$\{\{ !cancelled\(\) \}\}$/m)
-  }
-  for (const step of ['pnpm', 'bun', 'setup_beam', 'restore_deps', 'sync_deps', 'app_key', 'app_cache', 'postgres_cache'])
-    assert.ok(jobs.integration.includes(`- *${step}`), step)
-  assert.match(jobs.integration, /name: Restore compiled dependencies/)
+  assert.match(jobs.test, /^    needs: plan$/m)
+  assert.match(jobs.test, /fromJSON\(needs.plan.outputs.matrix\)/)
+  assert.doesNotMatch(jobs.plan, /pnpm install|mix compile|postgres-cache/)
   assert.match(jobs.integration, /PREPARE_JS: 'true'/)
-  assert.match(jobs.integration, /run: bash \.\.\/\.\.\/scripts\/ci\/prepare-backend.sh/)
   assert.doesNotMatch(jobs.integration, /continue-on-error:|needs\.setup/)
-  assert.doesNotMatch(jobs.setup, /continue-on-error:/)
-  assert.doesNotMatch(jobs.test, /^    (needs|if):/m)
-  assert.match(jobs.test, /^        partition: \[1, 2, 3, 4, 5, 6, 7, 8\]$/m)
+  assert.match(jobs.reconcile, /needs: \[plan, test, validate, integration, contracts, search\]/)
 })
 
-test('Search 切换失败仍保留成功的原生耗时，取消或采集失败时停止上传', () => {
-  const [, cutover, summary, upload] = yaml.split(
-    /- name: (?:Verify Search cutover on a disposable database|Summarize file timings|Upload file timings|TestGraph shadow discovery)/,
-  )
-  assert.match(cutover, /^        if: matrix.partition == 7$/m)
-  assert.match(cutover, /^          TEST_DB_NAME: groupher_server_search_cutover_test$/m)
-  assert.match(cutover, /"groupher_server_search_cutover_test" = cfg\[:database\]/)
-  assert.match(cutover, /--only search_cutover --exclude skip_ci --max-cases 1 --max-failures 1/)
-  assert.doesNotMatch(cutover, /continue-on-error:|--partitions/)
-  assert.match(cutover, /set -o pipefail/)
-  assert.match(
-    summary,
-    /if: \$\{\{ !cancelled\(\) && steps\.native_tests\.outcome == 'success' \}\}/,
-  )
-  assert.match(upload, /if: \$\{\{ !cancelled\(\) && steps\.timing\.outcome == 'success' \}\}/)
-  assert.match(upload, /path: \$\{\{ runner\.temp \}\}\/backend-timing\.json/)
+test('Search 使用独立数据库，原生失败仍上传用例与阶段证据', () => {
+  const search = yaml.split('\n  search:')[1].split('\n  reconcile:')[0]
+  assert.match(search, /TEST_DB_NAME: groupher_server_search_cutover_test/)
+  assert.match(search, /--only search_cutover --exclude skip_ci --max-cases 1 --max-failures 1/)
+  assert.doesNotMatch(search, /continue-on-error:|--partitions/)
+  assert.match(search, /set -o pipefail/)
+  const upload = yaml
+    .split('name: Upload native cases, timings and execution receipt')[1]
+    .split('  contracts:')[0]
+  assert.match(upload, /if: always\(\)/)
+  for (const file of ['backend-execution.json', 'backend-events.jsonl', 'backend-phases.jsonl'])
+    assert.ok(upload.includes(file))
 })
 
-test('分片原生参数保持不变，影子步骤后置、默认关闭、错误隔离', () => {
-  const [native, shadow] = yaml.split('- name: TestGraph shadow discovery')
-  assert.match(
-    native,
-    /run: elixir -r ..\/..\/scripts\/testgraph\/formatter.exs -S mix test --partitions 8 --exclude skip_ci --max-cases 8 --max-failures 1 --formatter ExUnit.CLIFormatter --formatter TestGraph.Formatter\n/,
+test('原生安全参数保留，JS仅能力片安装，取消和失败不能空绿', () => {
+  const runner = readFileSync(new URL('../ci/backend-execute.mjs', import.meta.url), 'utf8')
+  const compactRunner = runner.replace(/\s+/g, ' ')
+  for (const flag of [
+    "'--exclude', 'skip_ci'",
+    "'--max-cases', '8'",
+    "'--max-failures', '1'",
+    "'TestGraph.Formatter'",
+  ])
+    assert.ok(compactRunner.includes(flag))
+  assert.doesNotMatch(runner, /--partitions|--timeout/)
+  assert.match(yaml, /if: matrix.javascript/)
+  assert.match(yaml, /Require every backend capability/)
+  assert.match(yaml, /Reconcile planned files with actual ExUnit identities/)
+  assert.doesNotMatch(
+    yaml,
+    /TestGraph shadow discovery|testgraph-eventhub|testgraph-credentials-v1/,
   )
-  assert.match(native, /Verify Search cutover/)
-  assert.match(shadow, /vars.TESTGRAPH_SHADOW == 'true'/)
-  assert.equal(shadow.match(/continue-on-error: true/g)?.length, 2)
-  assert.doesNotMatch(shadow, /devhub|dev-hub|mix test/)
 })

@@ -154,6 +154,7 @@ function execute(files, directory) {
     workerId: timing.get(row.file)?.workerId,
   }))
   const output = {
+    run: { id: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT },
     status,
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     durationMs: Date.now() - start,
@@ -250,6 +251,7 @@ function ciPlan(base, directory, historyFile) {
   const started = performance.now()
   const plan = selectionPlan(base, directory)
   plan.prBase = process.env.PR_BASE || null
+  plan.run = { id: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT }
   plan.discoveryMs = Math.round(performance.now() - started)
   plan.installMs = process.env.VITEST_INSTALL_MS ? Number(process.env.VITEST_INSTALL_MS) : null
   const history = read(historyFile)
@@ -261,7 +263,10 @@ function ciPlan(base, directory, historyFile) {
   )
   plan.timings = timings
   plan.history = { versions: history.versions, compatible }
-  plan.partitions = { 4: balance(plan.files, timings, 4) }
+  plan.shardCount = Number(process.env.VITEST_SHARDS || 4)
+  if (!Number.isInteger(plan.shardCount) || plan.shardCount < 1 || plan.shardCount > 8)
+    throw Error('无效 Vitest 分片数量')
+  plan.partitions = { [plan.shardCount]: balance(plan.files, timings, plan.shardCount) }
   write(path.join(directory, 'plan.json'), plan)
   console.log(
     'Vitest plan',
@@ -274,12 +279,13 @@ function ciPlan(base, directory, historyFile) {
 
 /** Reconcile strict full execution against the exact test file plan and report affected-test misses. */
 export function verifyFullPlan(plan, records) {
+  const count = plan.shardCount ?? 4
   const expected = new Set(plan.files)
   const counts = new Map()
   const failures = new Set()
   const errors = []
   for (const [index, record] of records.entries()) {
-    const assigned = new Set(plan.partitions[4].shards[index]?.files || [])
+    const assigned = new Set(plan.partitions[count].shards[index]?.files || [])
     const actual = new Set(record.results.map((result) => result.file))
     if (record.status !== 0) errors.push(`Shard ${index + 1} exited with status ${record.status}`)
     for (const file of assigned) {
@@ -299,7 +305,7 @@ export function verifyFullPlan(plan, records) {
   for (const file of counts.keys()) {
     if (!expected.has(file)) errors.push(`Unexpected file ${file}`)
   }
-  if (records.length !== 4) errors.push(`Expected 4 shards, got ${records.length}`)
+  if (records.length !== count) errors.push(`Expected ${count} shards, got ${records.length}`)
   if (failures.size) errors.push(`${failures.size} failed test files`)
   const affected = new Set(plan.affected.files)
   const fullFailed = sorted(failures)
@@ -323,39 +329,59 @@ export function verifyFullPlan(plan, records) {
       .reduce((sum, result) => sum + result.durationMs, 0),
     fullObservedMs: executed.reduce((sum, result) => sum + result.durationMs, 0),
     affectedEstimatedMs: plan.affected.files.reduce(
-      (sum, file) => sum + (plan.timings[file] || plan.partitions[4].fallbackMs),
+      (sum, file) => sum + (plan.timings[file] || plan.partitions[count].fallbackMs),
       0,
     ),
     fullEstimatedMs: plan.files.reduce(
-      (sum, file) => sum + (plan.timings[file] || plan.partitions[4].fallbackMs),
+      (sum, file) => sum + (plan.timings[file] || plan.partitions[count].fallbackMs),
       0,
     ),
     errors,
   }
 }
 
+/** 同run的不变文件计划可复用已成功旧片；退出失败仍由原生核销拒绝。 */
+export function compatibleRun(run, expected) {
+  return (
+    run?.id === expected.id &&
+    /^\d+$/.test(run.attempt ?? '') &&
+    Number(run.attempt) >= 1 &&
+    Number(run.attempt) <= Number(expected.attempt)
+  )
+}
+
 async function verify(directory) {
   const plan = read(path.join(directory, 'plan.json'))
-  const records = Array.from({ length: 4 }, (_, index) =>
-    read(path.join(directory, `shard-4-${index + 1}/result.json`)),
+  const count = plan.shardCount ?? 4
+  const records = Array.from({ length: count }, (_, index) =>
+    read(path.join(directory, `shard-${count}-${index + 1}/result.json`)),
   )
   const report = verifyFullPlan(plan, records)
+  if (process.env.GITHUB_RUN_ID) {
+    const expectedRun = { id: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT }
+    if (!compatibleRun(plan.run, expectedRun))
+      report.errors.push('Plan belongs to a different run or future attempt')
+    for (const record of records) {
+      if (!compatibleRun(record.run, expectedRun) || record.commit !== plan.versions.commit)
+        report.errors.push('Test results belong to a different run, revision or future attempt')
+    }
+  }
   const preparation = []
-  for (let index = 1; index <= 4; index++) {
-    const shardPlan = read(path.join(directory, `shard-4-${index}/plan.json`))
+  for (let index = 1; index <= count; index++) {
+    const shardPlan = read(path.join(directory, `shard-${count}-${index}/plan.json`))
     preparation.push({ installMs: shardPlan.installMs, discoveryMs: shardPlan.discoveryMs })
     if (
       shardPlan.versions.commit !== plan.versions.commit ||
       JSON.stringify(shardPlan.files) !== JSON.stringify(plan.files) ||
-      JSON.stringify(shardPlan.partitions[4]) !== JSON.stringify(plan.partitions[4])
+      JSON.stringify(shardPlan.partitions[count]) !== JSON.stringify(plan.partitions[count])
     ) {
       report.errors.push(`Shard ${index} used a different full-suite plan`)
     }
   }
-  const probePath = path.join(directory, 'shard-4-1/probe.json')
+  const probePath = path.join(directory, `shard-${count}-1/probe.json`)
   if (existsSync(probePath)) {
     const { reconcile } = await import('../testgraph/vitest-probe.mjs')
-    const result = path.join(directory, 'shard-4-1/probe/result.json')
+    const result = path.join(directory, `shard-${count}-1/probe/result.json`)
     const evidence = reconcile(
       plan,
       records,

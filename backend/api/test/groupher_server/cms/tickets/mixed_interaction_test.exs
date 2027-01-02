@@ -1,8 +1,15 @@
 defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
   use GroupherServer.TestMate, async: false
-  import Ecto.Query
 
   alias GroupherServer.{CMS, Repo, Test}
+  alias Test.CIPhase
+
+  setup context do
+    CIPhase.track(context, "mixed-interaction.test")
+  end
+
+  import Ecto.Query
+
   alias Test.PostUpvoteFixture
   alias CMS.Model.{Article, CommunityAdmin}
   alias CMS.Model.Interaction.RoaringBitmap
@@ -12,7 +19,9 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
   require RoaringBitmap
 
   test "a Post and a Doc comment share current users across two cards and enforce each source's roster grant" do
-    {community, post, _, post_author} = mock_article(:post)
+    {community, post, _, post_author} =
+      CIPhase.measure("mixed-interaction.fixture", fn -> mock_article(:post) end)
+
     # mock_article 为发布夹具授予全局权限，本用例需要普通文章作者。
     Repo.delete_all(
       from(p in GroupherServer.Passport.Model.GlobalPassport, where: p.user_id == ^post_author.id)
@@ -222,7 +231,9 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
   end
 
   defp drain(community) do
-    PostUpvoteFixture.project!(community)
+    CIPhase.measure("mixed-interaction.projection", fn ->
+      PostUpvoteFixture.project!(community)
+    end)
 
     from(c in InteractionIntent,
       where: c.community_id == ^community.id,
@@ -230,7 +241,11 @@ defmodule GroupherServer.Test.CMS.Tickets.MixedInteractionTest do
       select: c.id
     )
     |> Repo.all()
-    |> Enum.each(fn id -> assert {:ok, :pass} = InteractionIntents.consume(community.id, id) end)
+    |> Enum.each(fn id ->
+      CIPhase.measure("mixed-interaction.consume", fn ->
+        assert {:ok, :pass} = InteractionIntents.consume(community.id, id)
+      end)
+    end)
   end
 
   defp uuid, do: Ecto.UUID.generate()

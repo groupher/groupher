@@ -1,12 +1,17 @@
 name: Scenario performance
 
 on:
-  pull_request:
   push:
     branches: [dev, main]
   workflow_dispatch:
   workflow_call:
     inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
       scheduled:
         type: boolean
         default: false
@@ -19,7 +24,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SCENARIO_BASE: ${{ github.event.pull_request.base.sha || github.event.before || format('{0}^', github.sha) }}
+  SCENARIO_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || format('{0}^', github.sha) }}
   SCENARIO_SQL_DB_PROFILE: postgres-docker-ci
   SCENARIO_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
 
@@ -70,7 +75,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           APPROVED_BASE: ${{ github.event.pull_request.base.sha }}
-          CLASSIFY_ENABLED: ${{ !inputs.scheduled }}
+          CLASSIFY_ENABLED: ${{ !inputs.scheduled && inputs.ci-plan-id == '' }}
         shell: bash
         run: |
           classifier="$(mktemp "$RUNNER_TEMP/roadmap-classifier.XXXXXX.py")"
@@ -234,6 +239,9 @@ jobs:
           TEST_DB_NAME: groupher_scenario_sql_baseline
           MIX_ENV: test
         run: bun scripts/scenarios/sql-ci.mjs phase .playwright/scenarios/sql-ci/timings.ndjson baseline-database .scenario-baseline/backend/api bash -e -o pipefail -c 'mix ecto.create --quiet && mix ecto.migrate --quiet'
+      - name: Clone only an identical clean migration template before either measurement
+        if: steps.plan.outputs.sql == 'true' && steps.baseline-database.outcome == 'success'
+        run: bun scripts/scenarios/sql-ci.mjs phase .playwright/scenarios/sql-ci/timings.ndjson database-template . node scripts/ci/backend-sql-template.mjs clone
       - name: Measure baseline when supported
         id: baseline
         if: steps.plan.outputs.sql == 'true' && hashFiles('.scenario-baseline/scripts/scenarios/run.mjs') != '' && hashFiles('.scenario-baseline/backend/api/test/performance/support/sql_case.exs') != ''
@@ -252,7 +260,7 @@ jobs:
         env:
           TEST_DB_NAME: groupher_scenario_sql_candidate
           MIX_ENV: test
-        run: bun scripts/scenarios/sql-ci.mjs phase .playwright/scenarios/sql-ci/timings.ndjson candidate-database backend/api bash -e -o pipefail -c 'mix ecto.create --quiet && mix ecto.migrate --quiet'
+        run: bun scripts/scenarios/sql-ci.mjs phase .playwright/scenarios/sql-ci/timings.ndjson candidate-database . node scripts/ci/backend-sql-template.mjs candidate
       - name: Measure candidate
         id: candidate
         if: steps.plan.outputs.sql == 'true'
@@ -288,6 +296,7 @@ jobs:
             baseline-sql/execution-report.json
             .playwright/scenarios/sql-ci/timings.ndjson
             .playwright/scenarios/sql-ci/shadow.json
+            .playwright/scenarios/sql-ci/database-template.json
 
   bundle:
     runs-on: ubuntu-latest
@@ -458,3 +467,25 @@ jobs:
       - name: Report Roadmap documentation fast path
         if: needs.sql.outputs.docs-only == 'true' && needs.sql.result == 'success'
         run: printf 'Roadmap 文档快速路径：通过。\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Require measured checks and independent performance summary
+        if: always()
+        env:
+          RESULTS: ${{ join(needs.*.result, ',') }}
+          SUMMARY_STATUS: ${{ job.status }}
+          CI_PLAN_ID: ${{ inputs.ci-plan-id }}
+          SQL_PLAN: ${{ needs.sql.outputs.plan-id }}
+          BUNDLE_PLAN: ${{ needs.bundle.outputs.plan-id }}
+          SQL_SELECTED: ${{ needs.sql.outputs.sql }}
+          BUNDLE_SELECTED: ${{ needs.bundle.outputs.bundle }}
+          EXECUTION: ${{ env.SCENARIO_HEAD }}
+        run: |
+          test "$RESULTS" = 'success,success'
+          test "$SUMMARY_STATUS" = success
+          node -e 'require("fs").writeFileSync("ci-performance-receipt.json",JSON.stringify({planId:process.env.CI_PLAN_ID,execution:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,attempt:Number(process.env.GITHUB_RUN_ATTEMPT),head:process.env.EXECUTION,measuredExecution:process.env.EXECUTION,domain:"performance",scenarioPlanId:process.env.SQL_PLAN,bundlePlanId:process.env.BUNDLE_PLAN,checks:{sql:process.env.SQL_SELECTED,bundle:process.env.BUNDLE_SELECTED}}))'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ci-performance-receipt
+          overwrite: true
+          path: ci-performance-receipt.json
+          if-no-files-found: error

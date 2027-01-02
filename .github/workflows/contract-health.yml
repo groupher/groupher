@@ -1,12 +1,14 @@
 name: Contract health
 
 on:
-  pull_request:
-    paths:
-      - 'contracts/services/health/**'
-      - 'docs/infra/contracts/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches: [dev, main]
     paths:

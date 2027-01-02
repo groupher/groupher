@@ -1,0 +1,378 @@
+{
+  "schema": 1,
+  "source": "GitHub REST pull files at final PR revision",
+  "cases": [
+    {
+      "pr": 714,
+      "url": "https://github.com/groupher/groupher/pull/714",
+      "head": "14bd89f5e0c412652bb9c07892c5ab38e24745f1",
+      "base": "d8f838249948c39da89a1b2ca194792fa831e82f",
+      "changedFiles": 3,
+      "changes": [
+        {
+          "status": "M",
+          "paths": ["backend/api/test/groupher_server/search/structured_test.exs"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/search/README.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/migrations/frontdesk-project-search.md"]
+        }
+      ],
+      "requiredDomains": ["documentation", "graphql", "backend"]
+    },
+    {
+      "pr": 725,
+      "url": "https://github.com/groupher/groupher/pull/725",
+      "head": "af84e5cc118ddd562c97bd9d130c128d3beddd8f",
+      "base": "0c0ab205725e33d3c23045747b1285e95ca9567a",
+      "changedFiles": 2,
+      "changes": [
+        {
+          "status": "M",
+          "paths": ["backend/api/test/groupher_server/search/match_direct_test.exs"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/subs/roadmap/matching.md"]
+        }
+      ],
+      "requiredDomains": ["documentation", "graphql", "backend"]
+    },
+    {
+      "pr": 731,
+      "url": "https://github.com/groupher/groupher/pull/731",
+      "head": "8718a0e985d2fa27674d9579a5c3210d27153410",
+      "base": "e73d30591519e42438a9d257aab5007776d7cde6",
+      "changedFiles": 2,
+      "changes": [
+        {
+          "status": "M",
+          "paths": ["backend/api/test/groupher_server/search/match_direct_test.exs"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/subs/roadmap/matching.md"]
+        }
+      ],
+      "requiredDomains": ["documentation", "graphql", "backend"]
+    },
+    {
+      "pr": 746,
+      "url": "https://github.com/groupher/groupher/pull/746",
+      "head": "34dbc059e28a0704273c2d5affbf2621fd493f2e",
+      "base": "d0b5b4279815025d5089ef4cfef663b05b96f4cf",
+      "changedFiles": 3,
+      "changes": [
+        {
+          "status": "M",
+          "paths": ["backend/api/test/groupher_server/search/legacy_cutover_test.exs"]
+        },
+        {
+          "status": "M",
+          "paths": ["backend/api/test/groupher_server/search/source_joint_test.exs"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/search/README.md"]
+        }
+      ],
+      "requiredDomains": ["documentation", "graphql", "backend"]
+    },
+    {
+      "pr": 747,
+      "url": "https://github.com/groupher/groupher/pull/747",
+      "head": "8fb6c6a743d99c571de7635cb934c35f5577c3d0",
+      "base": "d0b5b4279815025d5089ef4cfef663b05b96f4cf",
+      "changedFiles": 2,
+      "changes": [
+        {
+          "status": "A",
+          "paths": [
+            "backend/api/test/groupher_server/cms/communities/subscribe/topic_matching_test.exs"
+          ]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/subs/roadmap/matching.md"]
+        }
+      ],
+      "requiredDomains": ["documentation", "graphql", "backend"]
+    },
+    {
+      "pr": 685,
+      "url": "https://github.com/groupher/groupher/pull/685",
+      "head": "40662dcf8d160a93a89a6cf4c41ced25ad7fb1da",
+      "base": "0f5eee301b7c843b12360a68eda352fca8ff78b0",
+      "changedFiles": 1,
+      "changes": [
+        {
+          "status": "M",
+          "paths": ["frontend/core/query/mutation/article.test.ts"]
+        }
+      ],
+      "requiredDomains": ["documentation", "graphql", "frontend", "vitest"]
+    },
+    {
+      "pr": 667,
+      "url": "https://github.com/groupher/groupher/pull/667",
+      "head": "942d5733c259f8ea80a6febcd4b7ead0fe8b7874",
+      "base": "aed5d88dbb8f08de9a6a4a9c6925202e497ee4df",
+      "changedFiles": 46,
+      "changes": [
+        {
+          "status": "M",
+          "paths": ["docs/architecture/README.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/architecture/cms-outbox.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/architecture/dev-hub-local-environment.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/architecture/roadmap/README.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/architecture/roadmap/business-scenarios-environment.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/architecture/roadmap/business-scenarios-observability.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/architecture/roadmap/business-scenarios.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/architecture/roadmap/event-hub-execution.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/architecture/roadmap/event-hub-observability.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/architecture/roadmap/event-hub.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/README.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/article/README.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/article/article-community.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/article/mentions-graph-sync-contract.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/article/roadmap/mentions-graph-design-review.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/article/roadmap/mentions-graph-refactor.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/article/roadmap/mentions-graph-simplification-plan.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/feature/article/roadmap/mentions.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/article/roadmap/reference-map.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/community/README.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/front-desk/README.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/front-desk/roadmap/README.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/feature/front-desk/roadmap/project.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/interaction/roadmap/interaction-sql.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/feature/messaging/README.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/feature/messaging/roadmap/inbox-and-delivery.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/feature/messaging/roadmap/messages.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/feature/search/README.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/feature/search/roadmap/execution-and-indexing.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/feature/search/roadmap/query-contract.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/feature/search/roadmap/search-context.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/feature/subs/README.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/feature/subs/roadmap/design.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/feature/subs/roadmap/matching.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/migrations/README.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/migrations/business-scenarios.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/migrations/docs-publish-queue-refactor.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/migrations/event-hub.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/migrations/frontdesk-project-search.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/migrations/interaction-search-eventhub.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/migrations/mentions.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/migrations/messaging-notices-refactor.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/migrations/messaging.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/migrations/query-builder.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/migrations/subs.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/monitor/README.md"]
+        }
+      ],
+      "requiredDomains": ["documentation", "graphql"]
+    },
+    {
+      "pr": 676,
+      "url": "https://github.com/groupher/groupher/pull/676",
+      "head": "1910d1070baea7e3e9435551e1033296ec4dde51",
+      "base": "fbffa5c2c8ac2827debabccf12e3b3d112804fec",
+      "changedFiles": 3,
+      "changes": [
+        {
+          "status": "M",
+          "paths": ["docs/feature/interaction/roadmap/README.md"]
+        },
+        {
+          "status": "A",
+          "paths": ["docs/feature/interaction/roadmap/interaction-b0-retest.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["docs/migrations/interaction-search-eventhub.md"]
+        }
+      ],
+      "requiredDomains": ["documentation", "graphql"]
+    },
+    {
+      "pr": 755,
+      "url": "https://github.com/groupher/groupher/pull/755",
+      "head": "0ec095adf056f45e0edb3bf2f8f88cfe8a931433",
+      "base": "20a01b63c0065ada2fceb9ee85b49c976ba7c45b",
+      "changedFiles": 8,
+      "changes": [
+        {
+          "status": "M",
+          "paths": ["local/dev-hub/README.md"]
+        },
+        {
+          "status": "M",
+          "paths": ["local/dev-hub/src/client/components/PageHeader.tsx"]
+        },
+        {
+          "status": "A",
+          "paths": ["local/dev-hub/src/client/components/ScenarioHistory.tsx"]
+        },
+        {
+          "status": "M",
+          "paths": ["local/dev-hub/src/client/main.tsx"]
+        },
+        {
+          "status": "M",
+          "paths": ["local/dev-hub/src/client/styles.css"]
+        },
+        {
+          "status": "M",
+          "paths": ["local/dev-hub/src/server/index.ts"]
+        },
+        {
+          "status": "A",
+          "paths": ["local/dev-hub/src/server/scenario-reports.test.ts"]
+        },
+        {
+          "status": "A",
+          "paths": ["local/dev-hub/src/server/scenario-reports.ts"]
+        }
+      ],
+      "requiredDomains": ["documentation", "graphql", "devhub"]
+    }
+  ]
+}

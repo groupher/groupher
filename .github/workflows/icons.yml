@@ -1,18 +1,14 @@
 name: Icons contracts
 
 on:
-  pull_request:
-    paths:
-      - 'frontend/**'
-      - '.agents/skills/icons/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'scripts/ci/prepare-playwright.sh'
-      - 'scripts/ci/verify-apt-archives.py'
-      - 'scripts/ci/apt-index-key.sh'
-      - 'scripts/ci/verify-apt-archives.test.py'
-      - '.github/workflows/icons.yml'
+  workflow_call:
+    inputs:
+      ci-plan:
+        type: string
+        default: ''
+      ci-plan-id:
+        type: string
+        default: ''
   push:
     branches: [dev]
     paths:
@@ -31,14 +27,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}-{1}', github.workflow, github.event.pull_request.number) || format('ci-run-{0}-{1}', github.run_id, github.run_attempt) }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-icons-{0}', github.event.pull_request.number) || format('ci-run-{0}-{1}', github.run_id, github.run_attempt) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   contracts:
-    concurrency:
-      group: ${{ github.event_name == 'pull_request' && format('ci-short-devhub-icons-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || format('ci-short-run-{0}-{1}', github.run_id, github.run_attempt) }}
-      queue: max
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
