@@ -70,10 +70,16 @@ test('统一手动验证不会进入独立发布的source_sha或deploy分支', (
   }
 })
 
-
 test('首次基线缺策略时固定完整目标，不能用全域标签掩盖少跑文件', () => {
-  assert.equal((entry.match(/JSON.stringify\(p.targets\)!==JSON.stringify\(targets\)/g) || []).length, 2)
-  assert.equal((entry.match(/JSON.stringify\(p.backendFiles\)!==JSON.stringify\(\["full-suite"\]\)/g) || []).length, 2)
+  assert.equal(
+    (entry.match(/JSON.stringify\(p.targets\)!==JSON.stringify\(targets\)/g) || []).length,
+    2,
+  )
+  assert.equal(
+    (entry.match(/JSON.stringify\(p.backendFiles\)!==JSON.stringify\(\["full-suite"\]\)/g) || [])
+      .length,
+    2,
+  )
   const browser = entry.split('\n  browser-execution:\n')[1].split('\n  browser:')[0]
   assert.ok(browser.includes('needs: [plan, browser-plan, prepare-dev, prepare-dev-db]'))
   assert.ok(!browser.includes('prepare-test'))
@@ -82,4 +88,18 @@ test('首次基线缺策略时固定完整目标，不能用全域标签掩盖�
   assert.ok(!backend.includes('prepare-dev'))
   assert.ok(entry.includes('ci-scope: operations'))
   assert.ok(entry.includes('stage: compile'))
+})
+
+test('Browser计划先用原生安装生成GraphQL，独立汇总保留完整核销源码', () => {
+  const source = read('e2e-scenarios')
+  const layout = source.split('\n  layout:\n')[1].split(/\n  [\w-]+:/)[0]
+  const install = layout.indexOf('run: pnpm install --frozen-lockfile')
+  assert.ok(layout.includes('uses: pnpm/setup@v3'))
+  assert.ok(install >= 0 && install < layout.indexOf('bun scripts/scenarios/select.mjs'))
+  const summary = source.split('\n  summary:\n')[1]
+  assert.doesNotMatch(summary, /sparse-checkout:/)
+  assert.ok(summary.includes('uses: actions/checkout@v7'))
+  assert.ok(
+    readFileSync('package.json', 'utf8').includes('"postinstall": "pnpm run graphql:codegen"'),
+  )
 })

@@ -112,7 +112,12 @@ jobs:
             fi
           fi
           git merge-base "$BASE" HEAD >/dev/null
+      - uses: pnpm/setup@v3
+        with:
+          install: false
       - uses: ./.github/actions/setup-bun-runtime
+      - name: Prepare native scenario discovery dependencies
+        run: pnpm install --frozen-lockfile
       - name: Restore scheduling observations from the previous successful browser run
         env:
           GH_TOKEN: ${{ github.token }}
@@ -520,12 +525,6 @@ jobs:
         if: ${{ !(needs.scenarios.outputs.docs-1 == 'true' && needs.scenarios.outputs.docs-2 == 'true' && needs.scenarios.outputs.docs-3 == 'true' && needs.scenarios.outputs.docs-4 == 'true') }}
         with:
           ref: ${{ env.SCENARIO_HEAD }}
-          sparse-checkout: |
-            .github/actions/setup-bun-runtime
-            frontend/e2e/ci
-            scenarios
-            scripts/scenarios
-            scripts/ci/frontend-receipt.mjs
           fetch-depth: ${{ github.event_name == 'pull_request' && '128' || '0' }}
           persist-credentials: false
       - uses: ./.github/actions/setup-bun-runtime
